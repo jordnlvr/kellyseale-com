@@ -242,8 +242,8 @@ for (const [w, h] of WIDTHS) {
   if (JSON.stringify(c.groups) !== JSON.stringify(['Mendix (Siemens)', 'Commercial product', 'Personal open source', 'Personal lab'])) issues.push(`console groups wrong: ${JSON.stringify(c.groups)}`);
   if (!c.lm || c.lm.label !== 'Commercial product Live in production' || c.lm.after !== 'card concord' || c.lm.points !== 3 || !c.lm.guide) issues.push(`LeagueManage spotlight wrong: ${JSON.stringify(c.lm && { ...c.lm, text: undefined })}`);
   if (!c.lm?.img || !c.lm.img.w || c.lm.img.loading !== 'eager' || c.lm.img.alt < 30 || c.lm.img.href !== GUIDE) issues.push(`LeagueManage image wrong: ${JSON.stringify(c.lm?.img)}`);
-  // v3.3: the overlay on the hero image is the single tour trigger; the action row holds only the two public links; no repeated "Live" or "44s".
-  if (c.lm && (!c.lm.overlay || !c.lm.noVideo || c.lm.tourButtons !== 1 || c.lm.acts.join(' | ') !== 'Live Club Hub | Visual Field Guide' || c.lm.overlayText !== 'Watch 44s tour | Audio + CC'))
+  // v3.3: the overlay on the hero image is the single tour trigger; the action row holds only the two public links; no repeated "Live" or "43s".
+  if (c.lm && (!c.lm.overlay || !c.lm.noVideo || c.lm.tourButtons !== 1 || c.lm.acts.join(' | ') !== 'Live Club Hub | Visual Field Guide' || c.lm.overlayText !== 'Watch 43s tour | Audio + CC'))
     issues.push(`LeagueManage spotlight actions wrong: ${JSON.stringify({ acts: c.lm.acts, overlay: c.lm.overlay, overlayText: c.lm.overlayText, tourButtons: c.lm.tourButtons, noVideo: c.lm.noVideo })}`);
   if (c.lm && JSON.stringify(c.lm.tags) !== '["Private repo"]') issues.push(`LeagueManage header pill should read only Private repo: ${JSON.stringify(c.lm.tags)}`);
   if (c.lm && /\u2014|\b(Canvas|OneSource|MarketHub|MoneyManager|LifeManager)\b|book a demo|pricing/i.test(c.lm.text)) issues.push('LeagueManage copy has an em dash, a private codename, or sales language');
@@ -350,7 +350,7 @@ let lastDeckIndex;
   I.lmScreen = await page.$eval('#panel', (p) => ({ title: p.querySelector('h2').textContent, poster: (p.querySelector('.p-frame.is-tour img') || {}).getAttribute?.('src'), play: (p.querySelector('.tour-play .tour-label') || {}).textContent, pill: (p.querySelector('.tour-pill') || {}).textContent, video: !!p.querySelector('video'), guide: (p.querySelector('a.p-btn.alt') || {}).target }));
   await page.click('#panel a.p-btn[href="#league-manage"]'); await page.waitForTimeout(2200);
   I.lmExplore = await page.evaluate(() => ({ hash: location.hash, top: Math.round(document.getElementById('league-manage').getBoundingClientRect().top) }));
-  if (I.lmScreen.title !== 'LeagueManage' || I.lmScreen.poster !== 'assets/proof-leaguemanage.jpg' || I.lmScreen.play !== 'Watch 44s tour' || I.lmScreen.pill !== 'Audio + CC' || I.lmScreen.video || I.lmScreen.guide !== '_blank') issues.push(`LeagueManage console screen wrong: ${JSON.stringify(I.lmScreen)}`);
+  if (I.lmScreen.title !== 'LeagueManage' || I.lmScreen.poster !== 'assets/proof-leaguemanage.jpg' || I.lmScreen.play !== 'Watch 43s tour' || I.lmScreen.pill !== 'Audio + CC' || I.lmScreen.video || I.lmScreen.guide !== '_blank') issues.push(`LeagueManage console screen wrong: ${JSON.stringify(I.lmScreen)}`);
   if (I.lmExplore.hash !== '#league-manage' || Math.abs(I.lmExplore.top - 24) > 4) issues.push(`Explore LeagueManage did not land on the spotlight: ${JSON.stringify(I.lmExplore)}`);
   await page.evaluate(() => { history.replaceState(null, '', location.pathname); window.scrollTo(0, 0); });
   // Concord2 panel: agents strip and Marketplace button fill the bottom.

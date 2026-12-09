@@ -58,8 +58,8 @@
       "id": "league-manage",
       "name": "LeagueManage",
       "tags": ["Private repo"],
-      "deckMeta": "Live at Diadem Emerald Coast · Built for Pratt Pickleball",
-      "provenance": "Built for Pratt Pickleball · Live at Diadem Pickleball Complex, Emerald Coast, Panama City Beach",
+      "deckMeta": "Live at Diadem Emerald Coast",
+      "provenance": "Built for Diadem Emerald Coast",
       "summary": "Runs pickleball ladder league night from a phone, for the players on court and the director running the night.",
       "highlight": "Zero-login player hub · AI photo score scanning · Ask AI",
       "forPlayers": ["Tap your name, no login", "Court and ladder moves", "Live standings, court card"],
@@ -73,7 +73,7 @@
       "builderNote": "Built for one club first. Now exploring a broader commercial release for pickleball clubs and racquet facilities.",
       "linkLabel": "Visual Field Guide",
       "clubHub": { "label": "Live Club Hub", "url": "https://league-manage-production.up.railway.app/" },
-      "video": { "src": "assets/leaguemanage-tour.mp4", "captions": "assets/leaguemanage-tour.vtt", "seconds": 44 },
+      "video": { "src": "assets/leaguemanage-tour.mp4", "captions": "assets/leaguemanage-tour.vtt", "seconds": 43 },
       "proof": { "src": "assets/proof-leaguemanage.jpg", "width": 1200, "height": 562, "alt": "LeagueManage, two screens with fictional demo players: a player's Find your court pass showing Court 3, confirmed, up from Court 4, with a Share My Card button, and the director's Scan and Scores worksheet flagging a faint digit on a photographed score sheet for review" }
     }
   ],

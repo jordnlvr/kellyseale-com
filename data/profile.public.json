@@ -140,14 +140,14 @@
     {
       "id": "league-manage",
       "name": "LeagueManage",
-      "client": "Pratt Pickleball (Diadem Pickleball Complex, Emerald Coast, Panama City Beach)",
+      "client": "Diadem Emerald Coast",
       "liveUrl": "https://league-manage-production.up.railway.app/guide",
       "releaseRef": "live-production",
       "tags": [
         "Private repo"
       ],
-      "deckMeta": "Live at Diadem Emerald Coast · Built for Pratt Pickleball",
-      "provenance": "Built for Pratt Pickleball · Live at Diadem Pickleball Complex, Emerald Coast, Panama City Beach",
+      "deckMeta": "Live at Diadem Emerald Coast",
+      "provenance": "Built for Diadem Emerald Coast",
       "summary": "Runs pickleball ladder league night from a phone, for the players on court and the director running the night.",
       "highlight": "Zero-login player hub · AI photo score scanning · Ask AI",
       "forPlayers": [
@@ -193,7 +193,7 @@
       "video": {
         "src": "assets/leaguemanage-tour.mp4",
         "captions": "assets/leaguemanage-tour.vtt",
-        "seconds": 44
+        "seconds": 43
       }
     }
   ],

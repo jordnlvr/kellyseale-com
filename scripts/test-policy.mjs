@@ -579,7 +579,7 @@ test('the built page ships the tour and console screenshots as on-click files on
   assert.ok(readFileSync(path.join(dir, 'dist', 'app.js')).equals(Buffer.concat([srcOf('render.js'), Buffer.from('\n'), srcOf('app.js')])), 'app.js shipped modified');
   const proof = JSON.parse(readFileSync(path.join(dir, 'dist', 'proof.json'), 'utf8'));
   assert.equal(proof.commercialProducts[0].clubHubUrl, 'https://league-manage-production.up.railway.app/');
-  assert.deepEqual(proof.commercialProducts[0].tour, { video: '/assets/leaguemanage-tour.mp4', captions: '/assets/leaguemanage-tour.vtt', seconds: 44 });
+  assert.deepEqual(proof.commercialProducts[0].tour, { video: '/assets/leaguemanage-tour.mp4', captions: '/assets/leaguemanage-tour.vtt', seconds: 43 });
   // The captions are policy-scanned like every other text file in dist/.
   assert.deepEqual(scanText(readFileSync(path.join(dir, 'dist', 'assets', 'leaguemanage-tour.vtt'), 'utf8')), []);
 });
