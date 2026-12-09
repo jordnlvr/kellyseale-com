@@ -815,6 +815,6 @@ button.btn-line { font: inherit; font-weight: 600; cursor: pointer; }
   .lm-acts .btn-line { width: 100%; justify-content: center; }
   .concord-acts { flex-direction: column; align-items: stretch; }
   .concord-acts .btn-line { width: 100%; justify-content: center; }
-  /* Small phones: keep the audio + captions pill visible right inside the thumb-sized play control. */
-  .lm-shot .tour-play { left: 10px; bottom: 10px; min-height: 44px; padding: 0 6px 0 12px; font-size: 13px; gap: 6px; }
+  /* Small phones: keep the audio + captions pill visible right inside the thumb-sized play control, with room inside 320px posters. */
+  .lm-shot .tour-play { left: 8px; bottom: 8px; min-height: 44px; padding: 0 5px 0 10px; font-size: 13px; gap: 5px; }
 }
