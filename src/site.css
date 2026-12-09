@@ -783,6 +783,31 @@ a.p-stage:focus-visible .p-frame { outline: 2px solid var(--accent); outline-off
 .lm-shot-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .lm-shot:hover img { opacity: 1; }
 
+/* Concord2 demo: one quiet button beside the Marketplace link. The console stage and the card player stay empty until clicked. */
+button.p-btn { border: 0; font-family: inherit; line-height: inherit; cursor: pointer; }
+.well-acts { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.well-acts .p-btn { justify-content: center; }
+/* The single-column deck (960 to 1279px) gives the screen room for both buttons on one row. */
+@media (min-width: 960px) and (max-width: 1279px) { .well-acts { flex-direction: row; } }
+.p-btn.is-demo .ico, .p-well.is-demo-acts .p-btn .ico { width: 13px; height: 13px; }
+.p-frame.is-demo { background: #000; }
+/* Desktop: the largest true 16:9 frame that fits the stage (phones already size the frame by width). */
+@media (min-width: 769px) {
+  .p-stage.is-demo { container-type: size; }
+  .p-frame.is-demo { width: min(100cqw, 100cqh * 16 / 9); height: auto; }
+}
+.concord-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.concord-acts .btn-line { padding: 0 14px; gap: 7px; font-size: 14.5px; }
+.btn-line.is-tour[aria-expanded="true"] { background: none; color: var(--ink); border-color: var(--line-strong); }
+.btn-line.is-tour[aria-expanded="true"]:hover { border-color: var(--accent); filter: none; }
+.btn-line.is-tour[aria-expanded="true"] .i-play { display: none; }
+.concord-demo { grid-column: 1 / -1; padding: 6px; border-radius: 12px; background: var(--bezel); box-shadow: inset 0 2px 5px rgba(0, 0, 0, .75), 0 1px 0 var(--rim-hi); }
+.concord-demo[hidden] { display: none; }
+.concord-demo .tour-video { height: auto; aspect-ratio: 16 / 9; border-radius: 7px; }
+/* Embedded WebVTT captions: keep readable on 320-390px phones instead of shrinking to Chromium's 7-9px default. */
+.tour-video::cue { font-family: var(--sans); font-size: 14px; line-height: 1.35; color: #f6f7f9; background: rgba(10, 12, 16, .84); }
+@media (max-width: 768px) { .tour-video::cue { font-size: 13px; } }
+
 /* Personal AI rig: the studio render owns the stage; its spec bar is the figure caption below it, clear of the hardware. */
 .p-frame.is-rig > img { object-position: center 40%; }
 .p-strip { flex: none; max-width: 100%; margin: 0; }
@@ -811,6 +836,8 @@ button.btn-line { font: inherit; font-weight: 600; cursor: pointer; }
   .p-cmd .cmd { min-height: 48px; }
   .p-plugins li, .p-chips li { min-height: 32px; font-size: 14px; }
   .tour-play { min-height: 44px; font-size: 15px; }
+  .well-acts { flex-direction: row; flex-wrap: wrap; }
+  .well-acts .p-btn { flex: 1 1 auto; }
   .p-well.is-lab-acts > div { padding: 10px; }
   .p-well.is-lab-acts .p-acts, .p-well.is-lab-acts .p-btn { flex: 1; }
   .p-well.is-lab-acts .lab-k { text-align: left; font-size: 14px; }
@@ -821,6 +848,9 @@ button.btn-line { font: inherit; font-weight: 600; cursor: pointer; }
   .p-well.is-acts .p-acts { flex-direction: column; }
   .lm-acts, .lm-links { flex-direction: column; align-items: stretch; width: 100%; }
   .lm-acts .btn-line { width: 100%; justify-content: center; }
+  .concord-acts { flex-direction: column; align-items: stretch; }
+  .concord-acts .btn-line { width: 100%; justify-content: center; }
+  .well-acts { flex-direction: column; }
   /* Small phones: the spotlight overlay stays the single labelled play control, sized for a thumb. */
   .lm-shot .tour-play { left: 12px; bottom: 12px; min-height: 44px; padding: 0 14px; font-size: 14px; }
 }

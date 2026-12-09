@@ -12,7 +12,7 @@
   var say = function (t) { status.textContent = t; };
   var palIndex = function (id) { for (var i = 0; i < PALETTES.length; i++) if (PALETTES[i].id === id) return i; return 0; };
 
-  var state = { palette: root.getAttribute('data-palette'), theme: root.getAttribute('data-theme'), sys: 0, view: 'sys', year: D.to, turns: 0 };
+  var state = { palette: root.getAttribute('data-palette'), theme: root.getAttribute('data-theme'), sys: 0, view: 'sys', year: D.to, turns: 0, demo: false };
   state.turns = palIndex(state.palette);
 
   /* ---------- Screen ---------- */
@@ -26,11 +26,14 @@
       b.setAttribute('aria-current', state.view === 'sys' && +b.getAttribute('data-sys') === state.sys ? 'true' : 'false');
     });
   }
-  function render(animate) {
-    // Leaving a screen never leaves its audio playing off-screen.
-    $$('video', panel).forEach(function (v) { v.pause(); });
+  // Any re-render is a fresh screen: the Concord2 demo stays open only when asked for (demo === true).
+  function render(animate, demo) {
+    // Leaving a screen never leaves its audio playing (or still downloading) off-screen.
+    unmountVideos(panel);
+    var s = SYSTEMS[state.sys];
+    state.demo = !!demo && state.view === 'sys' && s.kind === 'employer' && !!s.video;
     panel.classList.toggle('swap', !animate);
-    panel.innerHTML = state.view === 'sys' ? KSR.panelSystem(SYSTEMS[state.sys]) : KSR.panelEra(D, state.year);
+    panel.innerHTML = state.view === 'sys' ? KSR.panelSystem(state.demo ? Object.assign({}, s, { demo: true }) : s) : KSR.panelEra(D, state.year);
     $('#lcd-idx').textContent = state.view === 'sys' ? (state.sys + 1) + '/' + SYSTEMS.length : 'era';
     $('#lcd-year').textContent = state.year;
     markNav();
@@ -46,31 +49,65 @@
   });
 
   /* ---------- Voiced tour: the <video> exists only after a click, so the MP4 and captions cost 0 bytes on load ---------- */
+  // m: { src, vtt, poster, title }. Builds the player, swaps it into host and starts it.
+  function mountVideo(host, m) {
+    var v = document.createElement('video');
+    v.className = 'tour-video';
+    v.controls = true; v.playsInline = true; v.preload = 'none';
+    v.setAttribute('playsinline', ''); v.setAttribute('preload', 'none');
+    v.setAttribute('poster', m.poster);
+    v.setAttribute('aria-label', m.title);
+    var t = document.createElement('track');
+    t.kind = 'captions'; t.srclang = 'en'; t.label = 'English'; t.default = true; t.src = m.vtt;
+    v.appendChild(t);
+    v.setAttribute('src', m.src);
+    host.textContent = ''; host.appendChild(v); host.classList.add('is-playing');
+    v.focus({ preventScroll: true });
+    // Autoplay rules or a missing codec reject play(); the native controls stay, so that is never a page error.
+    var p = v.play(); if (p && p.catch) p.catch(function () { /* the user can press play */ });
+    say('Playing ' + m.title);
+    return v;
+  }
+  // Pause, drop the source (stops any range download) and remove every player inside scope.
+  function unmountVideos(scope) {
+    $$('video', scope).forEach(function (v) { v.pause(); v.removeAttribute('src'); try { v.load(); } catch (e) { /* already detached */ } v.remove(); });
+  }
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-tour]'); if (!b) return;
     var host = b.getAttribute('data-target') ? $(b.getAttribute('data-target')) : b.closest('.tour-host');
     if (!host) return;
     var v = $('video', host);
     if (v) { v.scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'center' }); var q = v.play(); if (q && q.catch) q.catch(function () {}); return; }
-    v = document.createElement('video');
-    v.className = 'tour-video';
-    v.controls = true; v.playsInline = true; v.preload = 'none';
-    v.setAttribute('playsinline', ''); v.setAttribute('preload', 'none');
-    v.setAttribute('poster', b.getAttribute('data-poster'));
-    v.setAttribute('aria-label', b.getAttribute('data-title'));
-    var t = document.createElement('track');
-    t.kind = 'captions'; t.srclang = 'en'; t.label = 'English'; t.default = true; t.src = b.getAttribute('data-vtt');
-    v.appendChild(t);
-    v.setAttribute('src', b.getAttribute('data-tour'));
-    host.textContent = ''; host.appendChild(v); host.classList.add('is-playing');
-    if (b.getAttribute('data-target')) {
-      var r = host.getBoundingClientRect();
-      if (r.top < 0 || r.bottom > window.innerHeight) host.scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'center' });
+    mountVideo(host, { src: b.getAttribute('data-tour'), vtt: b.getAttribute('data-vtt'), poster: b.getAttribute('data-poster'), title: b.getAttribute('data-title') });
+  });
+
+  /* ---------- Concord2 demo: a summary-first console screen and a collapsed card player, both empty until clicked ---------- */
+  var DEMO = SYSTEMS[0] && SYSTEMS[0].kind === 'employer' ? SYSTEMS[0].video : null;
+  var cardBtn = $('[data-demo="card"]'), cardHost = $('#concord-demo');
+  function closeCardDemo() {
+    if (!cardBtn || cardBtn.getAttribute('aria-expanded') !== 'true') return;
+    unmountVideos(cardHost); cardHost.hidden = true; cardHost.classList.remove('is-playing');
+    cardBtn.setAttribute('aria-expanded', 'false'); $('.demo-label', cardBtn).textContent = DEMO.label;
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-demo], [data-demo-back]'); if (!b || !DEMO) return;
+    if (b.hasAttribute('data-demo-back')) {
+      render(true);
+      var w = $('[data-demo="console"]', panel); if (w) w.focus({ preventScroll: true });
+      say(SYSTEMS[state.sys].name + ' summary');
+      return;
     }
-    v.focus({ preventScroll: true });
-    // Autoplay rules or a missing codec reject play(); the native controls stay, so that is never a page error.
-    var p = v.play(); if (p && p.catch) p.catch(function () { /* the user can press play */ });
-    say('Playing ' + b.getAttribute('data-title'));
+    if (b.getAttribute('data-demo') === 'console') {
+      render(true, true);
+      mountVideo($('[data-demo-stage]', panel), DEMO);
+      return;
+    }
+    if (b.getAttribute('aria-expanded') === 'true') { closeCardDemo(); say('Demo closed'); return; }
+    cardHost.hidden = false;
+    b.setAttribute('aria-expanded', 'true'); $('.demo-label', b).textContent = 'Close demo';
+    mountVideo(cardHost, DEMO);
+    var r = cardHost.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) cardHost.scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'center' });
   });
   // One tour at a time: starting one pauses any other.
   document.addEventListener('play', function (ev) {

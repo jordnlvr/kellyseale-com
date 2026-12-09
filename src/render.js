@@ -79,6 +79,16 @@ var KSR = (function () {
         '<div class="p-well is-acts is-lab-acts"><div><div class="p-acts"><a class="p-btn" href="#rig">Inspect benchmarks' + ico('i-down', 'i-out') + '</a></div>' +
         '<span class="lab-k">' + esc(s.note) + '</span></div></div>';
     }
+    // Concord2: the summary stays the default screen. The demo is one quiet button beside the Marketplace link; the
+    // demo screen is an empty 16:9 stage that app.js fills with a <video> only after the click.
+    var market = ext(s.link.url, esc(s.link.label) + ico('i-ext'), 'p-btn');
+    if (s.demo && s.video) {
+      return head(s) + '<div class="p-stage is-demo"><div class="p-frame is-tour is-demo tour-host" data-demo-stage></div></div>' +
+        '<div class="p-well is-acts is-demo-acts"><div><div class="p-acts"><button type="button" class="p-btn alt" data-demo-back>' + ico('i-left') + 'Back to summary</button>' +
+        market + '</div></div></div>';
+    }
+    var demo = s.video ? '<button type="button" class="p-btn alt is-demo" data-demo="console">' + ico('i-play') + esc(s.video.label) +
+      '<span class="sr-only">, ' + esc(s.video.seconds) + ' seconds, with audio and captions</span></button>' : '';
     return head(s) + '<p class="p-sum">' + esc(s.sum) + '</p>' +
       (s.adoption ? '<p class="p-adopt"><span class="dot" aria-hidden="true"></span>' + esc(s.adoption) + '</p>' : '') +
       '<div class="p-cards"><div class="p-card"><h3>How it works</h3><div class="flow">' +
@@ -86,7 +96,7 @@ var KSR = (function () {
       '</div></div><div class="p-card"><h3>What it covers</h3>' + checkList(s.checks) + '</div></div>' +
       '<div class="p-well"><div><div class="well-l"><span class="lab-k">Works with</span><ul translate="no">' +
       s.agents.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul></div>' +
-      ext(s.link.url, esc(s.link.label) + ico('i-ext'), 'p-btn') + '</div></div>';
+      (demo ? '<div class="well-acts">' + demo + market + '</div>' : market) + '</div></div>';
   }
 
   /* The fader's era screen for one year. */

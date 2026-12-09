@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { formatHits, scanText, unlistedPdfFiles } from './policy.mjs';
 import { verifyApprovedPdf } from './sync-facts.mjs';
-import { CONTENT_RULES, MEDIA_ALLOWLIST, resolveAsset, resolveApprovedPdf, resolveMedia } from './lib/asset-paths.mjs';
+import { CONTENT_RULES, MEDIA_ALLOWLIST, MEDIA_CAPS, resolveAsset, resolveApprovedPdf, resolveMedia } from './lib/asset-paths.mjs';
 import { buildReceipt, verifyReceipt } from './lib/prepublish-receipt.mjs';
 import { concordAdoption, concordFigure, countFigure, figureProblems } from './lib/metric.mjs';
 import { validatePortfolioManifest } from './lib/portfolio-manifest.mjs';
@@ -499,7 +499,7 @@ test('on-click media: only the allowlisted tour MP4 + VTT and assets/console-*.j
   a('assets/proof-x.jpg', jpg);
   writeFileSync(path.join(site, 'escape.mp4'), mp4);
   const opts = { srcDir: src, distDir: dist };
-  assert.deepEqual(MEDIA_ALLOWLIST, ['assets/leaguemanage-tour.mp4', 'assets/leaguemanage-tour.vtt']);
+  assert.deepEqual(MEDIA_ALLOWLIST, ['assets/leaguemanage-tour.mp4', 'assets/leaguemanage-tour.vtt', 'assets/concord2-tour.mp4', 'assets/concord2-tour.vtt']);
   for (const ok of ['assets/leaguemanage-tour.mp4', 'assets/leaguemanage-tour.vtt', 'assets/console-demo.jpg']) {
     assert.equal(resolveMedia(ok, opts).dest, path.join(dist, ...ok.split('/')), ok);
   }
@@ -554,6 +554,106 @@ test('build.mjs rejects a traversal, unlisted or disguised tour video and a non-
   assert.ok(run.untouched);
 });
 
+// ---------- v3.6: the Concord2 demo (one 14 MB exception, by exact path) ----------
+// A sparse ftyp-headed file of the given size: real bytes on disk for lstat/fstat without holding them in a JS string.
+function fakeMp4(file, size) {
+  mkdirSync(path.dirname(file), { recursive: true });
+  const head = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(12)]);
+  writeFileSync(file, Buffer.concat([head, Buffer.alloc(Math.max(0, size - head.length))]));
+}
+test('Concord2 demo media: exact-path caps (14,000,000-byte MP4, 64,000-byte VTT) that never leak to other files', () => {
+  const site = path.join(root, 'concord-media');
+  const src = path.join(site, 'src');
+  const dist = path.join(site, 'dist');
+  const opts = { srcDir: src, distDir: dist };
+  const at = (rel) => path.join(src, ...rel.split('/'));
+  assert.deepEqual(MEDIA_CAPS, { 'assets/concord2-tour.mp4': 14_000_000, 'assets/concord2-tour.vtt': 64_000 });
+  assert.ok(Object.isFrozen(MEDIA_CAPS));
+  fakeMp4(at('assets/concord2-tour.mp4'), 14_000_000);
+  assert.equal(resolveMedia('assets/concord2-tour.mp4', opts).bytes.length, 14_000_000, 'exactly at the cap passes');
+  fakeMp4(at('assets/concord2-tour.mp4'), 14_000_001);
+  assert.throws(() => resolveMedia('assets/concord2-tour.mp4', opts), /unsafe asset path \(over the 14000000-byte cap\)/);
+  // The exception is the path, not the extension: the same 5 MB on any other MP4 path still hits the 4 MiB cap (or the allowlist).
+  fakeMp4(at('assets/leaguemanage-tour.mp4'), 5_000_000);
+  assert.throws(() => resolveMedia('assets/leaguemanage-tour.mp4', opts), /unsafe asset path \(over the 4194304-byte cap\)/);
+  fakeMp4(at('assets/concord3-tour.mp4'), 1000);
+  assert.throws(() => resolveMedia('assets/concord3-tour.mp4', opts), /not on the explicit allowlist/);
+  assert.throws(() => resolveAsset('assets/concord2-tour.mp4', { ...opts, prefix: 'assets/', extensions: ['.mp4'] }), /over the 4194304-byte cap/, 'resolveAsset without the media cap keeps the extension cap');
+  // Fake signature on the exact path, and traversal or encoded spellings of it.
+  writeFileSync(at('assets/concord2-tour.mp4'), Buffer.concat([Buffer.from('RIFF0000AVI LIST'), Buffer.alloc(64)]));
+  assert.throws(() => resolveMedia('assets/concord2-tour.mp4', opts), /content does not match its extension/);
+  for (const rel of ['assets/../assets/concord2-tour.mp4', 'assets/./concord2-tour.mp4', 'assets%2fconcord2-tour.mp4', 'assets/concord2-tour.mp4#t=1', 'ASSETS/concord2-tour.mp4']) {
+    assert.throws(() => resolveMedia(rel, opts), /unsafe asset path/, rel);
+  }
+  // Captions: 64,000 bytes pass, one more fails before the read; a missing WEBVTT header fails the sniff.
+  const vtt = (n) => 'WEBVTT\n\n' + 'x'.repeat(n - 8);
+  mkdirSync(path.dirname(at('assets/concord2-tour.vtt')), { recursive: true });
+  writeFileSync(at('assets/concord2-tour.vtt'), vtt(64_000));
+  assert.equal(resolveMedia('assets/concord2-tour.vtt', opts).bytes.length, 64_000);
+  writeFileSync(at('assets/concord2-tour.vtt'), vtt(64_001));
+  assert.throws(() => resolveMedia('assets/concord2-tour.vtt', opts), /over the 64000-byte cap/);
+  writeFileSync(at('assets/concord2-tour.vtt'), '1\n00:00:00.000 --> 00:00:01.000\nno header\n');
+  assert.throws(() => resolveMedia('assets/concord2-tour.vtt', opts), /content does not match/);
+  assert.equal(existsSync(dist), false);
+});
+
+test('build.mjs rejects a fake, oversized, traversal or unlisted Concord2 demo (and a non-console poster) before writing anything', () => {
+  const original = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
+  assert.deepEqual(original.employerProduct.video, { src: 'assets/concord2-tour.mp4', captions: 'assets/concord2-tour.vtt', poster: 'assets/console-concord2-poster.jpg', seconds: 131, label: 'Watch 2m demo' });
+  const withDemo = (video) => ({ ...original, employerProduct: { ...original.employerProduct, video: { ...original.employerProduct.video, ...video } } });
+  const cases = [
+    ['demo-traversal', withDemo({ src: 'assets/../../escape.mp4' }), /unsafe asset path \(not a safe relative POSIX path\)/],
+    ['demo-traversal-captions', withDemo({ captions: 'assets/../concord2-tour.vtt' }), /unsafe asset path \(not a safe relative POSIX path\)/],
+    ['demo-unlisted', withDemo({ src: 'assets/leaguemanage-tour-copy.mp4' }), /unsafe asset path \(not on the explicit allowlist\)/],
+    ['demo-absolute', withDemo({ src: '/assets/concord2-tour.mp4' }), /unsafe asset path \(not a safe relative POSIX path\)/],
+    ['demo-poster-outside', withDemo({ poster: 'assets/kelly-portrait.jpg' }), /unsafe asset path \(not on the explicit allowlist\)/],
+  ];
+  for (const [name, profile, expected] of cases) {
+    const dir = siteCopy(name);
+    writeFileSync(path.join(dir, 'escape.mp4'), 'private');
+    reissue(dir, profile);
+    const run = runBuild(dir);
+    assert.equal(run.status, 1, name);
+    assert.match(run.stderr, expected, name);
+    assert.match(run.stderr, /stopped before writing anything/, name);
+    assert.ok(run.untouched, name);
+  }
+  // Fake signature and oversized bytes on the exact allowlisted path: both fail before dist/ is touched.
+  const fake = siteCopy('demo-fake-signature');
+  writeFileSync(path.join(fake, 'src', 'assets', 'concord2-tour.mp4'), Buffer.concat([Buffer.from('RIFF0000AVI LIST'), Buffer.alloc(4096)]));
+  let run = runBuild(fake);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /unsafe asset path \(content does not match its extension\)/);
+  assert.ok(run.untouched);
+  const big = siteCopy('demo-oversized');
+  fakeMp4(path.join(big, 'src', 'assets', 'concord2-tour.mp4'), 14_000_001);
+  run = runBuild(big);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /unsafe asset path \(over the 14000000-byte cap\)/);
+  assert.ok(run.untouched);
+});
+
+test('the shipped Concord2 demo media are real: faststart H.264 MP4 under the cap, 72 monotonic WebVTT cues, a small JPEG poster', () => {
+  const mp4 = readFileSync(path.join(REPO, 'src', 'assets', 'concord2-tour.mp4'));
+  assert.ok(mp4.length <= 14_000_000 && mp4.length >= 4_000_000, `concord2-tour.mp4 is ${mp4.length} bytes`);
+  assert.equal(mp4.subarray(4, 8).toString('latin1'), 'ftyp');
+  // faststart: the moov box comes before mdat, so the browser can start playing from the first range request.
+  const moov = mp4.indexOf('moov'), mdat = mp4.indexOf('mdat');
+  assert.ok(moov > 0 && mdat > 0 && moov < mdat, 'moov before mdat');
+  const vtt = readFileSync(path.join(REPO, 'src', 'assets', 'concord2-tour.vtt'), 'utf8');
+  assert.match(vtt, /^WEBVTT\n/);
+  assert.ok(vtt.length <= 64_000);
+  assert.doesNotMatch(vtt, /,\d{3}\b|\u2014/, 'dot milliseconds and no em dashes');
+  const ms = (s) => { const [h, m, rest] = s.split(':'); return (+h * 3600 + +m * 60 + +rest) * 1000; };
+  const cues = [...vtt.matchAll(/^(\d\d:\d\d:\d\d\.\d{3}) --> (\d\d:\d\d:\d\d\.\d{3})(?: align:center)?\n(.+)/gm)].map((m) => [ms(m[1]), ms(m[2]), m[3]]);
+  assert.equal(cues.length, 72);
+  cues.forEach(([a, b], i) => { assert.ok(b > a, `cue ${i + 1} ends after it starts`); if (i) assert.ok(a >= cues[i - 1][0], `cue ${i + 1} is in order`); });
+  assert.ok(cues.at(-1)[1] <= 131_000, 'captions end inside the 131 s video');
+  assert.deepEqual(scanText(vtt), []);
+  const jpg = readFileSync(path.join(REPO, 'src', 'assets', 'console-concord2-poster.jpg'));
+  assert.ok(jpg.length <= 40 * 1024 && jpg[0] === 0xFF && jpg[1] === 0xD8 && jpg.at(-2) === 0xFF && jpg.at(-1) === 0xD9, `poster is ${jpg.length} bytes`);
+});
+
 test('the built page ships the tour and console screenshots as on-click files only: no <video>, no eager media, 0 first-load bytes', () => {
   const dir = siteCopy('media-ok');
   const run = runBuild(dir);
@@ -569,6 +669,17 @@ test('the built page ships the tour and console screenshots as on-click files on
   assert.doesNotMatch(markup, /(src|href|poster)="[^"]*\.(mp4|vtt)"/i, 'nothing fetchable points at the tour');
   assert.doesNotMatch(markup, /assets\/console-/, 'console screenshots are not in the initial DOM');
   assert.match(markup, /data-tour="assets\/leaguemanage-tour\.mp4" data-vtt="assets\/leaguemanage-tour\.vtt"/);
+  // Concord2 demo: two buttons (hero console + Shipped Work card), an empty hidden card host, and no path to the MP4, VTT or poster in the markup.
+  assert.doesNotMatch(markup, /concord2-tour|concord2-poster/, 'the Concord2 demo paths live only in the inline JSON');
+  assert.equal((markup.match(/data-demo="console"/g) || []).length, 1);
+  assert.match(markup, /<button type="button" class="btn-line is-tour" data-demo="card" aria-expanded="false" aria-controls="concord-demo">[\s\S]*?Watch 2m demo[\s\S]*?<\/button><a class="btn-line" href="https:\/\/marketplace\.mendix\.com\//);
+  assert.match(markup, /<div class="concord-demo tour-host" id="concord-demo" hidden><\/div>/);
+  const ksData = JSON.parse(/<script type="application\/json" id="ks-data">([\s\S]*?)<\/script>/.exec(html)[1]);
+  assert.deepEqual(ksData.systems[0].video, { src: 'assets/concord2-tour.mp4', vtt: 'assets/concord2-tour.vtt', poster: 'assets/console-concord2-poster.jpg', seconds: 131, label: 'Watch 2m demo',
+    title: 'Concord2 Terminal demo, 131 seconds, with narration and English captions' });
+  for (const rel of ['assets/concord2-tour.mp4', 'assets/concord2-tour.vtt', 'assets/console-concord2-poster.jpg']) {
+    assert.ok(readFileSync(path.join(dir, 'dist', ...rel.split('/'))).equals(readFileSync(path.join(REPO, 'src', ...rel.split('/')))), `${rel} shipped byte-for-byte`);
+  }
   assert.match(markup, new RegExp(`<a class="btn-line" href="${c.clubHub.url.replace(/[.]/g, '\\.')}" target="_blank" rel="noopener">Live Club Hub`));
   assert.match(run.stdout, /cold load \d+\.\d KB raw \(\d+ files, 0 exclusions\)/);
   const kb = +/cold load (\d+\.\d) KB raw/.exec(run.stdout)[1];
@@ -580,6 +691,8 @@ test('the built page ships the tour and console screenshots as on-click files on
   const proof = JSON.parse(readFileSync(path.join(dir, 'dist', 'proof.json'), 'utf8'));
   assert.equal(proof.commercialProducts[0].clubHubUrl, 'https://league-manage-production.up.railway.app/');
   assert.deepEqual(proof.commercialProducts[0].tour, { video: '/assets/leaguemanage-tour.mp4', captions: '/assets/leaguemanage-tour.vtt', seconds: 43 });
+  assert.deepEqual(proof.employerProduct.tour, { video: '/assets/concord2-tour.mp4', captions: '/assets/concord2-tour.vtt', seconds: 131 });
+  assert.deepEqual(scanText(readFileSync(path.join(dir, 'dist', 'assets', 'concord2-tour.vtt'), 'utf8')), []);
   // The captions are policy-scanned like every other text file in dist/.
   assert.deepEqual(scanText(readFileSync(path.join(dir, 'dist', 'assets', 'leaguemanage-tour.vtt'), 'utf8')), []);
 });
@@ -710,6 +823,17 @@ test('an oversized source PDF fails the pre-read size cap BEFORE receipt hashing
   assert.equal(run.status, 1);
   assert.match(run.stderr, /unsafe asset path \(over the 120000-byte cap\)/);
   assert.doesNotMatch(run.stderr, /pdfSha256 does not match/);
+  assert.match(run.stderr, /stopped before writing anything/);
+  assert.ok(run.untouched, 'dist/ was touched');
+});
+
+test('swapping employerProduct.video.poster to another console-*.jpg fails the exact allowlist before dist/ is touched', () => {
+  const original = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
+  const dir = siteCopy('concord-poster-swap');
+  reissue(dir, { ...original, employerProduct: { ...original.employerProduct, video: { ...original.employerProduct.video, poster: 'assets/console-ai-quota.jpg' } } });
+  const run = runBuild(dir);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /unsafe asset path \(not on the explicit allowlist\)/);
   assert.match(run.stderr, /stopped before writing anything/);
   assert.ok(run.untouched, 'dist/ was touched');
 });

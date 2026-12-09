@@ -51,7 +51,8 @@
     "checks": ["Live project context", "Studio Pro actions", "Inside and outside Studio Pro"],
     "worksWith": "Mendix Studio Pro",
     "published": "Mendix Marketplace",
-    "expectedAgents": ["Antigravity", "Claude Code", "Codex", "GitHub Copilot CLI"]
+    "expectedAgents": ["Antigravity", "Claude Code", "Codex", "GitHub Copilot CLI"],
+    "video": { "src": "assets/concord2-tour.mp4", "captions": "assets/concord2-tour.vtt", "poster": "assets/console-concord2-poster.jpg", "seconds": 131, "label": "Watch 2m demo" }
   },
   "commercialProducts": [
     {

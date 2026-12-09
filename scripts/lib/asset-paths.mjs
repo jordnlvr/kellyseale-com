@@ -32,8 +32,9 @@ CONTENT_RULES['.jpeg'] = CONTENT_RULES['.jpg'];
  * Resolve one snapshot asset to source and destination paths, or throw.
  * rel: relative POSIX path such as "assets/rig.jpg". prefix: required leading directory ("assets/").
  * extensions: allowed lowercase extensions. allowlist: optional exact set of permitted rel paths.
+ * maxBytes: optional per-file cap that replaces the extension cap (only resolveMedia passes one, for an allowlisted path).
  */
-export function resolveAsset(rel, { srcDir, distDir, prefix, extensions, allowlist }) {
+export function resolveAsset(rel, { srcDir, distDir, prefix, extensions, allowlist, maxBytes }) {
   const fail = (why) => { throw new Error(`unsafe asset path (${why})`); };
   if (typeof rel !== 'string' || !rel || rel.length > 200) fail('not a short string');
   if (!SAFE_RELATIVE.test(rel) || rel.split('/').some((seg) => seg === '.' || seg === '..')) fail('not a safe relative POSIX path');
@@ -57,7 +58,8 @@ export function resolveAsset(rel, { srcDir, distDir, prefix, extensions, allowli
 
   const rule = CONTENT_RULES[path.posix.extname(rel).toLowerCase()];
   if (!rule) fail('no content rule for this extension');
-  if (info.size > rule.maxBytes) fail(`over the ${rule.maxBytes}-byte cap`);
+  const cap = Number.isInteger(maxBytes) && maxBytes > 0 ? maxBytes : rule.maxBytes;
+  if (info.size > cap) fail(`over the ${cap}-byte cap`);
   let bytes;
   const fd = openSync(src, 'r');
   try {
@@ -65,7 +67,7 @@ export function resolveAsset(rel, { srcDir, distDir, prefix, extensions, allowli
     if (!st.isFile() || st.size !== info.size) fail('source changed during checks');
     bytes = readFileSync(fd);
   } finally { closeSync(fd); }
-  if (bytes.length > rule.maxBytes) fail(`over the ${rule.maxBytes}-byte cap`);
+  if (bytes.length > cap) fail(`over the ${cap}-byte cap`);
   if (!rule.sniff(bytes)) fail('content does not match its extension');
   return { rel, src, dest, bytes };
 }
@@ -80,14 +82,16 @@ export function resolveApprovedPdf(sitePath, { srcDir, distDir, allowedSitePaths
   });
 }
 
-// On-click media: the voiced tour and its captions by exact path, console screenshots only as assets/console-*.jpg.
-// None of these load with the page; each passes the same containment, pre-read size cap and signature checks.
-export const MEDIA_ALLOWLIST = ['assets/leaguemanage-tour.mp4', 'assets/leaguemanage-tour.vtt'];
+// On-click media: the voiced tours and their captions by exact path, console screenshots (and the Concord2 demo poster)
+// only as assets/console-*.jpg. None of these load with the page; each passes the same containment, pre-read size cap
+// and signature checks. The 131-second Concord2 demo is the one file allowed past the 4 MiB MP4 cap, by exact path.
+export const MEDIA_ALLOWLIST = ['assets/leaguemanage-tour.mp4', 'assets/leaguemanage-tour.vtt', 'assets/concord2-tour.mp4', 'assets/concord2-tour.vtt'];
+export const MEDIA_CAPS = Object.freeze({ 'assets/concord2-tour.mp4': 14_000_000, 'assets/concord2-tour.vtt': 64_000 });
 
 /** One on-click media file -> validated { rel, src, dest, bytes }, or throw "unsafe asset path (...)". */
 export function resolveMedia(rel, { srcDir, distDir, allowlist = MEDIA_ALLOWLIST }) {
   const consoleShot = typeof rel === 'string' && rel.startsWith('assets/console-') && rel.endsWith('.jpg');
   return resolveAsset(rel, consoleShot
     ? { srcDir, distDir, prefix: 'assets/console-', extensions: ['.jpg'] }
-    : { srcDir, distDir, prefix: 'assets/', extensions: ['.mp4', '.vtt'], allowlist });
+    : { srcDir, distDir, prefix: 'assets/', extensions: ['.mp4', '.vtt'], allowlist, maxBytes: Object.hasOwn(MEDIA_CAPS, rel) ? MEDIA_CAPS[rel] : undefined });
 }

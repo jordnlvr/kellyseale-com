@@ -52,9 +52,13 @@ try {
     portrait: aboutPortrait ? resolveAsset(aboutPortrait.src, { srcDir: SRC, distDir: DIST, prefix: 'assets/', extensions: ['.jpg', '.jpeg', '.png', '.webp'] }) : null,
     // Proof screenshots on tool cards: same pre-write containment checks, and only under assets/proof-*.
     proofs: [...commercial, ...projects].filter((p) => p.proof).map((p) => resolveAsset(p.proof.src, { srcDir: SRC, distDir: DIST, prefix: 'assets/proof-', extensions: ['.jpg', '.jpeg', '.png', '.webp'] })),
-    // On-click console media (screenshots, the voiced tour and its captions): allowlisted, contained, size-capped, sniffed. Never first-load.
-    media: [...projects.filter((p) => p.consoleShot).map((p) => p.consoleShot.src), ...commercial.filter((c) => c.video).flatMap((c) => [c.video.src, c.video.captions])]
-      .map((rel) => resolveMedia(rel, { srcDir: SRC, distDir: DIST })),
+    // On-click console media (screenshots, the voiced tours and captions): allowlisted, contained, size-capped, sniffed. Never first-load.
+    media: [
+      ...[...projects.filter((p) => p.consoleShot).map((p) => p.consoleShot.src), ...commercial.filter((c) => c.video).flatMap((c) => [c.video.src, c.video.captions]),
+        ...(ep.video ? [ep.video.src, ep.video.captions] : [])]
+        .map((rel) => resolveMedia(rel, { srcDir: SRC, distDir: DIST })),
+      ...(ep.video ? [resolveAsset(ep.video.poster, { srcDir: SRC, distDir: DIST, prefix: 'assets/', extensions: ['.jpg'], allowlist: ['assets/console-concord2-poster.jpg'] })] : []),
+    ],
     pdf,
     // Self-hosted fonts and their licenses, and the social card: same containment, pre-read cap and signature checks.
     fonts: readdirSync(path.join(SRC, 'assets', 'fonts')).sort().map((f) => resolveAsset(`assets/fonts/${f}`, { srcDir: SRC, distDir: DIST, prefix: 'assets/fonts/', extensions: ['.woff2', '.txt'] })),
@@ -95,6 +99,13 @@ function tourOf(c) {
   return { src: c.video.src, vtt: c.video.captions, poster: c.proof.src, w: c.proof.width, h: c.proof.height, alt: c.proof.alt,
     label: `Watch ${c.video.seconds}s tour`, pill: 'Audio + CC', title: `${c.name} product tour, ${c.video.seconds} seconds, with narration and English captions` };
 }
+// The Concord2 demo (if any): one on-click player in the hero console and one in the Shipped Work card. The paths travel only in
+// the inline JSON, never as markup attributes, so the initial DOM points at no MP4, VTT or poster.
+function demoOf(p) {
+  if (!p.video) return null;
+  return { src: p.video.src, vtt: p.video.captions, poster: p.video.poster, seconds: p.video.seconds, label: p.video.label,
+    title: `${p.name} demo, ${p.video.seconds} seconds, with narration and English captions` };
+}
 // The rig's spec strip: every figure comes from the verified lab facts (fastest measured generation run).
 function labStrip() {
   const top = lab.benchmark.models.filter((m) => m.genTps !== undefined).sort((a, b) => b.genTps - a.genTps)[0];
@@ -102,13 +113,13 @@ function labStrip() {
 }
 // Deck systems: the employer product, live commercial products, every public MIT project (adding one to the data adds it here and to the grid), then the lab.
 const systems = [
-  { kind: 'employer', name: ep.name, meta: `${ep.affiliation} · co-built with ${ep.coBuilder}`, sum: ep.summary, flow: ep.flow, checks: ep.checks, agents: ep.agents, link: { label: ep.published, url: ep.url } },
+  { kind: 'employer', name: ep.name, meta: `${ep.affiliation} · co-built with ${ep.coBuilder}`, sum: ep.summary, flow: ep.flow, checks: ep.checks, agents: ep.agents, link: { label: ep.published, url: ep.url }, video: demoOf(ep) },
   ...commercial.map((c) => ({ kind: 'commercial', id: c.id, name: c.name, meta: c.deckMeta, link: c.link, video: tourOf(c) })),
   ...projects.map((p) => ({ kind: 'mit', name: p.name, meta: `Personal open source · ${p.registry}`, sum: p.summary, line: p.deckLine || p.summary, shot: p.consoleShot || p.proof || null, takeaway: p.takeaway || null, flow: p.flow, checks: p.checks, cmd: p.install, repo: p.repo, live: p.link.label !== 'GitHub' ? p.link : null, registry: p.registry, plugins: p.plugins || null, proof: p.proof || null })),
   { kind: 'lab', name: lab.title, meta: lab.deckMeta || lab.label, image: lab.image, strip: labStrip(), note: lab.privacyNote },
 ];
 // The browser only needs what panelSystem draws for each kind (smaller inline JSON, same first-load budget).
-const DECK_KEYS = { employer: ['flow', 'checks', 'agents', 'link', 'sum'], commercial: ['id', 'link', 'video'], mit: ['line', 'shot', 'takeaway', 'cmd', 'repo', 'live', 'plugins', 'checks'], lab: ['image', 'strip', 'note'] };
+const DECK_KEYS = { employer: ['flow', 'checks', 'agents', 'link', 'sum', 'video'], commercial: ['id', 'link', 'video'], mit: ['line', 'shot', 'takeaway', 'cmd', 'repo', 'live', 'plugins', 'checks'], lab: ['image', 'strip', 'note'] };
 const deckView = (s) => Object.fromEntries(['kind', 'name', 'meta', ...DECK_KEYS[s.kind]].filter((k) => s[k] != null && !(s.kind === 'mit' && k === 'checks' && !s.plugins)).map((k) => [k, s[k]]));
 
 // ---------- HTML pieces ----------
@@ -200,6 +211,8 @@ const values = {
   // Keep the last two words of the second hero line together, so it never ends on an orphan word.
   heroLine1: esc(site.heroLine1), heroLine2: esc(site.heroLine2).replace(/^(.*)\s+(\S+\s+\S+)$/, '$1 <span class="nw">$2</span>'), workNote: esc(site.workNote), contactLine: esc(site.contactLine),
   commercial: commercialHtml, productName: esc(ep.name), productIntro: esc(ep.intro), productMetric: esc(ep.metric), productUrl: esc(ep.url),
+  productDemo: ep.video ? `<button type="button" class="btn-line is-tour" data-demo="card" aria-expanded="false" aria-controls="concord-demo">${KSR.ico('i-play', 'i-play')}<span class="demo-label">${esc(ep.video.label)}</span><span class="sr-only">, ${ep.video.seconds} seconds, with audio and captions</span></button>` : '',
+  productDemoHost: ep.video ? '<div class="concord-demo tour-host" id="concord-demo" hidden></div>' : '',
   coBuilder: esc(ep.coBuilder), worksWith: esc(ep.worksWith), published: esc(ep.published), agents: ep.agents.map(esc).join(' · '),
   portrait: aboutPortrait ? `<span class="about-portrait"><img src="${esc(aboutPortrait.src)}" width="${aboutPortrait.width}" height="${aboutPortrait.height}" alt="${esc(aboutPortrait.alt)}" loading="eager" decoding="async"></span>` : '',
   labScaleOut: esc(lab.scaleOut),
@@ -244,7 +257,7 @@ const claims = {
   verifiedAt: [lab.benchmark.measuredOn, ...projects.map((p) => p.releasedOn)].sort().at(-1),
   prepublishReceipt: { profileSha256: receipt.profileSha256, pdfSha256: receipt.pdfSha256, policyHits: receipt.policyChecks.hits },
   ciWorkflow: `${person.github.replace(/\/$/, '')}/kellyseale-com/actions/workflows/deploy.yml`,
-  employerProduct: { name: ep.name, affiliation: ep.affiliation, coBuilder: ep.coBuilder, metric: ep.metric, marketplaceUrl: ep.url },
+  employerProduct: { name: ep.name, affiliation: ep.affiliation, coBuilder: ep.coBuilder, metric: ep.metric, marketplaceUrl: ep.url, ...(ep.video && { tour: { video: `/${ep.video.src}`, captions: `/${ep.video.captions}`, seconds: ep.video.seconds } }) },
   commercialProducts: commercial.map((c) => ({ id: c.id, name: c.name, client: c.client, visibility: 'live-commercial-private-repo', guideUrl: c.liveUrl, ...(c.clubHub && { clubHubUrl: c.clubHub.url }), ...(c.video && { tour: { video: `/${c.video.src}`, captions: `/${c.video.captions}`, seconds: c.video.seconds } }) })),
   flagships: projects.map((p) => ({ name: p.name, repo: p.repo, releaseRef: p.releaseRef, releasedOn: p.releasedOn, registry: p.registry, package: p.package, license: p.license })),
   rigBenchmark: {

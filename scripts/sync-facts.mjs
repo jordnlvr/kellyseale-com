@@ -155,6 +155,11 @@ async function main() {
     if (metric) { try { concordAdoption(metric); } catch (e) { fail(e.message); } }
     need(stripMd(concordBullet).includes(ep.coBuilder), `co-builder ${ep.coBuilder} not in resume bullet`);
     need(JSON.stringify(agents) === JSON.stringify(ep.expectedAgents), `Concord2 agents changed in resume: ${agents.join(', ')}`);
+    // Optional on-click demo: the exact allowlisted Concord2 MP4, WebVTT, and poster. The label's minutes must match the length.
+    const ev = ep.video;
+    if (ev) need(ev.src === 'assets/concord2-tour.mp4' && ev.captions === 'assets/concord2-tour.vtt' && ev.poster === 'assets/console-concord2-poster.jpg' &&
+      Number.isInteger(ev.seconds) && ev.seconds >= 60 && ev.seconds <= 180 && ev.label === `Watch ${Math.round(ev.seconds / 60)}m demo`,
+      `${ep.name} video needs the exact allowlisted concord2-tour MP4, VTT and poster, whole seconds (60 to 180) and a "Watch Nm demo" label that matches`);
     employerProduct = {
       name: ep.name,
       affiliation: copy.site.affiliation,
@@ -168,6 +173,7 @@ async function main() {
       published: ep.published,
       flow: ep.flow,
       checks: ep.checks,
+      ...(ev && { video: { src: ev.src, captions: ev.captions, poster: ev.poster, seconds: ev.seconds, label: ev.label } }),
     };
   }
 

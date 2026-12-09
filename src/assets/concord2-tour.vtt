@@ -1,0 +1,289 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:01.950 align:center
+Mendix is a world-class platform,
+
+2
+00:00:01.950 --> 00:00:03.007 align:center
+and Studio Pro is
+
+3
+00:00:03.007 --> 00:00:04.981 align:center
+a wonderful place to build.
+
+4
+00:00:04.981 --> 00:00:06.606 align:center
+Concord makes that great pairing
+
+5
+00:00:06.606 --> 00:00:08.525 align:center
+even better by putting a real terminal
+
+6
+00:00:08.525 --> 00:00:09.973 align:center
+inside Studio Pro,
+
+7
+00:00:09.973 --> 00:00:11.947 align:center
+so the AI assistant a builder already
+
+8
+00:00:11.947 --> 00:00:13.224 align:center
+trusts works right in the
+
+9
+00:00:13.224 --> 00:00:15.162 align:center
+live project, shortening both
+
+10
+00:00:15.162 --> 00:00:16.273 align:center
+the learning curve and
+
+11
+00:00:16.273 --> 00:00:18.273 align:center
+the time it takes to build.
+
+12
+00:00:18.773 --> 00:00:20.422 align:center
+In early November, Concord
+
+13
+00:00:20.422 --> 00:00:22.422 align:center
+version 8.0 laid a
+
+14
+00:00:22.442 --> 00:00:23.533 align:center
+new command deck over
+
+15
+00:00:23.533 --> 00:00:25.275 align:center
+that terminal, with six leading
+
+16
+00:00:25.275 --> 00:00:26.437 align:center
+assistants a click away
+
+17
+00:00:26.437 --> 00:00:27.548 align:center
+and their desktop apps
+
+18
+00:00:27.548 --> 00:00:29.362 align:center
+working on the same project,
+
+19
+00:00:29.362 --> 00:00:31.362 align:center
+and now version 8.1 teaches them
+
+20
+00:00:31.428 --> 00:00:33.344 align:center
+real Mendix craft, so the work
+
+21
+00:00:33.344 --> 00:00:35.344 align:center
+they hand back is better than ever.
+
+22
+00:00:36.432 --> 00:00:37.454 align:center
+Quick Start already
+
+23
+00:00:37.454 --> 00:00:39.010 align:center
+offered four polished looks,
+
+24
+00:00:39.010 --> 00:00:40.995 align:center
+and version 8.1 adds a fifth
+
+25
+00:00:40.995 --> 00:00:42.864 align:center
+called Executive, designed for
+
+26
+00:00:42.864 --> 00:00:44.756 align:center
+everyday enterprise business,
+
+27
+00:00:44.756 --> 00:00:46.370 align:center
+so the very first demo,
+
+28
+00:00:46.370 --> 00:00:48.355 align:center
+in light or dark, feels like a finished
+
+29
+00:00:48.355 --> 00:00:50.355 align:center
+product instead of a rough prototype.
+
+30
+00:00:51.014 --> 00:00:52.523 align:center
+Behind every request now
+
+31
+00:00:52.523 --> 00:00:54.357 align:center
+sit twenty-nine built-in Mendix
+
+32
+00:00:54.357 --> 00:00:56.261 align:center
+skills full of proven recipes,
+
+33
+00:00:56.261 --> 00:00:57.875 align:center
+so one plain request,
+
+34
+00:00:57.875 --> 00:00:59.396 align:center
+such as a purchase approval,
+
+35
+00:00:59.396 --> 00:01:01.138 align:center
+comes back as a whole feature,
+
+36
+00:01:01.138 --> 00:01:02.264 align:center
+with its data,
+
+37
+00:01:02.264 --> 00:01:03.680 align:center
+pages, logic and
+
+38
+00:01:03.680 --> 00:01:05.680 align:center
+security shaped the way an experienced
+
+39
+00:01:05.689 --> 00:01:07.689 align:center
+Mendix developer would build it.
+
+40
+00:01:08.998 --> 00:01:10.472 align:center
+Before the app goes anywhere,
+
+41
+00:01:10.472 --> 00:01:11.517 align:center
+Concord scores the
+
+42
+00:01:11.517 --> 00:01:13.363 align:center
+builder's own work across six areas
+
+43
+00:01:13.363 --> 00:01:15.186 align:center
+of best practice, lets the
+
+44
+00:01:15.186 --> 00:01:17.186 align:center
+assistant fix the findings they choose,
+
+45
+00:01:17.392 --> 00:01:18.392 align:center
+and scores it again
+
+46
+00:01:18.392 --> 00:01:20.392 align:center
+without leaving Studio Pro.
+
+47
+00:01:20.666 --> 00:01:21.878 align:center
+And when a feature needs
+
+48
+00:01:21.878 --> 00:01:23.595 align:center
+Marketplace modules, the assistant
+
+49
+00:01:23.595 --> 00:01:25.595 align:center
+works out the whole set on its own.
+
+50
+00:01:25.798 --> 00:01:27.191 align:center
+Ask for generative AI,
+
+51
+00:01:27.191 --> 00:01:28.605 align:center
+and it installs every module
+
+52
+00:01:28.605 --> 00:01:30.233 align:center
+that feature depends on, from
+
+53
+00:01:30.233 --> 00:01:32.233 align:center
+encryption up to the AI connector,
+
+54
+00:01:32.392 --> 00:01:34.157 align:center
+in exactly the right order,
+
+55
+00:01:34.157 --> 00:01:35.571 align:center
+then sets them up and clears
+
+56
+00:01:35.571 --> 00:01:37.396 align:center
+the common blockers, so the builder
+
+57
+00:01:37.396 --> 00:01:39.396 align:center
+never has to hunt them down one by one.
+
+58
+00:01:39.996 --> 00:01:41.996 align:center
+And the domain model now arrives neatly
+
+59
+00:01:42.028 --> 00:01:44.028 align:center
+organised and already documented,
+
+60
+00:01:44.037 --> 00:01:45.580 align:center
+with notes on every entity and
+
+61
+00:01:45.580 --> 00:01:47.554 align:center
+attribute it builds, so nobody has
+
+62
+00:01:47.554 --> 00:01:49.554 align:center
+to go back and write them by hand.
+
+63
+00:01:49.946 --> 00:01:51.946 align:center
+The rest of the day runs calmer too,
+
+64
+00:01:52.047 --> 00:01:53.231 align:center
+because Concord follows
+
+65
+00:01:53.231 --> 00:01:54.799 align:center
+whichever app is open and picks
+
+66
+00:01:54.799 --> 00:01:56.163 align:center
+the conversation right back
+
+67
+00:01:56.163 --> 00:01:58.163 align:center
+up when Studio Pro reloads.
+
+68
+00:01:58.816 --> 00:02:00.766 align:center
+Concord version 8.1,
+
+69
+00:02:00.766 --> 00:02:02.717 align:center
+built by the AIDA CoE Team,
+
+70
+00:02:02.717 --> 00:02:04.232 align:center
+is available now on the Mendix
+
+71
+00:02:04.232 --> 00:02:06.232 align:center
+Marketplace, so go get it,
+
+72
+00:02:06.293 --> 00:02:08.293 align:center
+and go build something great.

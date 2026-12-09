@@ -3,6 +3,8 @@
 //   7 widths x 2 modes x 5 palettes: console errors, horizontal overflow, text contrast, clipped text,
 //   tap targets, self-hosted fonts loaded, third-party requests, and the live self-check strip's own verdict.
 //   Plus era view, deck interactions, persistence, transfer size and the review screenshots in dist-verify/.
+//   v3.6: the Concord2 demo in the hero console and the Shipped Work card (0 bytes before click, 206 MP4, 72 captions,
+//   Back to summary, Close demo, and one video at a time across all four placements).
 //
 //   node scripts/verify-prod.mjs
 import { createServer } from 'node:http';
@@ -162,6 +164,23 @@ for (const [w, h] of WIDTHS) {
       return { name: p.querySelector('h2').textContent, below, wide, github: !!gh, mit: !!p.querySelector('.p-cmd') };
     });
     if (r.below || r.wide) bad.push(`${r.name}: ${r.below} below or right of the screen, ${r.wide} overflowing`);
+    // v3.6: the Concord2 demo screen (16:9 stage + Back to summary) fits the same screen, then restores the summary.
+    if (i === 0) {
+      await page.click('#panel [data-demo="console"]');
+      await page.waitForSelector('#panel video', { timeout: 5000 }).catch(() => {});
+      const d = await page.evaluate(() => {
+        const p = document.getElementById('panel'), pr = p.getBoundingClientRect(), v = p.querySelector('video');
+        const kids = [...p.querySelectorAll('*')].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none');
+        const vr = v && v.getBoundingClientRect();
+        return { video: !!v, ratio: vr ? +(vr.width / vr.height).toFixed(2) : 0, h: vr ? Math.round(vr.height) : 0, below: kids.filter((e) => e.getBoundingClientRect().bottom > pr.bottom + 1 || e.getBoundingClientRect().right > pr.right + 1).length,
+          back: (p.querySelector('[data-demo-back]') || {}).textContent, summary: !!p.querySelector('.p-cards') };
+      });
+      const da = await page.evaluate(AUDIT, w <= 768 ? 44 : 24);
+      if (!d.video || Math.abs(d.ratio - 1.78) > 0.03 || d.h < 120 || d.below || d.back !== 'Back to summary' || d.summary) bad.push(`Concord2 demo screen: ${JSON.stringify(d)}`);
+      if (da.fails.length || da.small.length || da.clipped.length || da.overflow) bad.push(`Concord2 demo screen: ${JSON.stringify({ contrast: da.fails, taps: da.small, clipped: da.clipped, overflow: da.overflow })}`);
+      await page.click('#panel [data-demo-back]');
+      if (!(await page.$('#panel .p-cards')) || await page.$('#panel video')) bad.push('Concord2 Back to summary did not restore the summary');
+    }
     // v3.3: one readable takeaway under each open-source screenshot, the rig spec bar as the figure's caption below the render,
     // and no text separators anywhere a wrap could strand them.
     const f = await page.evaluate(() => {
@@ -355,7 +374,7 @@ let lastDeckIndex;
   await page.evaluate(() => { history.replaceState(null, '', location.pathname); window.scrollTo(0, 0); });
   // Concord2 panel: agents strip and Marketplace button fill the bottom.
   await page.click('.snav button[data-sys="0"]');
-  I.concordWell = await page.$eval('#panel', (p) => { const w = p.querySelector('.p-well'); const pr = p.getBoundingClientRect(), wr = w.getBoundingClientRect(); return { agents: w.querySelector('ul').innerText.replace(/\s+/g, ' '), button: w.querySelector('.p-btn').textContent.trim(), gapBelowPx: Math.round(pr.bottom - wr.bottom) }; });
+  I.concordWell = await page.$eval('#panel', (p) => { const w = p.querySelector('.p-well'); const pr = p.getBoundingClientRect(), wr = w.getBoundingClientRect(); return { agents: w.querySelector('ul').innerText.replace(/\s+/g, ' '), buttons: [...w.querySelectorAll('.p-btn')].map((b) => b.firstChild && b.childNodes[1] ? b.childNodes[1].textContent.trim() : b.textContent.trim()), gapBelowPx: Math.round(pr.bottom - wr.bottom) }; });
   // Fader: keyboard Home/End and pointer.
   await page.focus('#era'); await page.keyboard.press('Home'); I.faderHome = (await st()).year;
   for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowRight');
@@ -441,6 +460,113 @@ let lastDeckIndex;
   if (tb !== browser) await tb.close();
 }
 
+// ---------- 3c. v3.6 Concord2 demo: hero console + Shipped Work card, mounted only on click, one video at a time ----------
+{
+  let tb = browser, engine = 'bundled Chromium';
+  try { tb = await chromium.launch({ channel: 'chrome' }); engine = 'Chrome'; } catch { /* fall back to the bundled engine */ }
+  const ctx = await tb.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const page = await ctx.newPage();
+  const errors = [], media = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('request', (r) => { const u = r.url(); if (!u.startsWith(BASE) && !u.startsWith('data:')) thirdParty.add(u); });
+  page.on('response', (r) => { const p = new URL(r.url()).pathname; if (/\.(mp4|vtt)$|^\/assets\/console-concord2/.test(p)) media.push(`${p} ${r.status()}`); });
+  await page.goto(BASE + '?palette=champagne&theme=dark', { waitUntil: 'networkidle' });
+  const C = out.concordDemo = { engine };
+  C.beforeClick = { media: media.length, videos: await page.evaluate(() => document.querySelectorAll('video, source, track').length),
+    buttons: await page.evaluate(() => [...document.querySelectorAll('[data-demo]')].map((b) => b.getAttribute('data-demo') + ':' + b.textContent.replace(/,.*$/, '').trim())) };
+  const state = (sel) => page.evaluate((q) => {
+    const v = document.querySelector(q); if (!v) return null;
+    const t = v.querySelector('track'), r = v.getBoundingClientRect();
+    return { src: v.getAttribute('src'), poster: v.getAttribute('poster'), preload: v.getAttribute('preload'), controls: v.controls, playsinline: v.hasAttribute('playsinline'),
+      track: t && { kind: t.kind, src: t.getAttribute('src'), lang: t.srclang, def: t.default, mode: t.track.mode, cues: t.track.cues ? t.track.cues.length : 0 },
+      playing: !v.paused, time: +v.currentTime.toFixed(2), duration: Math.round(v.duration || 0), error: v.error && v.error.code,
+      ratio: +(r.width / r.height).toFixed(2), fit: getComputedStyle(v).objectFit, w: Math.round(r.width) };
+  }, sel);
+  const ready = (sel) => page.waitForFunction((q) => { const v = document.querySelector(q); const t = v && v.querySelector('track'); return v && (v.readyState >= 2 || v.error) && t && t.track.cues && t.track.cues.length; }, sel, { timeout: 20000 }).catch(() => {});
+  const canPlay = /probably|maybe/.test(await page.evaluate(() => document.createElement('video').canPlayType('video/mp4; codecs="avc1.64001F, mp4a.40.2"')));
+  const openConsole = async () => { await page.click('.snav button[data-sys="0"]'); await page.click('#panel [data-demo="console"]'); await ready('#panel video'); await page.waitForTimeout(1200); };
+  // Hero console: Watch 2m demo swaps the summary for the player and the button for Back to summary.
+  await openConsole();
+  C.console = await state('#panel video');
+  C.consoleScreen = await page.$eval('#panel', (p) => ({ back: (p.querySelector('[data-demo-back]') || {}).textContent, market: (p.querySelector('.p-well a.p-btn') || {}).textContent, summary: !!p.querySelector('.p-cards, .p-adopt'), watch: !!p.querySelector('[data-demo="console"]') }));
+  // Back to summary: pauses, detaches, restores the clean summary and returns focus to the Watch button.
+  const cv = await page.$('#panel video');
+  await page.click('#panel [data-demo-back]'); await page.waitForTimeout(250);
+  C.back = { ...(await cv.evaluate((x) => ({ paused: x.paused, detached: !x.isConnected }))), ...(await page.evaluate(() => ({ summary: !!document.querySelector('#panel .p-cards') && !!document.querySelector('#panel .p-adopt'), video: !!document.querySelector('#panel video'), focus: document.activeElement && document.activeElement.getAttribute('data-demo') }))) };
+  // Leaving the Concord2 tab any way (another system, the arrow button, the era fader) pauses, detaches and resets the screen.
+  C.leaves = {};
+  for (const [label, leave] of [['tab', () => page.click('.snav button[data-sys="2"]')], ['arrow', () => page.click('.hw[data-act="next"]')],
+    ['fader', () => page.$eval('#era', (el) => { el.value = 2012; el.dispatchEvent(new Event('input', { bubbles: true })); })]]) {
+    await openConsole();
+    const v = await page.$('#panel video');
+    const wasPlaying = await v.evaluate((x) => !x.paused);
+    await leave(); await page.waitForTimeout(250);
+    C.leaves[label] = { ...(await v.evaluate((x, was) => ({ wasPlaying: was, paused: x.paused, detached: !x.isConnected }), wasPlaying)), demoState: (await page.evaluate(() => window.ksDeck.state)).demo };
+  }
+  await page.click('.snav button[data-sys="0"]');
+  C.summaryAfterLeave = await page.evaluate(() => !!document.querySelector('#panel .p-cards') && !document.querySelector('#panel video'));
+  // Shipped Work card: Watch 2m demo mounts the inline 16:9 player; the same button becomes Close demo.
+  const cardBtn = '#work [data-demo="card"]';
+  await page.click(cardBtn); await ready('#concord-demo video'); await page.waitForTimeout(1200);
+  C.card = await state('#concord-demo video');
+  C.cardOpen = await page.$eval(cardBtn, (b) => ({ expanded: b.getAttribute('aria-expanded'), label: b.querySelector('.demo-label').textContent, hostHidden: document.getElementById('concord-demo').hidden }));
+  // One video at a time across all four placements.
+  const paused = () => page.evaluate(() => Object.fromEntries([['concordCard', '#concord-demo video'], ['lmSpotlight', '#league-manage video'], ['panel', '#panel video']].map(([k, q]) => { const v = document.querySelector(q); return [k, v ? (v.paused ? 'paused' : 'playing') + (k === 'panel' ? ':' + v.getAttribute('src').replace(/^assets\//, '') : '') : 'none']; })));
+  C.oneAtATime = {};
+  await page.click('#league-manage .lm-shot .tour-play'); await ready('#league-manage .lm-shot video'); await page.waitForTimeout(1200);
+  C.oneAtATime.lmSpotlightStarts = await paused();
+  await openConsole();
+  C.oneAtATime.concordConsoleStarts = await paused();
+  await page.$eval('#concord-demo video', (v) => v.play()); await page.waitForTimeout(800);
+  C.oneAtATime.concordCardStarts = await paused();
+  await page.click('.snav button[data-sys="1"]'); await page.click('#panel .tour-play'); await ready('#panel video'); await page.waitForTimeout(1200);
+  C.oneAtATime.lmConsoleStarts = await paused();
+  await page.$eval('#concord-demo video', (v) => v.play()); await page.waitForTimeout(800);
+  C.oneAtATime.concordCardAgain = await paused();
+  // Close demo: pauses, detaches, hides the host, restores the label.
+  const kv = await page.$('#concord-demo video');
+  await page.click(cardBtn); await page.waitForTimeout(250);
+  C.close = { ...(await kv.evaluate((x) => ({ paused: x.paused, detached: !x.isConnected }))), ...(await page.$eval(cardBtn, (b) => ({ expanded: b.getAttribute('aria-expanded'), label: b.querySelector('.demo-label').textContent, hostHidden: document.getElementById('concord-demo').hidden, empty: !document.getElementById('concord-demo').children.length }))) };
+  C.media = [...new Set(media)];
+  if (C.beforeClick.media || C.beforeClick.videos || C.beforeClick.buttons.join(' | ') !== 'console:Watch 2m demo | card:Watch 2m demo') issues.push(`Concord2 demo before click wrong: ${JSON.stringify(C.beforeClick)}`);
+  const expectDemo = (v, where) => {
+    if (!v || v.src !== 'assets/concord2-tour.mp4' || v.poster !== 'assets/console-concord2-poster.jpg' || v.preload !== 'none' || !v.controls || !v.playsinline) issues.push(`${where} Concord2 video attributes wrong: ${JSON.stringify(v)}`);
+    else if (!v.track || v.track.kind !== 'captions' || v.track.src !== 'assets/concord2-tour.vtt' || v.track.lang !== 'en' || !v.track.def || v.track.mode !== 'showing' || v.track.cues !== 72) issues.push(`${where} Concord2 captions wrong: ${JSON.stringify(v.track)}`);
+    else if (Math.abs(v.ratio - 1.78) > 0.03 || v.fit !== 'contain') issues.push(`${where} Concord2 frame wrong: ratio ${v.ratio}, object-fit ${v.fit}`);
+    else if (canPlay && (!v.playing || v.time <= 0 || v.error || v.duration !== 131)) issues.push(`${where} Concord2 demo did not play in ${engine}: ${JSON.stringify(v)}`);
+  };
+  expectDemo(C.console, 'console'); expectDemo(C.card, 'card');
+  if (C.consoleScreen.back !== 'Back to summary' || C.consoleScreen.market !== 'Mendix Marketplace' || C.consoleScreen.summary || C.consoleScreen.watch) issues.push(`Concord2 demo screen wrong: ${JSON.stringify(C.consoleScreen)}`);
+  if (!C.back.paused || !C.back.detached || !C.back.summary || C.back.video || C.back.focus !== 'console') issues.push(`Back to summary wrong: ${JSON.stringify(C.back)}`);
+  for (const [k, v] of Object.entries(C.leaves)) if (!v.paused || !v.detached || v.demoState || (canPlay && !v.wasPlaying)) issues.push(`leaving the Concord2 demo by ${k} did not pause and reset: ${JSON.stringify(v)}`);
+  if (!C.summaryAfterLeave) issues.push('Concord2 summary not restored after leaving the demo');
+  if (C.cardOpen.expanded !== 'true' || C.cardOpen.label !== 'Close demo' || C.cardOpen.hostHidden) issues.push(`Concord2 card demo did not open: ${JSON.stringify(C.cardOpen)}`);
+  if (!C.close.paused || !C.close.detached || C.close.expanded !== 'false' || C.close.label !== 'Watch 2m demo' || !C.close.hostHidden || !C.close.empty) issues.push(`Close demo wrong: ${JSON.stringify(C.close)}`);
+  if (canPlay) {
+    const want = {
+      lmSpotlightStarts: { concordCard: 'paused', lmSpotlight: 'playing', panel: 'none' },
+      concordConsoleStarts: { concordCard: 'paused', lmSpotlight: 'paused', panel: 'playing:concord2-tour.mp4' },
+      concordCardStarts: { concordCard: 'playing', lmSpotlight: 'paused', panel: 'paused:concord2-tour.mp4' },
+      lmConsoleStarts: { concordCard: 'paused', lmSpotlight: 'paused', panel: 'playing:leaguemanage-tour.mp4' },
+      concordCardAgain: { concordCard: 'playing', lmSpotlight: 'paused', panel: 'paused:leaguemanage-tour.mp4' },
+    };
+    for (const [k, v] of Object.entries(want)) if (JSON.stringify(C.oneAtATime[k]) !== JSON.stringify(v)) issues.push(`one video at a time broken at ${k}: ${JSON.stringify(C.oneAtATime[k])}`);
+  } else C.note = `${engine} cannot decode H.264; playback and mutual pause are unverified here (mount, captions and network were checked)`;
+  if (!C.media.some((m) => m === '/assets/concord2-tour.mp4 206') || !C.media.includes('/assets/concord2-tour.vtt 200') || !C.media.includes('/assets/console-concord2-poster.jpg 200')) issues.push(`Concord2 demo media not served (want MP4 206, VTT 200, poster 200): ${JSON.stringify(C.media)}`);
+  if (errors.length) issues.push(`Concord2 demo console errors: ${errors.join(' | ')}`);
+  // Review shot of the playing console (real Chrome decodes the frame), captured at the 65 s "One request, a whole feature." scene.
+  // A fresh load first, so the era fader and LCD show the default 2026 state, not the fader leave test above.
+  await page.goto(BASE + '?palette=champagne&theme=dark', { waitUntil: 'networkidle' });
+  await openConsole();
+  await page.$eval('#panel video', (v) => new Promise((r) => { v.addEventListener('seeked', r, { once: true }); v.currentTime = 66; }));
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => { window.scrollTo(0, 0); document.activeElement && document.activeElement.blur(); });
+  await page.screenshot({ path: path.join(OUT, 'hero-v36-concord-playing-1440.png') });
+  await ctx.close();
+  if (tb !== browser) await tb.close();
+}
+
 // ---------- 4. transfer size (first load, uncompressed bytes from the loopback server) ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -457,6 +583,8 @@ let lastDeckIndex;
   const perf = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((u) => /\.(mp4|vtt)(\?|$)|\/assets\/console-/.test(u)));
   const early = sizes.filter(([u]) => /\.(mp4|vtt)$|^\/assets\/console-/.test(u)).map(([u]) => u);
   out.transfer.onClickMediaOnLoad = early.length + perf.length;
+  out.transfer.concordDemoBytesOnLoad = sizes.filter(([u]) => /concord2-tour|console-concord2-poster/.test(u)).reduce((n, s) => n + s[1], 0);
+  if (out.transfer.concordDemoBytesOnLoad) issues.push(`Concord2 demo media loaded with the page: ${out.transfer.concordDemoBytesOnLoad} bytes`);
   if (early.length || perf.length) issues.push(`on-click media loaded with the page: ${[...early, ...perf].join(', ')}`);
   await ctx.close();
 }
@@ -512,6 +640,11 @@ await shot('spotlight-v33-lm-dark-1440.png', 1440, 900, '?palette=champagne&them
 await shot('spotlight-v33-lm-light-1440.png', 1440, 900, '?palette=champagne&theme=light', { el: '#league-manage' });
 await shot('console-v33-mobile-lm-390.png', 390, 844, '?palette=champagne&theme=dark', { sys: 'LeagueManage', el: '#device', dsf: 2 });
 await shot('spotlight-v33-lm-mobile-390.png', 390, 844, '?palette=champagne&theme=dark', { el: '#league-manage', dsf: 2 });
+// v3.6 Concord2 demo: the clean default console with its one Watch button, light mode, the Shipped Work card and the 390px phone.
+await shot('hero-v36-concord-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark');
+await shot('hero-v36-concord-light-1440.png', 1440, 900, '?palette=champagne&theme=light');
+await shot('card-v36-concord-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { el: '#work .card.concord' });
+await shot('mobile-v36-concord-390.png', 390, 844, '?palette=champagne&theme=dark', { el: '#device', dsf: 2 });
 
 await browser.close();
 server.close();
@@ -529,6 +662,7 @@ console.log(`  live strip ${out.strip.join(' | ')}`);
 console.log(`  console screens ${Object.entries(out.panels).map(([w, t]) => `${w}: ${t}`).join(' · ')}`);
 console.log(`  content ${JSON.stringify(out.content)}`);
 console.log(`  tour ${JSON.stringify(out.tour)}`);
+console.log(`  concord demo ${JSON.stringify(out.concordDemo)}`);
 console.log(`  takeaways ${JSON.stringify(out.captions)}`);
 if (issues.length || out.thirdPartyRequests.length) {
   console.error(`verify-prod: FAIL (${issues.length} issues, ${out.thirdPartyRequests.length} third-party)\n- ${[...issues, ...out.thirdPartyRequests].join('\n- ')}`);
