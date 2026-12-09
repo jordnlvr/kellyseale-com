@@ -171,6 +171,29 @@ async function main() {
     };
   }
 
+  // ---------- commercial products (live, private source; the manifest owns the client and the public link) ----------
+  const commercialCopy = new Map((copy.commercialProducts || []).map((c) => [c.id, c]));
+  const commercial = roster.commercial.map((project) => {
+    const c = commercialCopy.get(project.id) || {};
+    const s = (v) => typeof v === 'string' && v.trim().length > 0;
+    const list = (v, n) => Array.isArray(v) && v.length === n && v.every(s);
+    need(s(c.name) && s(c.deckMeta) && s(c.provenance) && s(c.summary) && s(c.highlight) && s(c.intro) && s(c.builderNote) && s(c.linkLabel),
+      `${project.id} needs approved name, deck meta, provenance, summary, highlight, intro, builder note and link label`);
+    need(list(c.tags, 2) && list(c.forPlayers, 3) && list(c.forDirectors, 3), `${project.id} needs two tags and three player and three director points`);
+    need(Array.isArray(c.highlights) && c.highlights.length === 3 && c.highlights.every((h) => s(h?.title) && s(h?.body)), `${project.id} needs three highlights with a title and body`);
+    const pf = c.proof;
+    need(pf && /^assets\/proof-[a-z0-9-]+\.(jpg|jpeg|png|webp)$/.test(pf.src || '') && Number.isInteger(pf.width) && Number.isInteger(pf.height) && typeof pf.alt === 'string' && pf.alt.length >= 30,
+      `${project.id} proof image needs an assets/proof-* src, integer width and height, and descriptive alt text`);
+    return {
+      id: project.id, name: c.name, client: project.client, liveUrl: project.liveUrl, releaseRef: project.releaseRef,
+      tags: c.tags, deckMeta: c.deckMeta, provenance: c.provenance, summary: c.summary, highlight: c.highlight,
+      forPlayers: c.forPlayers, forDirectors: c.forDirectors, intro: c.intro, highlights: c.highlights, builderNote: c.builderNote,
+      link: { label: c.linkLabel, url: project.liveUrl },
+      proof: pf && { src: pf.src, width: pf.width, height: pf.height, alt: pf.alt },
+    };
+  });
+  for (const id of commercialCopy.keys()) need(commercial.some((p) => p.id === id), `commercial copy for ${id} has no commercial_spotlight entry in the manifest`);
+
   // ---------- projects ----------
   const resumeProjects = master.find((s) => s.type === 'projects')?.items || [];
   const projects = [];
@@ -330,7 +353,7 @@ async function main() {
   if (need(stack && str(stack.title) && str(stack.note) && Array.isArray(stack.layers) && stack.layers.length === 8, 'stack needs a title, a note and exactly 8 layers')) {
     stack.layers.forEach((l, i) => {
       need(str(l.title) && str(l.body) && (l.links ? !l.tag : str(l.tag)), `stack layer ${i + 1} needs a title, a body, and either links or a tag`);
-      for (const k of l.links || []) need(str(k.label) && (/^#(lab|work|about|builds|contact)$/.test(k.url) || publicUrls.has(k.url)), `stack layer ${i + 1} links to something that is not an on-page section or a public site fact`);
+      for (const k of l.links || []) need(str(k.label) && ((/^#(lab|work|about|builds|contact)$/.test(k.url) || commercial.some((p) => k.url === '#' + p.id)) || publicUrls.has(k.url)), `stack layer ${i + 1} links to something that is not an on-page section or a public site fact`);
     });
   }
   const ap = copy.aboutPortrait;
@@ -377,6 +400,7 @@ async function main() {
     site: { url: copy.site.url, title: copy.site.title, description: copy.site.description, heroLine1: copy.site.heroLine1, heroLine2: copy.site.heroLine2, lede: copy.site.lede, workNote: copy.site.workNote, contactLine: copy.site.contactLine, stack: copy.site.stack, footNote: copy.site.footNote, selfCheckNote: copy.site.selfCheckNote },
     person,
     employerProduct,
+    commercial,
     projects,
     ...(rigEvidence?.length && { rigEvidence }),
     lab,
@@ -432,7 +456,7 @@ async function main() {
   }
   writeFileSync(OUT, json);
   writeFileSync(RECEIPT, receipt);
-  console.log(`sync-facts: wrote data/profile.public.json (${projects.length} flagships, ${rigEvidence?.length ?? 0} rig evidence, ${roles.length} roles, ${milestones.length} milestones, ${eras.length} eras, ${writing.length} writing)`);
+  console.log(`sync-facts: wrote data/profile.public.json (${commercial.length} commercial, ${projects.length} flagships, ${rigEvidence?.length ?? 0} rig evidence, ${roles.length} roles, ${milestones.length} milestones, ${eras.length} eras, ${writing.length} writing)`);
   if (resumePdf) console.log(`  verified ${resumePdf.path} sha256 ${resumePdf.sha256} (${resumePdf.pages} page, both extractors)`);
   for (const r of receipts) console.log(`  verified ${r}`);
   const { profileSha256, pdfSha256 } = JSON.parse(receipt);

@@ -35,6 +35,9 @@ const PALS = ['champagne', 'ember', 'safety', 'lime', 'mint'];
 const WIDTHS = [[1440, 900], [1366, 768], [1280, 800], [1024, 768], [768, 1024], [390, 844], [320, 640]];
 const issues = [];
 const thirdParty = new Set();
+// Same definition as build.mjs: everything that loads on first paint except the low-priority rig photo below the fold.
+const FIRST_LOAD_BUDGET_KB = 450;
+const GUIDE = 'https://league-manage-production.up.railway.app/guide';
 
 async function open(width, height, q = '', opts = {}) {
   const ctx = opts.ctx || await browser.newContext({ viewport: { width, height }, deviceScaleFactor: opts.dsf || 1, isMobile: width <= 430, hasTouch: width <= 430, reducedMotion: opts.motion ? 'no-preference' : 'reduce' });
@@ -128,12 +131,12 @@ for (const [w, h] of WIDTHS) {
     const r = await page.evaluate(() => {
       const p = document.getElementById('panel'), pr = p.getBoundingClientRect();
       const kids = [...p.querySelectorAll('*')].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none');
-      const below = kids.filter((e) => e.getBoundingClientRect().bottom > pr.bottom + 1).length;
+      const below = kids.filter((e) => e.getBoundingClientRect().bottom > pr.bottom + 1 || e.getBoundingClientRect().right > pr.right + 1).length;
       const wide = [...p.querySelectorAll('.cmd code, .p-btn, .p-card')].filter((e) => e.scrollWidth > e.clientWidth + 1).length;
       const gh = p.querySelector('.p-acts a[href^="https://github.com/jordnlvr/"]');
       return { name: p.querySelector('h2').textContent, below, wide, github: !!gh, mit: !!p.querySelector('.p-cmd') };
     });
-    if (r.below || r.wide) bad.push(`${r.name}: ${r.below} below the screen, ${r.wide} overflowing`);
+    if (r.below || r.wide) bad.push(`${r.name}: ${r.below} below or right of the screen, ${r.wide} overflowing`);
     if (r.mit && !r.github) bad.push(`${r.name}: no GitHub button beside the command`);
   }
   if (bad.length || errors.length) issues.push(`console ${w}x${h}: ${[...bad, ...errors].join('; ')}`);
@@ -154,13 +157,29 @@ for (const [w, h] of WIDTHS) {
     if (portrait) await portrait.decode().catch(() => {});
     const proofs = [...document.querySelectorAll('.tool-proof img')];
     await Promise.all(proofs.map((p) => p.decode().catch(() => {})));
-    const ledger = await fetch('proof.json').then(async (r) => ({ status: r.status, ok: !!(await r.json().catch(() => null))?.flagships })).catch(() => null);
+    const ledgerRes = await fetch('proof.json').catch(() => null);
+    const ledgerJson = ledgerRes ? await ledgerRes.json().catch(() => null) : null;
+    const ledger = ledgerRes && { status: ledgerRes.status, ok: !!ledgerJson?.flagships };
+    const lmCard = document.getElementById('league-manage');
+    const lmImg = lmCard && lmCard.querySelector('.lm-shot img');
+    if (lmImg) await lmImg.decode().catch(() => {});
     return {
       proofs: proofs.map((p) => ({ w: p.naturalWidth, loading: p.loading, alt: p.alt.length, repo: p.closest('a').getAttribute('href'), card: p.closest('.tool').querySelector('h3 > span').textContent })),
       layers: names('.stack-layers h4'), nameplate: (document.querySelector('.nameplate') || {}).textContent || '', adopt: (document.querySelector('#panel .p-adopt') || {}).textContent || '',
       adoptAfterRerender: (() => { const adopt0 = (document.querySelector('#panel .p-adopt') || {}).textContent; document.querySelector('.hw[data-act="next"]').click(); document.querySelector('.hw[data-act="prev"]').click(); return (document.querySelector('#panel .p-adopt') || {}).textContent === adopt0; })(),
+      lm: lmCard && {
+        label: lmCard.previousElementSibling && lmCard.previousElementSibling.textContent.replace(/\s+/g, ' ').trim(),
+        after: (() => { let n = lmCard.previousElementSibling; while (n && !n.matches('article')) n = n.previousElementSibling; return n && n.className; })(),
+        img: lmImg && { w: lmImg.naturalWidth, loading: lmImg.loading, alt: lmImg.alt.length, href: lmImg.closest('a').getAttribute('href') },
+        guide: [...lmCard.querySelectorAll('a[href]')].every((a) => a.getAttribute('href') === 'https://league-manage-production.up.railway.app/guide'),
+        points: lmCard.querySelectorAll('.lm-points li').length,
+        text: lmCard.textContent,
+      },
+      layer7: [...document.querySelectorAll('.stack-layers li')][6]?.querySelector('a')?.getAttribute('href') || null,
+      sysList: names('.sys-list button'),
+      ledgerCommercial: ledgerJson && ledgerJson.commercialProducts,
       ledger, footProof: !!document.querySelector('.foot a.foot-proof[href="proof.json"]'),
-      console: names('.snav button[data-sys]'), tools: names('.tool h3 > span'), shipped: names('.shipped .n'),
+      console: names('.snav button[data-sys]'), groups: names('.snav .snav-group'), tools: names('.tool h3 > span'), shipped: names('.shipped .n'),
       count: document.querySelector('.count b').textContent, howIWork: !!document.getElementById('how'),
       pdf: pdf && { href: pdf.getAttribute('href'), status: res.status, type: res.headers.get('content-type'), inNav: !!document.querySelector('.nav a[href$=".pdf"]') },
       rigImage: img.naturalWidth, portrait: portrait && { w: portrait.naturalWidth, alt: portrait.alt, loading: portrait.loading, shown: Math.round(portrait.parentElement.getBoundingClientRect().width) }, rigLinks: names('.trace-tools a'), nav: names('.nav a'),
@@ -172,6 +191,15 @@ for (const [w, h] of WIDTHS) {
   if (!rig.every((r) => c.rigLinks.includes(r))) issues.push('rig trace is missing agent-crew or agent-memory');
   if (c.count !== String(c.console.length - 1)) issues.push(`shipped count ${c.count} does not match ${c.console.length - 1} shipped systems`);
   if (c.howIWork) issues.push('How I work section is back');
+  // v3.1 commercial spotlight: LeagueManage sits right under Concord2 everywhere, links only to its public guide, and counts as a shipped system.
+  if (c.console[1] !== 'LeagueManage' || c.sysList[1] !== 'LeagueManage' || c.count !== '7') issues.push(`LeagueManage not second in the console and hero list, or count not 7: ${JSON.stringify({ console: c.console, sysList: c.sysList, count: c.count })}`);
+  if (JSON.stringify(c.groups) !== JSON.stringify(['Mendix (Siemens)', 'Commercial product', 'Personal open source', 'Personal lab'])) issues.push(`console groups wrong: ${JSON.stringify(c.groups)}`);
+  if (!c.lm || c.lm.label !== 'Commercial product Live in production' || c.lm.after !== 'card concord' || c.lm.points !== 3 || !c.lm.guide) issues.push(`LeagueManage spotlight wrong: ${JSON.stringify(c.lm && { ...c.lm, text: undefined })}`);
+  if (!c.lm?.img || !c.lm.img.w || c.lm.img.loading !== 'eager' || c.lm.img.alt < 30 || c.lm.img.href !== GUIDE) issues.push(`LeagueManage image wrong: ${JSON.stringify(c.lm?.img)}`);
+  if (c.lm && /\u2014|\b(Canvas|OneSource|MarketHub|MoneyManager|LifeManager)\b|book a demo|pricing/i.test(c.lm.text)) issues.push('LeagueManage copy has an em dash, a private codename, or sales language');
+  if (c.layer7 !== '#league-manage') issues.push(`Stack layer 07 should link to #league-manage, got ${c.layer7}`);
+  if (!Array.isArray(c.ledgerCommercial) || c.ledgerCommercial.length !== 1 || c.ledgerCommercial[0].id !== 'league-manage' || c.ledgerCommercial[0].visibility !== 'live-commercial-private-repo' || c.ledgerCommercial[0].guideUrl !== GUIDE) issues.push(`proof.json commercialProducts wrong: ${JSON.stringify(c.ledgerCommercial)}`);
+  delete c.lm?.text;
   if (!c.pdf || c.pdf.status !== 200 || c.pdf.type !== 'application/pdf' || c.pdf.inNav) issues.push(`one-page brief link wrong: ${JSON.stringify(c.pdf)}`);
   if (!c.rigImage) issues.push('rig image did not load');
   if (c.proofs.length !== 2 || !c.proofs.every((p) => p.w && p.loading === 'eager' && p.alt >= 30 && p.repo.endsWith('/' + p.card))) issues.push(`proof screenshots wrong: ${JSON.stringify(c.proofs)}`);
@@ -267,6 +295,14 @@ let lastDeckIndex;
   I.prevWrap = (await st()).sys;
   if (I.arrowKeys !== 2 % deckCount || I.prevWrap !== lastDeckIndex) issues.push(`system stepping wrong: ${deckCount} systems, keys ${I.arrowKeys}, wrap ${I.prevWrap}`);
   await page.locator('.sys-list button').last().click(); I.heroPick = (await page.$eval('#panel h2', (e) => e.textContent));
+  // LeagueManage screen: "Explore LeagueManage" scrolls to the on-page spotlight; the guide opens in a new tab.
+  await page.click('.snav button[data-sys="1"]');
+  I.lmScreen = await page.$eval('#panel', (p) => ({ title: p.querySelector('h2').textContent, high: (p.querySelector('.p-adopt.is-high') || {}).textContent, cards: [...p.querySelectorAll('.p-card h3')].map((h) => h.textContent), guide: (p.querySelector('a.p-btn.alt') || {}).target }));
+  await page.click('#panel a.p-btn[href="#league-manage"]'); await page.waitForTimeout(2200);
+  I.lmExplore = await page.evaluate(() => ({ hash: location.hash, top: Math.round(document.getElementById('league-manage').getBoundingClientRect().top) }));
+  if (I.lmScreen.title !== 'LeagueManage' || I.lmScreen.cards.join() !== 'For players,For club directors' || I.lmScreen.guide !== '_blank' || !/Zero-login player hub/.test(I.lmScreen.high || '')) issues.push(`LeagueManage console screen wrong: ${JSON.stringify(I.lmScreen)}`);
+  if (I.lmExplore.hash !== '#league-manage' || Math.abs(I.lmExplore.top - 24) > 4) issues.push(`Explore LeagueManage did not land on the spotlight: ${JSON.stringify(I.lmExplore)}`);
+  await page.evaluate(() => { history.replaceState(null, '', location.pathname); window.scrollTo(0, 0); });
   // Concord2 panel: agents strip and Marketplace button fill the bottom.
   await page.click('.snav button[data-sys="0"]');
   I.concordWell = await page.$eval('#panel', (p) => { const w = p.querySelector('.p-well'); const pr = p.getBoundingClientRect(), wr = w.getBoundingClientRect(); return { agents: w.querySelector('ul').innerText.replace(/\s+/g, ' '), button: w.querySelector('.p-btn').textContent.trim(), gapBelowPx: Math.round(pr.bottom - wr.bottom) }; });
@@ -300,13 +336,26 @@ let lastDeckIndex;
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.waitForTimeout(500);
   const total = sizes.reduce((n, s) => n + s[1], 0);
-  out.transfer = { requests: sizes.length, kb: +(total / 1024).toFixed(1), files: sizes.map(([u, b]) => `${u} ${(b / 1024).toFixed(1)}KB`) };
+  const firstLoad = sizes.filter(([u]) => !/^\/assets\/rig-/.test(u)).reduce((n, s) => n + s[1], 0);
+  out.transfer = { requests: sizes.length, kb: +(total / 1024).toFixed(1), firstLoadKb: +(firstLoad / 1024).toFixed(1), files: sizes.map(([u, b]) => `${u} ${(b / 1024).toFixed(1)}KB`) };
+  if (firstLoad / 1024 > FIRST_LOAD_BUDGET_KB) issues.push(`first load ${out.transfer.firstLoadKb} KB exceeds the ${FIRST_LOAD_BUDGET_KB} KB budget`);
   await ctx.close();
 }
 
 // ---------- 5. screenshots for review ----------
+// A full-page capture never scrolls, so Chromium can rasterize far-below images before their async decode finishes
+// (black boxes in the shot, never on screen). Scroll through once and decode every image before any capture.
+async function settleImages(page) {
+  await page.evaluate(async () => {
+    const step = Math.max(200, Math.floor(innerHeight * 0.8));
+    for (let y = 0; y < document.documentElement.scrollHeight; y += step) { scrollTo(0, y); await new Promise((r) => requestAnimationFrame(() => r())); }
+    scrollTo(0, 0);
+    await Promise.all([...document.images].map((i) => (i.complete && i.naturalWidth ? i.decode() : new Promise((r) => { i.onload = i.onerror = r; }).then(() => i.decode())).catch(() => {})));
+  });
+}
 async function shot(name, w, h, q, opts = {}) {
   const { ctx, page } = await open(w, h, q, { dsf: opts.dsf || 1, motion: false });
+  await settleImages(page);
   if (opts.era) { await page.$eval('#era', (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, opts.era); }
   if (opts.sys != null) await page.click(`.snav button[data-sys="${opts.sys}"]`);
   await page.evaluate(() => window.ksRunAudit());
@@ -337,7 +386,7 @@ writeFileSync(path.join(OUT, 'verify-result.json'), JSON.stringify(out, null, 1)
 console.log(`verify-prod: ${out.combos} combos (7 widths x 2 modes x 5 palettes), ${out.failing} failing`);
 console.log(`  console errors ${out.consoleErrors} · max overflow ${out.maxOverflow}px · lowest text contrast ${out.minContrast}:1 (${out.minWhere})`);
 console.log(`  tap targets ${Object.entries(out.taps).map(([w, t]) => `${w}:${t}`).join(' ')}`);
-console.log(`  third-party requests ${out.thirdPartyRequests.length} · first load ${out.transfer.kb} KB in ${out.transfer.requests} requests`);
+console.log(`  third-party requests ${out.thirdPartyRequests.length} · first load ${out.transfer.firstLoadKb} KB (budget ${FIRST_LOAD_BUDGET_KB} KB), ${out.transfer.kb} KB with the rig photo, in ${out.transfer.requests} requests`);
 console.log(`  fonts loaded: ${(out.fontsLoaded || []).join(', ')}`);
 console.log(`  interactions ${JSON.stringify(out.interactions)}`);
 console.log(`  live strip ${out.strip.join(' | ')}`);

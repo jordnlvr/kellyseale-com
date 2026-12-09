@@ -11,6 +11,7 @@ import { verifyApprovedPdf } from './sync-facts.mjs';
 import { resolveAsset, resolveApprovedPdf } from './lib/asset-paths.mjs';
 import { buildReceipt, verifyReceipt } from './lib/prepublish-receipt.mjs';
 import { concordAdoption, concordFigure, countFigure, figureProblems } from './lib/metric.mjs';
+import { validatePortfolioManifest } from './lib/portfolio-manifest.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -365,7 +366,10 @@ test('dist/proof.json is a parseable public claims ledger with zero policy hits'
   assert.deepEqual(scanText(text, { allowedPdfPaths: [original.resumePdf.path] }), []);
   const proof = JSON.parse(text);
   const receipt = JSON.parse(readFileSync(path.join(REPO, 'data', 'prepublish-receipt.json'), 'utf8'));
-  assert.deepEqual(Object.keys(proof), ['site', 'verifiedAt', 'prepublishReceipt', 'ciWorkflow', 'employerProduct', 'flagships', 'rigBenchmark', 'approvedBriefPdf']);
+  assert.deepEqual(Object.keys(proof), ['site', 'verifiedAt', 'prepublishReceipt', 'ciWorkflow', 'employerProduct', 'commercialProducts', 'flagships', 'rigBenchmark', 'approvedBriefPdf']);
+  assert.deepEqual(proof.commercialProducts, original.commercial.map((c) => ({ id: c.id, name: c.name, client: c.client, visibility: 'live-commercial-private-repo', guideUrl: c.liveUrl })));
+  assert.ok(proof.commercialProducts.some((c) => c.id === 'league-manage' && c.guideUrl === 'https://league-manage-production.up.railway.app/guide'));
+  assert.ok(proof.flagships.every((p) => !original.commercial.some((c) => c.name === p.name)), 'a commercial product must never be listed as an MIT flagship');
   assert.match(proof.verifiedAt, /^\d{4}-\d{2}-\d{2}$/);
   assert.deepEqual(proof.prepublishReceipt, { profileSha256: receipt.profileSha256, pdfSha256: receipt.pdfSha256, policyHits: 0 });
   assert.equal(proof.ciWorkflow, 'https://github.com/jordnlvr/kellyseale-com/actions/workflows/deploy.yml');
@@ -401,6 +405,78 @@ test('proof screenshots are copied only after the same containment checks, eager
     assert.ok(existsSync(path.join(ok, 'dist', ...p.proof.src.split('/'))), p.proof.src);
     assert.match(html, new RegExp(`<img src="${p.proof.src}" width="\\d+" height="\\d+" alt="[^"]{30,}" loading="eager"`));
   }
+});
+
+// Synthetic roster: one employer product, one MIT flagship, one live commercial product. No private data.
+function roster(commercialOverrides = {}) {
+  return {
+    version: 1,
+    projects: [
+      { id: 'concord2-terminal', visibility: 'public', lifecycle: 'active', placement: 'employer_flagship', rank: 1, registry: 'Mendix Marketplace', package: '201111',
+        liveUrl: 'https://marketplace.mendix.com/link/component/201111', coBuilder: 'Example Co-Builder', releaseRef: 'https://marketplace.mendix.com/link/component/201111' },
+      { id: 'ui-gate', visibility: 'public', lifecycle: 'active', placement: 'flagship', rank: 2, license: 'MIT', registry: 'npm', package: 'ui-gate',
+        install: 'npx ui-gate http://localhost:3000', repo: 'https://github.com/jordnlvr/ui-gate', releaseRef: 'v0.2.1',
+        showcaseGate: { checkedRef: 'abc123', readmeVisuals: [], customSocialPreview: { usesCustomOpenGraphImage: false, openGraphImageUrl: null }, demoOrLiveUrl: null, verifiedAt: '2026-12-09', notes: 'Synthetic.' } },
+      { id: 'league-manage', visibility: 'public', lifecycle: 'active', placement: 'commercial_spotlight', rank: 9, releaseRef: 'live-production',
+        liveUrl: 'https://league-manage-production.up.railway.app/guide', client: 'Example Pickleball Club', ...commercialOverrides },
+    ],
+  };
+}
+
+test('a public, active commercial_spotlight with a client and an https live URL is exported apart from the MIT flagships', () => {
+  const r = validatePortfolioManifest(roster());
+  assert.deepEqual(r.commercial.map((p) => p.id), ['league-manage']);
+  assert.deepEqual(r.flagships.map((p) => p.id), ['ui-gate']);
+  assert.equal(r.employer.id, 'concord2-terminal');
+  assert.deepEqual(validatePortfolioManifest({ ...roster(), projects: roster().projects.slice(0, 2) }).commercial, []);
+});
+
+test('a private, unlisted-URL, repo-bearing or clientless commercial_spotlight is rejected', () => {
+  const bad = [
+    [{ visibility: 'private' }, /placed project must be public/],
+    [{ liveUrl: 'http://league-manage-production.up.railway.app/guide' }, /invalid explicit liveUrl/],
+    [{ liveUrl: 'https://user:pw@example.com/guide' }, /invalid explicit liveUrl/],
+    [{ liveUrl: undefined }, /invalid commercial product/],
+    [{ repo: 'https://github.com/jordnlvr/league-manage' }, /invalid commercial product/],
+    [{ client: '' }, /invalid commercial product/],
+    [{ client: undefined }, /invalid commercial product/],
+    [{ lifecycle: 'placeholder' }, /invalid commercial product/],
+    [{ license: 'MIT' }, /invalid commercial product/],
+    [{ install: 'npm i league-manage' }, /invalid commercial product/],
+    [{ releaseRef: '' }, /missing release reference/],
+    [{ rank: 2 }, /duplicate placement rank/],
+    [{ rank: 0 }, /invalid or duplicate placement rank/],
+  ];
+  for (const [overrides, expected] of bad) assert.throws(() => validatePortfolioManifest(roster(overrides)), expected, JSON.stringify(overrides));
+});
+
+test('the commercial spotlight image passes the same containment checks and must live under assets/proof-*', () => {
+  const original = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
+  assert.ok(original.commercial?.length >= 1, 'the committed snapshot exports a commercial product');
+  const withSrc = (src) => ({ ...original, commercial: original.commercial.map((c, i) => (i === 0 ? { ...c, proof: { ...c.proof, src } } : c)) });
+  const outside = siteCopy('commercial-outside');
+  reissue(outside, withSrc('assets/rig-evo-x2.jpg'));
+  let run = runBuild(outside);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /unsafe asset path \(outside assets\/proof-\)/);
+  assert.ok(run.untouched);
+  const traversal = siteCopy('commercial-traversal');
+  reissue(traversal, withSrc('assets/../../escape.jpg'));
+  run = runBuild(traversal);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /unsafe asset path \(not a safe relative POSIX path\)/);
+  assert.ok(run.untouched);
+  const ok = siteCopy('commercial-ok');
+  run = runBuild(ok);
+  assert.equal(run.status, 0, run.stderr);
+  const html = readFileSync(path.join(ok, 'dist', 'index.html'), 'utf8');
+  for (const c of original.commercial) {
+    assert.ok(existsSync(path.join(ok, 'dist', ...c.proof.src.split('/'))), c.proof.src);
+    assert.match(html, new RegExp(`<article class="card lm" id="${c.id}">`));
+    assert.match(html, new RegExp(`<img src="${c.proof.src}" width="\\d+" height="\\d+" alt="[^"]{30,}" loading="eager"`));
+    assert.doesNotMatch(html, new RegExp(`href="https://github\\.com/[^"]*${c.id}`), 'a private-repo product must never link to GitHub');
+  }
+  assert.doesNotMatch(html, /\u2014/, 'no em dashes in the built page');
 });
 
 test.after(() => rmSync(root, { recursive: true, force: true }));

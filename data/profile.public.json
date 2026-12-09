@@ -8,7 +8,7 @@
     "heroLine1": "I build the tools",
     "heroLine2": "AI coding agents run on.",
     "lede": "I build agent harnesses, the tools that connect models to real work, and the checks that decide what merges.",
-    "workNote": "One product I co-built at work, and five open-source tools I build and maintain on my own time.",
+    "workNote": "One product I co-built at work, one live commercial product, and five open-source tools I maintain on my own time.",
     "contactLine": "Building agent harnesses, verification gates, or hard AI infrastructure? Always glad to trade notes.",
     "stack": {
       "title": "Stack I own",
@@ -81,7 +81,12 @@
         {
           "title": "Design systems & web UI",
           "body": "Ship multi-palette light and dark token engines, tactile interfaces, and commercial installable PWAs.",
-          "tag": "private"
+          "links": [
+            {
+              "label": "LeagueManage",
+              "url": "#league-manage"
+            }
+          ]
         },
         {
           "title": "Enterprise & Mendix apps",
@@ -131,6 +136,59 @@
       "Inside and outside Studio Pro"
     ]
   },
+  "commercial": [
+    {
+      "id": "league-manage",
+      "name": "LeagueManage",
+      "client": "Pratt Pickleball (Diadem Pickleball Complex, Emerald Coast, Panama City Beach)",
+      "liveUrl": "https://league-manage-production.up.railway.app/guide",
+      "releaseRef": "live-production",
+      "tags": [
+        "Live PWA",
+        "Private repo"
+      ],
+      "deckMeta": "Live at Diadem Emerald Coast · Built for Pratt Pickleball",
+      "provenance": "Built for Pratt Pickleball · Live at Diadem Pickleball Complex, Emerald Coast, Panama City Beach",
+      "summary": "Runs pickleball ladder league night from a phone, for the players on court and the director running the night.",
+      "highlight": "Zero-login player hub · AI photo score scanning · Ask AI",
+      "forPlayers": [
+        "Tap your name, no login",
+        "Court and ladder moves",
+        "Live standings, court card"
+      ],
+      "forDirectors": [
+        "Roster lock, sub swaps",
+        "AI score-sheet scanning",
+        "Ask AI: text, voice, photo"
+      ],
+      "intro": "Pickleball ladder leagues usually run on clipboards, crumpled handwritten score sheets, and frantic texts about last-minute subs and courts that shift between four and five players. LeagueManage moves league night onto a phone: players see where they play and how they moved, and the league director runs the night from courtside.",
+      "highlights": [
+        {
+          "title": "Zero-login player hub",
+          "body": "Players tap their name and see tonight's court, whether they moved up or down the ladder, live standings, and a court card they can share. Dark or light mode, on a phone or the club lobby TV."
+        },
+        {
+          "title": "Courtside director flow and AI score scanning",
+          "body": "Roster lock, sub swaps, color-coded printable score sheets, and offline resilience, all on an iPhone. Snap a photo of a handwritten sheet and the built-in AI reads the scores, flagging any faint digit for a quick human tap."
+        },
+        {
+          "title": "Ask AI and a 12-chapter Visual Field Guide",
+          "body": "Ask the built-in assistant by text, voice, or photo to handle a sub swap or draft a rain-delay text to players. A preview card shows the change before anything is saved, and a 12-chapter Visual Field Guide covers every task."
+        }
+      ],
+      "builderNote": "Built for one club first. Now exploring a broader commercial release for pickleball clubs and racquet facilities.",
+      "link": {
+        "label": "Visual Field Guide",
+        "url": "https://league-manage-production.up.railway.app/guide"
+      },
+      "proof": {
+        "src": "assets/proof-leaguemanage.jpg",
+        "width": 1200,
+        "height": 562,
+        "alt": "LeagueManage, two screens with fictional demo players: a player's Find your court pass showing Court 3, confirmed, up from Court 4, with a Share My Card button, and the director's Scan and Scores worksheet flagging a faint digit on a photographed score sheet for review"
+      }
+    }
+  ],
   "projects": [
     {
       "id": "ui-gate",

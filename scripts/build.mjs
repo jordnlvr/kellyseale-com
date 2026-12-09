@@ -20,13 +20,13 @@ const SRC = path.join(ROOT, 'src');
 const DIST = path.join(ROOT, 'dist');
 // The only PDF the site may ever publish. Anything else in the snapshot fails before dist/ is touched.
 const APPROVED_PDF_PATHS = ['/assets/resume/Kelly-Seale-Startup-Brief-1Page.pdf'];
-const BUDGET_KB = 390; // first-load bytes (HTML, CSS, JS, favicon, fonts, eager images), uncompressed
+const BUDGET_KB = 450; // first-load bytes (HTML, CSS, JS, favicon, fonts, eager images), uncompressed
 const read = (p) => readFileSync(path.join(SRC, p), 'utf8');
 loadLocalPolicy();
 
 // ---------- data ----------
 const data = JSON.parse(readFileSync(path.join(ROOT, 'data', 'profile.public.json'), 'utf8'));
-const { site, person, employerProduct: ep, projects, lab, about, aboutPortrait, resumePdf, milestones, roles, eras, writing } = data;
+const { site, person, employerProduct: ep, commercial = [], projects, lab, about, aboutPortrait, resumePdf, milestones, roles, eras, writing } = data;
 for (const k of ['site', 'person', 'employerProduct', 'projects', 'lab', 'about', 'milestones', 'roles', 'eras', 'writing']) {
   if (data[k] == null) { console.error(`build: profile.public.json is missing "${k}". Run scripts/sync-facts.mjs.`); process.exit(1); }
 }
@@ -42,7 +42,7 @@ try {
     rig: resolveAsset(lab.image?.src, { srcDir: SRC, distDir: DIST, prefix: 'assets/', extensions: ['.jpg', '.jpeg', '.png', '.webp'] }),
     portrait: aboutPortrait ? resolveAsset(aboutPortrait.src, { srcDir: SRC, distDir: DIST, prefix: 'assets/', extensions: ['.jpg', '.jpeg', '.png', '.webp'] }) : null,
     // Proof screenshots on tool cards: same pre-write containment checks, and only under assets/proof-*.
-    proofs: projects.filter((p) => p.proof).map((p) => resolveAsset(p.proof.src, { srcDir: SRC, distDir: DIST, prefix: 'assets/proof-', extensions: ['.jpg', '.jpeg', '.png', '.webp'] })),
+    proofs: [...commercial, ...projects].filter((p) => p.proof).map((p) => resolveAsset(p.proof.src, { srcDir: SRC, distDir: DIST, prefix: 'assets/proof-', extensions: ['.jpg', '.jpeg', '.png', '.webp'] })),
     pdf: resumePdf ? resolveApprovedPdf(resumePdf.path, { srcDir: SRC, distDir: DIST, allowedSitePaths: APPROVED_PDF_PATHS }) : null,
   };
 } catch (e) {
@@ -66,15 +66,17 @@ const PALETTES = [
 const fromYear = eras[0].from;
 const toYear = eras[eras.length - 1].to;
 
-// Deck systems: the employer product, every public MIT project (adding one to the data adds it here and to the grid), then the lab.
+// Deck systems: the employer product, live commercial products, every public MIT project (adding one to the data adds it here and to the grid), then the lab.
 const systems = [
   { kind: 'employer', name: ep.name, meta: `${ep.affiliation} · co-built with ${ep.coBuilder}`, sum: ep.summary, flow: ep.flow, checks: ep.checks, agents: ep.agents, link: { label: ep.published, url: ep.url } },
+  ...commercial.map((c) => ({ kind: 'commercial', id: c.id, name: c.name, meta: c.deckMeta, sum: c.summary, highlight: c.highlight, tags: c.tags, link: c.link,
+    cards: [{ title: 'For players', items: c.forPlayers }, { title: 'For club directors', items: c.forDirectors }] })),
   ...projects.map((p) => ({ kind: 'mit', name: p.name, meta: `Personal · ${p.license} · ${p.registry}`, sum: p.summary, flow: p.flow, checks: p.checks, cmd: p.install, repo: p.repo, live: p.link.label !== 'GitHub' ? p.link : null, registry: p.registry, plugins: p.plugins || null, proof: p.proof || null })),
   { kind: 'lab', name: lab.title, meta: lab.label, sum: lab.deckSummary, flow: lab.flow, checks: lab.checks, spec: [lab.device, `${lab.memory} unified memory`, lab.platform], note: lab.privacyNote },
 ];
 
 // ---------- HTML pieces ----------
-const GROUPS = { 1: 'Personal open source', [systems.length - 1]: 'Personal lab' };
+const GROUPS = { ...(commercial.length && { 1: commercial.length > 1 ? 'Commercial products' : 'Commercial product' }), [1 + commercial.length]: 'Personal open source', [systems.length - 1]: 'Personal lab' };
 const snavList = systems.map((s, i) =>
   (GROUPS[i] && i > 0 ? `<li class="snav-group">${GROUPS[i]}</li>` : '') +
   `<li><button type="button" data-sys="${i}" aria-current="${i === 0 ? 'true' : 'false'}">${KSR.ico(s.kind === 'lab' ? 'i-chip' : 'i-sq')}<span translate="no">${esc(s.name)}</span></button></li>`).join('');
@@ -101,6 +103,25 @@ const stackLayers = site.stack.layers.map((l, i) => {
   return `<li><span class="ly-n" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span><div class="ly-t"><h4>${esc(l.title)}</h4><p>${esc(l.body)}</p></div>` +
     `<div class="ly-x">${links || `<span class="ly-tag">${esc(l.tag)}</span>`}</div></li>`;
 }).join('');
+// Commercial spotlight: a full-width card under the employer product. Private source, so the only outbound link is the live public guide.
+const commercialHtml = commercial.map((c) => `
+    <p class="split-label">Commercial product <span>Live in production</span></p>
+    <article class="card lm" id="${esc(c.id)}">
+      <header class="lm-head">
+        <div><h3 translate="no">${esc(c.name)}</h3><p class="lm-prov">${esc(c.provenance)}</p></div>
+        <ul class="lm-tags" aria-label="About this product">${c.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+      </header>
+      <a class="lm-shot" href="${esc(c.link.url)}" target="_blank" rel="noopener"><img src="${esc(c.proof.src)}" width="${c.proof.width}" height="${c.proof.height}" alt="${esc(c.proof.alt)}" loading="eager" decoding="async"><span class="sr-only"> (opens the ${esc(c.name)} ${esc(c.link.label)})</span></a>
+      <div class="lm-body">
+        <div class="lm-copy">
+          <p>${esc(c.intro)}</p>
+          <p class="lm-note">${esc(c.builderNote)}</p>
+          <a class="btn-line" href="${esc(c.link.url)}" target="_blank" rel="noopener">${esc(c.link.label)} ${KSR.ico('i-ext')}</a>
+        </div>
+        <ol class="lm-points">${c.highlights.map((h, i) => `<li><span class="n" aria-hidden="true">${i + 1}</span><div><h4>${esc(h.title)}</h4><p>${esc(h.body)}</p></div></li>`).join('')}</ol>
+      </div>
+    </article>
+`).join('');
 const pdfHref = resumePdf ? resumePdf.path.slice(1) : '';
 const writingHtml = writing.length ? `
 <section class="band" id="writing" aria-labelledby="writing-title">
@@ -124,6 +145,7 @@ const jsonld = {
       knowsAbout: ['AI agent systems', 'Model Context Protocol', 'Agent harnesses', 'Verification gates', 'Local inference'],
     },
     { '@type': 'WebSite', '@id': `${site.url}#website`, url: site.url, name: 'kellyseale.com', author: { '@id': personId } },
+    ...commercial.map((c) => ({ '@type': 'SoftwareApplication', name: c.name, description: c.summary, applicationCategory: 'SportsApplication', operatingSystem: 'Web', url: c.liveUrl, author: { '@id': personId } })),
     ...projects.map((p) => ({ '@type': 'SoftwareSourceCode', name: p.name, description: p.summary, codeRepository: p.repo, license: 'https://opensource.org/licenses/MIT', programmingLanguage: p.stack.split(',')[0].trim(), author: { '@id': personId } })),
   ],
 };
@@ -138,7 +160,7 @@ const values = {
   sinceYear: person.sinceYear, fromYear, toYear, github: esc(person.github), linkedin: esc(person.linkedin), email: esc(person.email),
   // Keep the last two words of the second hero line together, so it never ends on an orphan word.
   heroLine1: esc(site.heroLine1), heroLine2: esc(site.heroLine2).replace(/^(.*)\s+(\S+\s+\S+)$/, '$1 <span class="nw">$2</span>'), workNote: esc(site.workNote), contactLine: esc(site.contactLine),
-  productName: esc(ep.name), productIntro: esc(ep.intro), productMetric: esc(ep.metric), productUrl: esc(ep.url),
+  commercial: commercialHtml, productName: esc(ep.name), productIntro: esc(ep.intro), productMetric: esc(ep.metric), productUrl: esc(ep.url),
   coBuilder: esc(ep.coBuilder), worksWith: esc(ep.worksWith), published: esc(ep.published), agents: ep.agents.map(esc).join(' · '),
   portrait: aboutPortrait ? `<span class="about-portrait"><img src="${esc(aboutPortrait.src)}" width="${aboutPortrait.width}" height="${aboutPortrait.height}" alt="${esc(aboutPortrait.alt)}" loading="eager" decoding="async"></span>` : '',
   labScaleOut: esc(lab.scaleOut),
@@ -184,6 +206,7 @@ const claims = {
   prepublishReceipt: { profileSha256: receipt.profileSha256, pdfSha256: receipt.pdfSha256, policyHits: receipt.policyChecks.hits },
   ciWorkflow: `${person.github.replace(/\/$/, '')}/kellyseale-com/actions/workflows/deploy.yml`,
   employerProduct: { name: ep.name, affiliation: ep.affiliation, coBuilder: ep.coBuilder, metric: ep.metric, marketplaceUrl: ep.url },
+  commercialProducts: commercial.map((c) => ({ id: c.id, name: c.name, client: c.client, visibility: 'live-commercial-private-repo', guideUrl: c.liveUrl })),
   flagships: projects.map((p) => ({ name: p.name, repo: p.repo, releaseRef: p.releaseRef, releasedOn: p.releasedOn, registry: p.registry, package: p.package, license: p.license })),
   rigBenchmark: {
     hardware: `${lab.device}, ${lab.chip} (${lab.platform}), ${lab.memory} unified memory`, runtime: lab.benchmark.runtime, measuredOn: lab.benchmark.measuredOn,
@@ -245,13 +268,13 @@ if (figure) {
 // proof.json must parse back to the same ledger (the policy loop above already scanned it with zero hits).
 try {
   const back = JSON.parse(readFileSync(path.join(DIST, 'proof.json'), 'utf8'));
-  if (back.prepublishReceipt?.policyHits !== 0 || back.flagships?.length !== projects.length) problems.push('proof.json does not match the verified snapshot');
+  if (back.prepublishReceipt?.policyHits !== 0 || back.flagships?.length !== projects.length || back.commercialProducts?.length !== commercial.length) problems.push('proof.json does not match the verified snapshot');
 } catch (e) { problems.push(`proof.json does not parse: ${e.message}`); }
 const leftover = html.match(/\{\{\w+\}\}/g);
 if (leftover) problems.push(`unfilled placeholders: ${leftover.join(', ')}`);
 
 // ---------- transfer budget ----------
-// The About portrait and the proof screenshots load eagerly, so they count against the first-load budget.
+// The About portrait and the proof screenshots (tool cards and commercial spotlight) load eagerly, so they count against the first-load budget.
 const firstLoad = ['index.html', 'themes.css', 'site.css', 'app.js', 'favicon.svg', ...(assets.portrait ? [assets.portrait.rel] : []), ...assets.proofs.map((p) => p.rel), ...readdirSync(path.join(DIST, 'assets', 'fonts')).filter((f) => f.endsWith('.woff2')).map((f) => `assets/fonts/${f}`)];
 let raw = 0, wire = 0;
 for (const f of firstLoad) {
@@ -267,9 +290,9 @@ if (problems.length) {
   console.error('build: dist/ removed so a blocked artifact cannot be published.');
   process.exit(1);
 }
-console.log(`build: dist/ ready · ${files.length} files · ${systems.length} deck systems · ${projects.length} MIT tools`);
+console.log(`build: dist/ ready · ${files.length} files · ${systems.length} deck systems · ${commercial.length} commercial · ${projects.length} MIT tools`);
 console.log('build: prepublish receipt PASS · profile and PDF SHA-256 match the workstation zero-hit check');
 console.log(`build: policy gate PASS (0 hits) · Concord2 figure ${figure} in the hero console and Shipped Work only (max 2 in HTML) · zero third-party URLs`);
-console.log(`build: proof.json PASS · parses, 0 policy hits · ${projects.length} flagships · verifiedAt ${claims.verifiedAt}`);
+console.log(`build: proof.json PASS · parses, 0 policy hits · ${commercial.length} commercial · ${projects.length} flagships · verifiedAt ${claims.verifiedAt}`);
 if (resumePdf) console.log(`build: approved PDF PASS · ${resumePdf.path} · sha256 ${resumePdf.sha256} · ${resumePdf.pages} page · both extractors · 0 unlisted PDFs`);
 console.log(`build: first load ${(raw / 1024).toFixed(1)} KB raw, about ${(wire / 1024).toFixed(1)} KB over the wire (gzip text; fonts and images as-is), budget ${BUDGET_KB} KB`);

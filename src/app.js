@@ -159,6 +159,13 @@
       el.style.setProperty('--d', Math.min(sib, 5) * 0.06 + 's');
       el.classList.add('reveal'); io.observe(el);
     });
+    // Printing never scrolls, so the observer never fires: show every section before the print snapshot.
+    window.addEventListener('beforeprint', function () { $$('.reveal').forEach(function (el) { el.classList.add('in'); io.unobserve(el); }); });
+    // An in-page jump (nav, "Explore LeagueManage") must land on the final position, not on the 16px slide-in offset.
+    document.addEventListener('click', function (ev) {
+      var a = ev.target.closest('a[href^="#"]'), t = a && document.getElementById(a.getAttribute('href').slice(1));
+      if (t && t.classList.contains('reveal')) { t.classList.remove('reveal'); io.unobserve(t); }
+    });
   }
 
   /* ---------- Live ui-gate self-check ---------- */

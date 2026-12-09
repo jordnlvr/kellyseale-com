@@ -2,7 +2,7 @@
 const ids = /^[a-z\d]+(?:-[a-z\d]+)*$/;
 const visibility = new Set(['public', 'private']);
 const lifecycle = new Set(['active', 'placeholder', 'broken_public', 'upcoming', 'archived']);
-const placement = new Set(['employer_flagship', 'flagship', 'rig_evidence', 'none']);
+const placement = new Set(['employer_flagship', 'commercial_spotlight', 'flagship', 'rig_evidence', 'none']);
 const cloudroomPlugins = ['thread-activity', 'project-palette', 'project-autosort', 'dispatch', 'quick-macros'];
 const present = (value) => typeof value === 'string' && value.trim() === value && !!value;
 
@@ -51,6 +51,7 @@ export function validatePortfolioManifest(manifest) {
   const employer = [];
   const flagships = [];
   const rigEvidence = [];
+  const commercial = [];
   manifest.projects.forEach((project, index) => {
     const check = (ok, rule) => {
       if (!ok) throw new Error('Portfolio manifest entry ' + (index + 1) + ': ' + rule + '.');
@@ -74,6 +75,13 @@ export function validatePortfolioManifest(manifest) {
       employer.push(project);
       return;
     }
+    if (project.placement === 'commercial_spotlight') {
+      // A live commercial product: public showcase, private source. Its only public link is the live site.
+      check(project.lifecycle === 'active' && project.repo === undefined && https(project.liveUrl) && present(project.client) &&
+        project.license === undefined && project.install === undefined, 'invalid commercial product');
+      commercial.push(project);
+      return;
+    }
     check(project.placement === 'flagship' ? project.lifecycle === 'active' : ['active', 'placeholder'].includes(project.lifecycle), 'ineligible lifecycle for placement');
     check(project.license === 'MIT' && project.repo === 'https://github.com/jordnlvr/' + project.id && validRegistry(project), 'invalid MIT license, repo, registry or install command');
     if (project.registry !== 'GitHub') check(/^v?\d+\.\d+\.\d+(?:[-+.][a-z\d.+-]+)?$/i.test(project.releaseRef), 'registry release reference must be a version');
@@ -88,5 +96,5 @@ export function validatePortfolioManifest(manifest) {
     throw new Error('Portfolio manifest requires one employer flagship and 1 to 6 public MIT flagships.');
   }
   const byRank = (a, b) => a.rank - b.rank;
-  return { employer: employer[0], flagships: flagships.sort(byRank), rigEvidence: rigEvidence.sort(byRank) };
+  return { employer: employer[0], commercial: commercial.sort(byRank), flagships: flagships.sort(byRank), rigEvidence: rigEvidence.sort(byRank) };
 }
