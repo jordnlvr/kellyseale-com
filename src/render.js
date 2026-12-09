@@ -20,7 +20,7 @@ var KSR = (function () {
   var cmdCode = function (cmd) {
     var toks = [];
     String(cmd).split(' ').forEach(function (t) { if (toks.length && toks[toks.length - 1] === '--') toks[toks.length - 1] += ' ' + t; else toks.push(t); });
-    return '<code translate="no">' + toks.map(function (t) { return '<span class="tok' + (t.length > 26 ? ' long' : '') + '">' + esc(t) + '</span>'; }).join(' ') + '</code>';
+    return '<code translate="no">' + toks.map(function (t) { return '<span class="tok' + (t.length > 26 ? ' long' : '') + '">' + esc(t).replace(/=/g, '=<wbr>') + '</span>'; }).join(' ') + '</code>';
   };
 
   var checkList = function (items, cls) {

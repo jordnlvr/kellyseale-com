@@ -43,7 +43,9 @@ for (const k of ['site', 'person', 'employerProduct', 'projects', 'lab', 'about'
 // against these exact profile and PDF bytes, so a hand edit to either fails closed here.
 let assets, receipt, adoption;
 try {
-  receipt = verifyReceipt(ROOT);
+  // Size-cap and signature-check the source PDF BEFORE verifyReceipt hashes it, so an oversized PDF is never read into memory.
+  const pdf = resumePdf ? resolveApprovedPdf(resumePdf.path, { srcDir: SRC, distDir: DIST, allowedSitePaths: APPROVED_PDF_PATHS }) : null;
+  receipt = verifyReceipt(ROOT, { pdfBytes: pdf?.bytes });
   adoption = concordAdoption(ep.metric);
   assets = {
     rig: resolveAsset(lab.image?.src, { srcDir: SRC, distDir: DIST, prefix: 'assets/', extensions: ['.jpg', '.jpeg', '.png', '.webp'] }),
@@ -53,18 +55,17 @@ try {
     // On-click console media (screenshots, the voiced tour and its captions): allowlisted, contained, size-capped, sniffed. Never first-load.
     media: [...projects.filter((p) => p.consoleShot).map((p) => p.consoleShot.src), ...commercial.filter((c) => c.video).flatMap((c) => [c.video.src, c.video.captions])]
       .map((rel) => resolveMedia(rel, { srcDir: SRC, distDir: DIST })),
-    pdf: resumePdf ? resolveApprovedPdf(resumePdf.path, { srcDir: SRC, distDir: DIST, allowedSitePaths: APPROVED_PDF_PATHS }) : null,
+    pdf,
     // Self-hosted fonts and their licenses, and the social card: same containment, pre-read cap and signature checks.
     fonts: readdirSync(path.join(SRC, 'assets', 'fonts')).sort().map((f) => resolveAsset(`assets/fonts/${f}`, { srcDir: SRC, distDir: DIST, prefix: 'assets/fonts/', extensions: ['.woff2', '.txt'] })),
     og: existsSync(path.join(SRC, 'assets', 'og-card.png'))
       ? resolveAsset('assets/og-card.png', { srcDir: SRC, distDir: DIST, prefix: 'assets/', extensions: ['.png'], allowlist: ['assets/og-card.png'] })
       : (() => { throw new Error('src/assets/og-card.png is missing. Run node scripts/render-og.mjs.'); })(),
   };
-  // Full approved-PDF inspection on the SOURCE bytes before dist/ exists: byte cap, %PDF- signature, SHA-256 against
-  // the approval, page count and anchors, links, metadata, and both extractors (pypdf + PyMuPDF). Re-run on dist/ below.
+  // Full approved-PDF inspection on the exact size-checked source buffer before dist/ exists: byte cap, %PDF- signature,
+  // SHA-256 against the approval, page count and anchors, links, metadata, and both extractors (pypdf + PyMuPDF). Re-run on dist/ below.
   if (assets.pdf) {
-    verifyApprovedPdf(assets.pdf.src, resumePdf);
-    if (!assets.pdf.bytes.equals(readFileSync(assets.pdf.src))) throw new Error('approved PDF changed during pre-write inspection');
+    verifyApprovedPdf(assets.pdf.src, resumePdf, { bytes: assets.pdf.bytes });
   }
 } catch (e) {
   console.error(`build: ${e.message}`);

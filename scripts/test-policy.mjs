@@ -686,13 +686,32 @@ test('a tampered source PDF with a re-issued receipt still fails full pre-write 
     const dir = siteCopy(name);
     writeFileSync(path.join(dir, 'src', ...pdfRel.split('/')), bytes);
     reissue(dir, { ...original, resumePdf: { ...original.resumePdf, sha256: createHash('sha256').update(bytes).digest('hex') } });
-    assert.doesNotThrow(() => verifyReceipt(dir), `${name}: receipt should match the tampered bytes`);
+    if (name === 'pdf-oversized') {
+      assert.throws(() => verifyReceipt(dir), /exceeds the 120000-byte cap/, 'standalone verifyReceipt must reject oversized PDFs before reading');
+    } else {
+      assert.doesNotThrow(() => verifyReceipt(dir), `${name}: receipt should match the tampered bytes`);
+    }
     const run = runBuild(dir);
     assert.equal(run.status, 1, name);
     assert.match(run.stderr, expected, name);
     assert.match(run.stderr, /stopped before writing anything/, name);
     assert.ok(run.untouched, `${name}: dist/ was touched`);
   }
+});
+
+test('an oversized source PDF fails the pre-read size cap BEFORE receipt hashing runs', () => {
+  const original = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
+  const pdfRel = original.resumePdf.path.slice(1);
+  const dir = siteCopy('pdf-oversized-order');
+  // Deliberately do NOT re-issue the receipt: if verifyReceipt ran before resolveApprovedPdf,
+  // build.mjs would read the whole oversized file and fail with a SHA-256 mismatch instead of the pre-read cap.
+  writeFileSync(path.join(dir, 'src', ...pdfRel.split('/')), Buffer.alloc(130000, 0x25));
+  const run = runBuild(dir);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /unsafe asset path \(over the 120000-byte cap\)/);
+  assert.doesNotMatch(run.stderr, /pdfSha256 does not match/);
+  assert.match(run.stderr, /stopped before writing anything/);
+  assert.ok(run.untouched, 'dist/ was touched');
 });
 
 test.after(() => rmSync(root, { recursive: true, force: true }));

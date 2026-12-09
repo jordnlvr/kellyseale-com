@@ -36,23 +36,27 @@ export function verifyApprovedPdf(pdfPath, approval, policyOptions = {}) {
     block('invalid PDF approval');
   }
 
-  let info;
-  try {
-    info = lstatSync(pdfPath);
-  } catch {
-    block('missing or unreadable PDF');
-  }
-  if (!info.isFile() || info.size > maxBytes) block('PDF must be a regular file within its byte limit');
   let bytes;
-  try {
-    const fd = openSync(pdfPath, 'r');
+  if (Buffer.isBuffer(policyOptions.bytes)) {
+    bytes = policyOptions.bytes;
+  } else {
+    let info;
     try {
-      bytes = readFileSync(fd);
-    } finally {
-      closeSync(fd);
+      info = lstatSync(pdfPath);
+    } catch {
+      block('missing or unreadable PDF');
     }
-  } catch {
-    block('missing or unreadable PDF');
+    if (!info.isFile() || info.size > maxBytes) block('PDF must be a regular file within its byte limit');
+    try {
+      const fd = openSync(pdfPath, 'r');
+      try {
+        bytes = readFileSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+    } catch {
+      block('missing or unreadable PDF');
+    }
   }
   if (bytes.length > maxBytes || !bytes.subarray(0, 5).equals(Buffer.from('%PDF-'))) block('invalid PDF signature or byte limit');
   const digest = createHash('sha256').update(bytes).digest('hex');
