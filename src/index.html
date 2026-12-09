@@ -196,7 +196,7 @@
   <div class="wrap about">
     <div class="about-head">
       <h2 class="sec" id="about-title">Since <em>{{sinceYear}}</em></h2>
-      <p class="about-meta">{{name}} · {{location}}<br>{{headline}}, {{employer}}</p>
+      <div class="about-id">{{portrait}}<p class="about-meta">{{name}} · {{location}}<br>{{headline}}<br>{{employer}}</p></div>
     </div>
     <div class="about-copy">{{about}}</div>
   </div>
@@ -251,6 +251,7 @@
           <div><dt>Hardware</dt><dd>{{labDevice}}</dd></div>
           <div><dt>Memory</dt><dd>{{labMemory}} unified</dd></div>
           <div class="wide"><dt>Chip</dt><dd>{{labChip}} ({{labPlatform}})</dd></div>
+          <div class="wide"><dt>Scale-out</dt><dd>{{labScaleOut}}</dd></div>
         </dl>
         <table class="bench">
           <caption>Local models on {{benchRuntime}}, measured <time datetime="{{benchIso}}">{{benchDate}}</time> · {{benchQuant}} · num_ctx {{benchCtx}}</caption>

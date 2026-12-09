@@ -150,11 +150,13 @@ for (const [w, h] of WIDTHS) {
     const res = pdf ? await fetch(pdf.href) : null;
     const img = document.querySelector('.rig-frame img');
     img.loading = 'eager'; await img.decode().catch(() => {});
+    const portrait = document.querySelector('.about-portrait img');
+    if (portrait) await portrait.decode().catch(() => {});
     return {
       console: names('.snav button[data-sys]'), tools: names('.tool h3 > span'), shipped: names('.shipped .n'),
       count: document.querySelector('.count b').textContent, howIWork: !!document.getElementById('how'),
       pdf: pdf && { href: pdf.getAttribute('href'), status: res.status, type: res.headers.get('content-type'), inNav: !!document.querySelector('.nav a[href$=".pdf"]') },
-      rigImage: img.naturalWidth, rigLinks: names('.trace-tools a'), nav: names('.nav a'),
+      rigImage: img.naturalWidth, portrait: portrait && { w: portrait.naturalWidth, alt: portrait.alt, loading: portrait.loading, shown: Math.round(portrait.parentElement.getBoundingClientRect().width) }, rigLinks: names('.trace-tools a'), nav: names('.nav a'),
     };
   });
   out.content = c;
@@ -165,6 +167,7 @@ for (const [w, h] of WIDTHS) {
   if (c.howIWork) issues.push('How I work section is back');
   if (!c.pdf || c.pdf.status !== 200 || c.pdf.type !== 'application/pdf' || c.pdf.inNav) issues.push(`one-page brief link wrong: ${JSON.stringify(c.pdf)}`);
   if (!c.rigImage) issues.push('rig image did not load');
+  if (!c.portrait || !c.portrait.w || c.portrait.alt !== 'Kelly Seale' || c.portrait.loading !== 'eager' || c.portrait.shown < 100 || c.portrait.shown > 120) issues.push(`About portrait wrong: ${JSON.stringify(c.portrait)}`);
   await ctx.close();
 }
 

@@ -13,6 +13,7 @@ import { loadLocalPolicy, scanText, formatHits, unlistedPdfFiles } from './polic
 import { verifyApprovedPdf } from './lib/approved-pdf.mjs';
 import { resolveAsset, resolveApprovedPdf } from './lib/asset-paths.mjs';
 import { verifyReceipt } from './lib/prepublish-receipt.mjs';
+import { concordFigure, countFigure } from './lib/metric.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
@@ -25,7 +26,7 @@ loadLocalPolicy();
 
 // ---------- data ----------
 const data = JSON.parse(readFileSync(path.join(ROOT, 'data', 'profile.public.json'), 'utf8'));
-const { site, person, employerProduct: ep, projects, lab, about, resumePdf, milestones, roles, eras, writing } = data;
+const { site, person, employerProduct: ep, projects, lab, about, aboutPortrait, resumePdf, milestones, roles, eras, writing } = data;
 for (const k of ['site', 'person', 'employerProduct', 'projects', 'lab', 'about', 'milestones', 'roles', 'eras', 'writing']) {
   if (data[k] == null) { console.error(`build: profile.public.json is missing "${k}". Run scripts/sync-facts.mjs.`); process.exit(1); }
 }
@@ -38,6 +39,7 @@ try {
   verifyReceipt(ROOT);
   assets = {
     rig: resolveAsset(lab.image?.src, { srcDir: SRC, distDir: DIST, prefix: 'assets/', extensions: ['.jpg', '.jpeg', '.png', '.webp'] }),
+    portrait: aboutPortrait ? resolveAsset(aboutPortrait.src, { srcDir: SRC, distDir: DIST, prefix: 'assets/', extensions: ['.jpg', '.jpeg', '.png', '.webp'] }) : null,
     pdf: resumePdf ? resolveApprovedPdf(resumePdf.path, { srcDir: SRC, distDir: DIST, allowedSitePaths: APPROVED_PDF_PATHS }) : null,
   };
 } catch (e) {
@@ -127,6 +129,8 @@ const values = {
   heroLine1: esc(site.heroLine1), heroLine2: esc(site.heroLine2).replace(/^(.*?,)\s+(.+)$/, '$1 <span class="nw">$2</span>'), workNote: esc(site.workNote), contactLine: esc(site.contactLine),
   productName: esc(ep.name), productIntro: esc(ep.intro), productMetric: esc(ep.metric), productUrl: esc(ep.url),
   coBuilder: esc(ep.coBuilder), worksWith: esc(ep.worksWith), published: esc(ep.published), agents: ep.agents.map(esc).join(' · '),
+  portrait: aboutPortrait ? `<span class="about-portrait"><img src="${esc(aboutPortrait.src)}" width="${aboutPortrait.width}" height="${aboutPortrait.height}" alt="${esc(aboutPortrait.alt)}" loading="eager" decoding="async"></span>` : '',
+  labScaleOut: esc(lab.scaleOut),
   labMemory: esc(lab.memory), labPlatform: esc(lab.platform), labChip: esc(lab.chip), labRuntime: esc(lab.runtime),
   shippedCount: systems.length - 1, systemCount: systems.length, toolCountWord: WORDS[projects.length] || projects.length,
   roleCount: roles.length, currentEra: esc(KSR.eraFor(appData, toYear).company),
@@ -167,6 +171,7 @@ if (!existsSync(og)) { console.error('build: src/assets/og-card.png is missing. 
 copyFileSync(og, path.join(DIST, 'assets', 'og-card.png'));
 mkdirSync(path.dirname(assets.rig.dest), { recursive: true });
 copyFileSync(assets.rig.src, assets.rig.dest);
+if (assets.portrait) copyFileSync(assets.portrait.src, assets.portrait.dest);
 // The one approved PDF: copied by exact path, then re-verified in dist/ (digest, pages, both extractors, links, metadata).
 const allowedPdfPaths = resumePdf ? [resumePdf.path] : [];
 const pdfProblems = [];
@@ -202,18 +207,23 @@ for (const f of files.filter((f) => TEXT.test(f) && !/LICENSE-/.test(f))) {
     flag(/fonts\.(googleapis|gstatic)\.com/, 'Google Fonts call');
   }
 }
-const metricHits = files.filter((f) => TEXT.test(f)).reduce((n, f) => n + (readFileSync(f, 'utf8').match(/6,300/g) || []).length, 0);
-if (metricHits !== 1) problems.push(`the Concord2 download figure appears ${metricHits} times across dist/; it must appear exactly once`);
+let figure = null;
+try { figure = concordFigure(ep.metric); } catch (e) { problems.push(e.message); }
+if (figure) {
+  const metricHits = files.filter((f) => TEXT.test(f)).reduce((n, f) => n + countFigure(readFileSync(f, 'utf8'), figure), 0);
+  if (metricHits !== 1) problems.push(`the Concord2 download figure ${figure} appears ${metricHits} times across dist/; it must appear exactly once`);
+}
 const leftover = html.match(/\{\{\w+\}\}/g);
 if (leftover) problems.push(`unfilled placeholders: ${leftover.join(', ')}`);
 
 // ---------- transfer budget ----------
-const firstLoad = ['index.html', 'themes.css', 'site.css', 'app.js', 'favicon.svg', ...readdirSync(path.join(DIST, 'assets', 'fonts')).filter((f) => f.endsWith('.woff2')).map((f) => `assets/fonts/${f}`)];
+// The About portrait loads eagerly, so it counts against the first-load budget.
+const firstLoad = ['index.html', 'themes.css', 'site.css', 'app.js', 'favicon.svg', ...(assets.portrait ? [assets.portrait.rel] : []), ...readdirSync(path.join(DIST, 'assets', 'fonts')).filter((f) => f.endsWith('.woff2')).map((f) => `assets/fonts/${f}`)];
 let raw = 0, wire = 0;
 for (const f of firstLoad) {
   const buf = readFileSync(path.join(DIST, f));
   raw += buf.length;
-  wire += f.endsWith('.woff2') ? buf.length : gzipSync(buf, { level: 9 }).length;
+  wire += /\.(woff2|jpe?g|png|webp)$/.test(f) ? buf.length : gzipSync(buf, { level: 9 }).length;
 }
 if (raw / 1024 > BUDGET_KB) problems.push(`first-load bytes ${(raw / 1024).toFixed(1)} KB exceed the ${BUDGET_KB} KB budget`);
 
@@ -225,6 +235,6 @@ if (problems.length) {
 }
 console.log(`build: dist/ ready · ${files.length} files · ${systems.length} deck systems · ${projects.length} MIT tools`);
 console.log('build: prepublish receipt PASS · profile and PDF SHA-256 match the workstation zero-hit check');
-console.log(`build: policy gate PASS (0 hits) · Concord2 figure once · zero third-party URLs`);
+console.log(`build: policy gate PASS (0 hits) · Concord2 figure ${figure} once · zero third-party URLs`);
 if (resumePdf) console.log(`build: approved PDF PASS · ${resumePdf.path} · sha256 ${resumePdf.sha256} · ${resumePdf.pages} page · both extractors · 0 unlisted PDFs`);
-console.log(`build: first load ${(raw / 1024).toFixed(1)} KB raw, about ${(wire / 1024).toFixed(1)} KB over the wire (gzip text + woff2), budget ${BUDGET_KB} KB`);
+console.log(`build: first load ${(raw / 1024).toFixed(1)} KB raw, about ${(wire / 1024).toFixed(1)} KB over the wire (gzip text; fonts and images as-is), budget ${BUDGET_KB} KB`);

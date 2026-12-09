@@ -23,6 +23,7 @@
     "Over two years ago at Mendix (Siemens), I went deep on AI with my manager's backing, and it never stopped. I co-built Concord2 Terminal with Ricardo Perdigao, plus agent harnesses, MCP servers, and merge-time verification gates.",
     "Some people play golf. Some build model trains or collect things. Ever since home computers landed in houses in the early ’90s, building software has been my creative outlet, even off the clock. It uses both sides of my brain, forces me to learn something new, and leaves a working result you can point to. That’s why I kept coming back to code no matter what title was on my door."
   ],
+  "aboutPortrait": { "src": "assets/kelly-portrait.jpg", "width": 280, "height": 280, "alt": "Kelly Seale" },
   "companyDisplay": {
     "Siemens Digital Industries Software": "Mendix (Siemens)",
     "BlueMatrix Technologies, LLC": "BlueMatrix Technologies"
@@ -93,7 +94,7 @@
   "lab": {
     "title": "Personal AI rig",
     "label": "Personal engineering lab",
-    "sectionNote": "Built and run on my own time, separate from my work at Mendix (Siemens). Local models handle private, repeatable work. Hosted frontier models join for multi-model tasks.",
+    "sectionNote": "Built and run on my own time, separate from my work at Mendix (Siemens). Local silicon on the EVO-X2 handles private, repeatable work. Heavier parallel runs, clean-room builds, and larger models burst to secondary local machines, ephemeral cloud sandboxes, and on-demand GPUs.",
     "device": "GMKtec EVO-X2",
     "image": "assets/rig-evo-x2.jpg",
     "imageWidth": 1200,
@@ -101,6 +102,7 @@
     "imageAlt": "GMKtec EVO-X2 128 GB unified-memory desktop AI workstation",
     "imageCaption": "Studio render of the GMKtec EVO-X2.",
     "deckSummary": "A GMKtec EVO-X2 with 128 GB of unified memory on AMD Strix Halo. Local models on Ollama, paired with hosted frontier models.",
+    "scaleOut": "Secondary local nodes, cloud sandboxes, on-demand GPUs",
     "pairedWith": ["Claude", "Codex", "Gemini"],
     "benchmark": {
       "measuredOn": "2026-12-09",
@@ -131,7 +133,7 @@
   "resumePdf": {
     "label": "One-page brief (PDF)",
     "path": "/assets/resume/Kelly-Seale-Startup-Brief-1Page.pdf",
-    "sha256": "dd821aac272108a0597b1fccc7701f0bc43f3ef6f51c063a3c3ec5575e12c34e",
+    "sha256": "30ce4ebbf0a1607748f307f5dd3b1c10260ed1011b797495ecf97837cab058d8",
     "maxBytes": 120000,
     "pages": 1,
     "pageAnchors": [["Kelly Seale", "AI Systems Architect & Software Engineer", "SELECTED AI PROJECTS", "Concord2 Terminal", "SELECTED BUILDS", "EXPERIENCE", "EDUCATION"]],

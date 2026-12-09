@@ -23,9 +23,9 @@ approved site copy   ─┘    strict allowlist,           committed, public,   
    - phone numbers and street addresses;
    - em dashes, emoji, local paths, and any PDF link or file other than the one approved path;
    - weights under 400, uppercase kickers, and any third-party URL;
-   - more than one use of the Concord2 download figure.
+   - more than one use of the Concord2 download figure (read from the metric sentence in the snapshot, so a new figure needs no script edit).
 
-   Any hit exits non-zero. The build also enforces a first-load budget of 320 KB.
+   Any hit exits non-zero. The build also enforces a first-load budget of 320 KB, including the eagerly loaded About portrait.
 
    **The one approved PDF** (`resumePdf` in the site copy) is checked by exact SHA-256, byte limit, page count, ordered text anchors, link targets and empty metadata, with two independent parsers (pypdf and PyMuPDF via `scripts/lib/inspect-pdf.py`). Active content, attachments, XMP and layers are refused. Every page annotation must be a link whose own action is a plain URI. `/A` is read as layout attributes only on elements reached through the real structure tree, and only for known attribute owners with no action keys. Set `KS_PDF_PYTHON` to a Python with both parsers, or the scripts use `uv run --offline`. `node scripts/test-policy.mjs` proves the gate fails on tampering and leaks.
 4. **`src/render.js`** is shared. Node runs it to pre-render, and the browser runs the same functions when the deck changes, so the two never drift.
@@ -34,6 +34,16 @@ approved site copy   ─┘    strict allowlist,           committed, public,   
 ### Adding a project
 
 Add the project to the portfolio manifest with `placement: "flagship"` and its showcase receipt, add its approved copy (summary, flow, checks) to `data/site-copy.json` keyed by the same ID, and run `node scripts/sync-facts.mjs`. The project appears in the console's screen nav, the hero list, the tools grid and "Recently shipped". The shipped-systems count updates with it.
+
+### Updating the one-page brief PDF
+
+Scrub the new export into place, pin the printed SHA-256 in `resumePdf.sha256` in `data/site-copy.json`, then run `sync-facts.mjs` and `build.mjs`:
+
+```bash
+uv run --no-project --with pypdf==7.3.1 python scripts/lib/scrub-pdf.py <new-brief.pdf> src/assets/resume/Kelly-Seale-Startup-Brief-1Page.pdf
+```
+
+The scrub drops the Info dictionary, XMP, attachments and document actions, writes no file ID, and gives the same bytes for the same input. The author's workstation wraps the whole chain (resume export, scrub, pin, sync, tests, build, both browser gates) in one command.
 
 ### Adding writing
 

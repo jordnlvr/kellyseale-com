@@ -15,6 +15,7 @@ import { loadLocalPolicy, normalizeText, scanText, formatHits } from './policy.m
 import { validatePortfolioManifest } from './lib/portfolio-manifest.mjs';
 import { verifyApprovedPdf } from './lib/approved-pdf.mjs';
 import { buildReceipt, RECEIPT_FILE } from './lib/prepublish-receipt.mjs';
+import { concordFigure, countFigure } from './lib/metric.mjs';
 export { verifyApprovedPdf };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -280,6 +281,7 @@ async function main() {
     chip: labM[2],
     platform: labM[3],
     runtime: 'Ollama',
+    scaleOut: L.scaleOut,
     pairedWith: L.pairedWith,
     benchmark: bench,
     deckSummary: L.deckSummary,
@@ -316,6 +318,10 @@ async function main() {
   const aboutWords = about.join(' ').split(/\s+/).filter(Boolean).length;
   need(about.length >= 3 && about.length <= 4 && aboutWords >= 150 && aboutWords <= 220, `about needs 3 to 4 paragraphs and 150 to 220 words, found ${about.length} and ${aboutWords}`);
   need(String(copy.site.heroLine1).includes(String(person.sinceYear)), 'hero line must carry the verified since-year');
+  const ap = copy.aboutPortrait;
+  const aboutPortrait = ap ? { src: ap.src, width: ap.width, height: ap.height, alt: ap.alt } : null;
+  if (ap) need(typeof ap.src === 'string' && Number.isInteger(ap.width) && Number.isInteger(ap.height) && ap.alt === person.name, 'aboutPortrait needs src, integer width and height, and alt equal to the person name');
+  need(L.scaleOut, 'lab scaleOut copy missing');
 
   // ---------- rig trace: every linked tool is a public manifest project ----------
   if (lab) {
@@ -360,6 +366,7 @@ async function main() {
     ...(rigEvidence?.length && { rigEvidence }),
     lab,
     about,
+    ...(aboutPortrait && { aboutPortrait }),
     ...(resumePdf && { resumePdf }),
     milestones,
     roles,
@@ -375,8 +382,11 @@ async function main() {
     normalizeText(json).split('\n').forEach((line, i) => { if (re.test(line)) hits.push({ rule: 'private resume pattern', line: i + 1 }); });
   }
   if (hits.length) fail(`policy gate blocked the public JSON:\n${formatHits('profile.public.json', hits)}`);
-  const metricCount = (json.match(/6,300/g) || []).length;
-  need(metricCount <= 1, `the Concord2 metric appears ${metricCount} times; allowed once`);
+  if (employerProduct?.metric) {
+    const figure = concordFigure(employerProduct.metric);
+    const metricCount = countFigure(json, figure);
+    need(metricCount <= 1, `the Concord2 figure ${figure} appears ${metricCount} times; allowed once`);
+  }
 
   // Prepublish receipt: only issued when the private local policy AND the private resume QA rules both ran
   // over the public JSON and the approved PDF with zero hits (any hit already failed above).

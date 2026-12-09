@@ -10,6 +10,7 @@ import { formatHits, scanText, unlistedPdfFiles } from './policy.mjs';
 import { verifyApprovedPdf } from './sync-facts.mjs';
 import { resolveAsset, resolveApprovedPdf } from './lib/asset-paths.mjs';
 import { buildReceipt, verifyReceipt } from './lib/prepublish-receipt.mjs';
+import { concordFigure, countFigure } from './lib/metric.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -293,6 +294,39 @@ test('build.mjs rejects a traversal image path and an unlisted PDF before creati
   assert.match(run.stderr, /unsafe asset path \(PDF not on the explicit allowlist\)/);
   assert.ok(run.untouched);
   assert.equal(existsSync(path.join(unlisted, 'dist', 'assets')), false);
+});
+
+test('the Concord2 figure is read from the metric sentence, never hardcoded', () => {
+  assert.equal(concordFigure('Mendix reported more than 6,500 Marketplace downloads as of December 2026.'), '6,500');
+  assert.equal(concordFigure('Mendix reported more than 12,000 Marketplace downloads as of May 2027.'), '12,000');
+  assert.throws(() => concordFigure('Mendix reported many Marketplace downloads.'), /no "more than N Marketplace downloads" figure/);
+  assert.equal(countFigure('6,500 and 6,500+ but not 16,500, 6,5001 or 6,500,000', '6,500'), 2);
+});
+
+test('build.mjs follows a bumped Concord2 figure and still allows it exactly once', () => {
+  const original = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
+  const metric = original.employerProduct.metric.replace(/more than [\d,]+/, 'more than 7,100');
+  const bumped = siteCopy('metric-bumped');
+  reissue(bumped, { ...original, employerProduct: { ...original.employerProduct, metric } });
+  let run = runBuild(bumped);
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /Concord2 figure 7,100 once/);
+
+  const twice = siteCopy('metric-twice');
+  reissue(twice, { ...original, employerProduct: { ...original.employerProduct, metric }, site: { ...original.site, lede: original.site.lede + ' 7,100 downloads.' } });
+  run = runBuild(twice);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /figure 7,100 appears 2 times across dist/);
+});
+
+test('build.mjs rejects a traversal About portrait path before writing anything', () => {
+  const original = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
+  const dir = siteCopy('portrait-traversal');
+  reissue(dir, { ...original, aboutPortrait: { ...original.aboutPortrait, src: 'assets/../../escape.jpg' } });
+  const run = runBuild(dir);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /unsafe asset path \(not a safe relative POSIX path\)/);
+  assert.ok(run.untouched);
 });
 
 test.after(() => rmSync(root, { recursive: true, force: true }));
