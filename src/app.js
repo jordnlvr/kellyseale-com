@@ -12,7 +12,7 @@
   var say = function (t) { status.textContent = t; };
   var palIndex = function (id) { for (var i = 0; i < PALETTES.length; i++) if (PALETTES[i].id === id) return i; return 0; };
 
-  var state = { palette: root.getAttribute('data-palette'), theme: root.getAttribute('data-theme'), sys: 0, view: 'sys', year: D.to, turns: 0, demo: false };
+  var state = { palette: root.getAttribute('data-palette'), theme: root.getAttribute('data-theme'), sys: 0, view: 'sys', year: D.to, turns: 0 };
   state.turns = palIndex(state.palette);
 
   /* ---------- Screen ---------- */
@@ -26,14 +26,12 @@
       b.setAttribute('aria-current', state.view === 'sys' && +b.getAttribute('data-sys') === state.sys ? 'true' : 'false');
     });
   }
-  // Any re-render is a fresh screen: the Concord2 demo stays open only when asked for (demo === true).
-  function render(animate, demo) {
+  // Any re-render is a fresh screen: a playing tour goes back to its poster.
+  function render(animate) {
     // Leaving a screen never leaves its audio playing (or still downloading) off-screen.
     unmountVideos(panel);
-    var s = SYSTEMS[state.sys];
-    state.demo = !!demo && state.view === 'sys' && s.kind === 'employer' && !!s.video;
     panel.classList.toggle('swap', !animate);
-    panel.innerHTML = state.view === 'sys' ? KSR.panelSystem(state.demo ? Object.assign({}, s, { demo: true }) : s) : KSR.panelEra(D, state.year);
+    panel.innerHTML = state.view === 'sys' ? KSR.panelSystem(SYSTEMS[state.sys]) : KSR.panelEra(D, state.year);
     $('#lcd-idx').textContent = state.view === 'sys' ? (state.sys + 1) + '/' + SYSTEMS.length : 'era';
     $('#lcd-year').textContent = state.year;
     markNav();
@@ -81,7 +79,7 @@
     mountVideo(host, { src: b.getAttribute('data-tour'), vtt: b.getAttribute('data-vtt'), poster: b.getAttribute('data-poster'), title: b.getAttribute('data-title') });
   });
 
-  /* ---------- Concord2 demo: a summary-first console screen and a collapsed card player, both empty until clicked ---------- */
+  /* ---------- Concord2 demo, Shipped Work card: a collapsed player that stays empty until clicked (the console uses the poster stage above) ---------- */
   var DEMO = SYSTEMS[0] && SYSTEMS[0].kind === 'employer' ? SYSTEMS[0].video : null;
   var cardBtn = $('[data-demo="card"]'), cardHost = $('#concord-demo');
   function closeCardDemo() {
@@ -90,18 +88,7 @@
     cardBtn.setAttribute('aria-expanded', 'false'); $('.demo-label', cardBtn).textContent = DEMO.label;
   }
   document.addEventListener('click', function (ev) {
-    var b = ev.target.closest('[data-demo], [data-demo-back]'); if (!b || !DEMO) return;
-    if (b.hasAttribute('data-demo-back')) {
-      render(true);
-      var w = $('[data-demo="console"]', panel); if (w) w.focus({ preventScroll: true });
-      say(SYSTEMS[state.sys].name + ' summary');
-      return;
-    }
-    if (b.getAttribute('data-demo') === 'console') {
-      render(true, true);
-      mountVideo($('[data-demo-stage]', panel), DEMO);
-      return;
-    }
+    var b = ev.target.closest('[data-demo="card"]'); if (!b || !DEMO) return;
     if (b.getAttribute('aria-expanded') === 'true') { closeCardDemo(); say('Demo closed'); return; }
     cardHost.hidden = false;
     b.setAttribute('aria-expanded', 'true'); $('.demo-label', b).textContent = 'Close demo';

@@ -26,8 +26,9 @@ const DIST = path.join(ROOT, 'dist');
 const APPROVED_PDF_PATHS = ['/assets/resume/Kelly-Seale-Startup-Brief-1Page.pdf'];
 // Cold load: 100% of the bytes Chrome fetches at 1440x900 before any interaction, uncompressed, zero exclusions
 // (HTML, CSS, JS, favicon, every font, every eager image including the rig photo). verify-prod.mjs enforces the same
-// number against real browser responses. The tour MP4/VTT and console-*.jpg screenshots must stay at 0 bytes until clicked.
-const BUDGET_KB = 512;
+// number against real browser responses. v3.7: the Concord2 demo poster is the default console's visible stage, so it counts.
+// The tour MP4s/VTTs and the other console-*.jpg screenshots must stay at 0 bytes until clicked.
+const BUDGET_KB = 550;
 const read = (p) => readFileSync(path.join(SRC, p), 'utf8');
 loadLocalPolicy();
 
@@ -52,7 +53,8 @@ try {
     portrait: aboutPortrait ? resolveAsset(aboutPortrait.src, { srcDir: SRC, distDir: DIST, prefix: 'assets/', extensions: ['.jpg', '.jpeg', '.png', '.webp'] }) : null,
     // Proof screenshots on tool cards: same pre-write containment checks, and only under assets/proof-*.
     proofs: [...commercial, ...projects].filter((p) => p.proof).map((p) => resolveAsset(p.proof.src, { srcDir: SRC, distDir: DIST, prefix: 'assets/proof-', extensions: ['.jpg', '.jpeg', '.png', '.webp'] })),
-    // On-click console media (screenshots, the voiced tours and captions): allowlisted, contained, size-capped, sniffed. Never first-load.
+    // Console media (screenshots, the voiced tours and captions, the Concord2 poster): allowlisted, contained, size-capped, sniffed.
+    // Only the Concord2 poster loads with the page (it is the default console's stage); everything else waits for a click.
     media: [
       ...[...projects.filter((p) => p.consoleShot).map((p) => p.consoleShot.src), ...commercial.filter((c) => c.video).flatMap((c) => [c.video.src, c.video.captions]),
         ...(ep.video ? [ep.video.src, ep.video.captions] : [])]
@@ -99,12 +101,23 @@ function tourOf(c) {
   return { src: c.video.src, vtt: c.video.captions, poster: c.proof.src, w: c.proof.width, h: c.proof.height, alt: c.proof.alt,
     label: `Watch ${c.video.seconds}s tour`, pill: 'Audio + CC', title: `${c.name} product tour, ${c.video.seconds} seconds, with narration and English captions` };
 }
-// The Concord2 demo (if any): one on-click player in the hero console and one in the Shipped Work card. The paths travel only in
-// the inline JSON, never as markup attributes, so the initial DOM points at no MP4, VTT or poster.
+// Width and height of a baseline or progressive JPEG (the first SOFn marker), so the poster reserves its exact box.
+function jpegSize(buf) {
+  for (let i = 2; i + 9 < buf.length;) {
+    if (buf[i] !== 0xFF) break;
+    const m = buf[i + 1], len = buf.readUInt16BE(i + 2);
+    if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) return { w: buf.readUInt16BE(i + 7), h: buf.readUInt16BE(i + 5) };
+    i += 2 + len;
+  }
+  throw new Error('JPEG size not found');
+}
+// The Concord2 demo (if any): the hero console's default stage is its 16:9 poster with the same play overlay as LeagueManage,
+// and the Shipped Work card has a collapsed player. The MP4 and captions are only button data until someone presses Play.
 function demoOf(p) {
   if (!p.video) return null;
-  return { src: p.video.src, vtt: p.video.captions, poster: p.video.poster, seconds: p.video.seconds, label: p.video.label,
-    title: `${p.name} demo, ${p.video.seconds} seconds, with narration and English captions` };
+  const poster = assets.media.find((m) => m.rel === p.video.poster);
+  return { src: p.video.src, vtt: p.video.captions, poster: p.video.poster, ...jpegSize(poster.bytes), alt: `Opening frame of the ${p.name} demo: one request, a whole feature (data model, pages, logic, security).`,
+    seconds: p.video.seconds, label: p.video.label, pill: 'Audio + CC', title: `${p.name} demo, ${p.video.seconds} seconds, with narration and English captions` };
 }
 // The rig's spec strip: every figure comes from the verified lab facts (fastest measured generation run).
 function labStrip() {
@@ -113,13 +126,13 @@ function labStrip() {
 }
 // Deck systems: the employer product, live commercial products, every public MIT project (adding one to the data adds it here and to the grid), then the lab.
 const systems = [
-  { kind: 'employer', name: ep.name, meta: `${ep.affiliation} · co-built with ${ep.coBuilder}`, sum: ep.summary, flow: ep.flow, checks: ep.checks, agents: ep.agents, link: { label: ep.published, url: ep.url }, video: demoOf(ep) },
+  { kind: 'employer', name: ep.name, meta: `${ep.affiliation} · co-built with ${ep.coBuilder}`, agents: ep.agents, link: { label: ep.published, url: ep.url }, video: demoOf(ep) },
   ...commercial.map((c) => ({ kind: 'commercial', id: c.id, name: c.name, meta: c.deckMeta, link: c.link, video: tourOf(c) })),
   ...projects.map((p) => ({ kind: 'mit', name: p.name, meta: `Personal open source · ${p.registry}`, sum: p.summary, line: p.deckLine || p.summary, shot: p.consoleShot || p.proof || null, takeaway: p.takeaway || null, flow: p.flow, checks: p.checks, cmd: p.install, repo: p.repo, live: p.link.label !== 'GitHub' ? p.link : null, registry: p.registry, plugins: p.plugins || null, proof: p.proof || null })),
   { kind: 'lab', name: lab.title, meta: lab.deckMeta || lab.label, image: lab.image, strip: labStrip(), note: lab.privacyNote },
 ];
 // The browser only needs what panelSystem draws for each kind (smaller inline JSON, same first-load budget).
-const DECK_KEYS = { employer: ['flow', 'checks', 'agents', 'link', 'sum', 'video'], commercial: ['id', 'link', 'video'], mit: ['line', 'shot', 'takeaway', 'cmd', 'repo', 'live', 'plugins', 'checks'], lab: ['image', 'strip', 'note'] };
+const DECK_KEYS = { employer: ['agents', 'link', 'video'], commercial: ['id', 'link', 'video'], mit: ['line', 'shot', 'takeaway', 'cmd', 'repo', 'live', 'plugins', 'checks'], lab: ['image', 'strip', 'note'] };
 const deckView = (s) => Object.fromEntries(['kind', 'name', 'meta', ...DECK_KEYS[s.kind]].filter((k) => s[k] != null && !(s.kind === 'mit' && k === 'checks' && !s.plugins)).map((k) => [k, s[k]]));
 
 // ---------- HTML pieces ----------
@@ -322,9 +335,11 @@ const leftover = html.match(/\{\{\w+\}\}/g);
 if (leftover) problems.push(`unfilled placeholders: ${leftover.join(', ')}`);
 
 // ---------- cold-load budget ----------
-// Everything the page fetches before interaction: no exclusions. The rig photo, About portrait and every proof
-// screenshot (tool cards and commercial spotlight) are in the HTML as plain <img>, so Chrome fetches them on load.
-const firstLoad = ['index.html', 'themes.css', 'site.css', 'app.js', 'favicon.svg', assets.rig.rel, ...(assets.portrait ? [assets.portrait.rel] : []), ...assets.proofs.map((p) => p.rel), ...assets.fonts.filter((f) => f.rel.endsWith('.woff2')).map((f) => f.rel)];
+// Everything the page fetches before interaction: no exclusions. The rig photo, About portrait, every proof
+// screenshot (tool cards and commercial spotlight) and the Concord2 demo poster (the default console stage) are in the
+// HTML as plain <img>, so Chrome fetches them on load.
+const firstLoad = ['index.html', 'themes.css', 'site.css', 'app.js', 'favicon.svg', assets.rig.rel, ...(assets.portrait ? [assets.portrait.rel] : []), ...assets.proofs.map((p) => p.rel),
+  ...(ep.video ? [ep.video.poster] : []), ...assets.fonts.filter((f) => f.rel.endsWith('.woff2')).map((f) => f.rel)];
 let raw = 0, wire = 0;
 for (const f of firstLoad) {
   const buf = readFileSync(path.join(DIST, f));

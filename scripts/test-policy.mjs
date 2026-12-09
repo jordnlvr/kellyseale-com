@@ -654,7 +654,7 @@ test('the shipped Concord2 demo media are real: faststart H.264 MP4 under the ca
   assert.ok(jpg.length <= 40 * 1024 && jpg[0] === 0xFF && jpg[1] === 0xD8 && jpg.at(-2) === 0xFF && jpg.at(-1) === 0xD9, `poster is ${jpg.length} bytes`);
 });
 
-test('the built page ships the tour and console screenshots as on-click files only: no <video>, no eager media, 0 first-load bytes', () => {
+test('the built page ships the tours and non-default console screenshots as on-click files only; the Concord2 poster is the default console stage', () => {
   const dir = siteCopy('media-ok');
   const run = runBuild(dir);
   assert.equal(run.status, 0, run.stderr);
@@ -667,23 +667,31 @@ test('the built page ships the tour and console screenshots as on-click files on
   const markup = html.replace(/<script type="application\/json" id="ks-data">[\s\S]*?<\/script>/, '');
   assert.doesNotMatch(markup, /<(video|source|track|audio)\b/i, 'no media element in the initial DOM');
   assert.doesNotMatch(markup, /(src|href|poster)="[^"]*\.(mp4|vtt)"/i, 'nothing fetchable points at the tour');
-  assert.doesNotMatch(markup, /assets\/console-/, 'console screenshots are not in the initial DOM');
+  // v3.7: the Concord2 demo poster is the one console-*.jpg in the initial DOM (the default console stage); the other screenshots wait for a click.
+  assert.deepEqual([...new Set(markup.match(/assets\/console-[\w-]+\.jpg/g))], ['assets/console-concord2-poster.jpg'], 'only the Concord2 poster is in the initial DOM');
   assert.match(markup, /data-tour="assets\/leaguemanage-tour\.mp4" data-vtt="assets\/leaguemanage-tour\.vtt"/);
-  // Concord2 demo: two buttons (hero console + Shipped Work card), an empty hidden card host, and no path to the MP4, VTT or poster in the markup.
-  assert.doesNotMatch(markup, /concord2-tour|concord2-poster/, 'the Concord2 demo paths live only in the inline JSON');
-  assert.equal((markup.match(/data-demo="console"/g) || []).length, 1);
+  // Concord2 demo, hero console: the same visual-first stage as LeagueManage. An eager 16:9 poster with the play overlay; the MP4 and
+  // VTT appear only as button data (never src/href/poster), and the old summary cards and stacked Watch/Back buttons are gone.
+  assert.match(markup, /<p class="p-adopt">[\s\S]*?<\/p><div class="p-stage"><div class="p-frame is-tour tour-host"><img src="assets\/console-concord2-poster\.jpg" width="960" height="540" alt="[^"]{30,}" decoding="async"><button type="button" class="tour-play" data-tour="assets\/concord2-tour\.mp4" data-vtt="assets\/concord2-tour\.vtt" data-poster="assets\/console-concord2-poster\.jpg" data-title="Concord2 Terminal demo, 131 seconds, with narration and English captions">[\s\S]*?<span class="tour-label">Watch 2m demo<\/span>[\s\S]*?<span class="tour-pill" aria-hidden="true">Audio \+ CC<\/span><\/button><\/div><\/div><div class="p-well">/);
+  assert.equal((markup.match(/concord2-tour\.mp4/g) || []).length, 1, 'the MP4 path is only the console play button data');
+  assert.doesNotMatch(markup, /data-demo="console"|data-demo-back|class="p-cards"|Back to summary/);
+  assert.doesNotMatch(markup, /<img[^>]+console-concord2-poster\.jpg[^>]+loading="lazy"/, 'the default poster is never lazy');
   assert.match(markup, /<button type="button" class="btn-line is-tour" data-demo="card" aria-expanded="false" aria-controls="concord-demo">[\s\S]*?Watch 2m demo[\s\S]*?<\/button><a class="btn-line" href="https:\/\/marketplace\.mendix\.com\//);
   assert.match(markup, /<div class="concord-demo tour-host" id="concord-demo" hidden><\/div>/);
   const ksData = JSON.parse(/<script type="application\/json" id="ks-data">([\s\S]*?)<\/script>/.exec(html)[1]);
-  assert.deepEqual(ksData.systems[0].video, { src: 'assets/concord2-tour.mp4', vtt: 'assets/concord2-tour.vtt', poster: 'assets/console-concord2-poster.jpg', seconds: 131, label: 'Watch 2m demo',
+  assert.deepEqual(ksData.systems[0].video, { src: 'assets/concord2-tour.mp4', vtt: 'assets/concord2-tour.vtt', poster: 'assets/console-concord2-poster.jpg', w: 960, h: 540,
+    alt: 'Opening frame of the Concord2 Terminal demo: one request, a whole feature (data model, pages, logic, security).', seconds: 131, label: 'Watch 2m demo', pill: 'Audio + CC',
     title: 'Concord2 Terminal demo, 131 seconds, with narration and English captions' });
+  assert.deepEqual(Object.keys(ksData.systems[0]).sort(), ['agents', 'kind', 'link', 'meta', 'name', 'video'], 'the console JSON carries only what the visual-first screen draws');
   for (const rel of ['assets/concord2-tour.mp4', 'assets/concord2-tour.vtt', 'assets/console-concord2-poster.jpg']) {
     assert.ok(readFileSync(path.join(dir, 'dist', ...rel.split('/'))).equals(readFileSync(path.join(REPO, 'src', ...rel.split('/')))), `${rel} shipped byte-for-byte`);
   }
   assert.match(markup, new RegExp(`<a class="btn-line" href="${c.clubHub.url.replace(/[.]/g, '\\.')}" target="_blank" rel="noopener">Live Club Hub`));
   assert.match(run.stdout, /cold load \d+\.\d KB raw \(\d+ files, 0 exclusions\)/);
   const kb = +/cold load (\d+\.\d) KB raw/.exec(run.stdout)[1];
-  assert.ok(kb <= 512, `cold load ${kb} KB`);
+  assert.ok(kb <= 550, `cold load ${kb} KB`);
+  // The eager poster is counted (zero exclusions): the build's own total includes its exact bytes.
+  assert.ok(kb * 1024 >= readFileSync(path.join(REPO, 'src', 'assets', 'console-concord2-poster.jpg')).length, 'poster counted');
   // Shipped CSS and JS are the exact source bytes: no stripper, no minifier.
   const srcOf = (f) => readFileSync(path.join(REPO, 'src', f));
   for (const f of ['site.css', 'themes.css']) assert.ok(readFileSync(path.join(dir, 'dist', f)).equals(srcOf(f)), `${f} shipped modified`);

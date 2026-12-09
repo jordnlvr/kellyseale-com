@@ -23,16 +23,17 @@ var KSR = (function () {
     return '<code translate="no">' + toks.map(function (t) { return '<span class="tok' + (t.length > 26 ? ' long' : '') + '">' + esc(t).replace(/=/g, '=<wbr>') + '</span>'; }).join(' ') + '</code>';
   };
 
-  var checkList = function (items, cls) {
-    return '<ul class="checks' + (cls ? ' ' + cls : '') + '">' + items.map(function (c) { return '<li>' + ico('i-check') + esc(c) + '</li>'; }).join('') + '</ul>';
-  };
-
   /* The voiced-tour button. Pure markup: app.js swaps its host (.tour-host, or data-target) for a <video> on click,
      so the MP4 and captions are never requested before someone asks to watch. */
   function tourButton(t, cls, target, pill) {
     return '<button type="button" class="' + cls + '" data-tour="' + esc(t.src) + '" data-vtt="' + esc(t.vtt) + '" data-poster="' + esc(t.poster) + '" data-title="' + esc(t.title) + '"' +
       (target ? ' data-target="' + esc(target) + '"' : '') + '>' + ico('i-play', 'i-play') + '<span class="tour-label">' + esc(t.label) + '</span><span class="sr-only">, with audio and captions</span>' +
       (pill ? '<span class="tour-pill" aria-hidden="true">' + esc(t.pill) + '</span>' : '') + '</button>';
+  }
+  /* The visual-first video stage: a 16:9 poster with the play overlay. app.js swaps the frame's contents for the <video>. */
+  function tourStage(t) {
+    return '<div class="p-stage"><div class="p-frame is-tour tour-host"><img src="' + esc(t.poster) + '" width="' + t.w + '" height="' + t.h + '" alt="' + esc(t.alt) + '" decoding="async">' +
+      tourButton(t, 'tour-play', null, true) + '</div></div>';
   }
   /* Quiet hardware chips: one flex item each, so a wrap never leaves a dangling separator. */
   var chips = function (items, cls, label) {
@@ -50,13 +51,11 @@ var KSR = (function () {
       '<div class="p-title"><h2 translate="no">' + esc(s.name) + '</h2></div>' + (line ? '<p class="p-line">' + esc(line) + '</p>' : '');
   };
 
-  /* One console screen. Concord2 keeps its 3-step architecture; every other screen is visual-first:
-     a short header, one framed screenshot, video or studio render that owns the stage, and a single action row. */
+  /* One console screen. Every screen is visual-first: a short header, one framed screenshot, video or studio render
+     that owns the stage, and a single action row. */
   function panelSystem(s) {
     if (s.kind === 'commercial') {
-      var t = s.video;
-      var stage = t ? '<div class="p-stage"><div class="p-frame is-tour tour-host"><img src="' + esc(t.poster) + '" width="' + t.w + '" height="' + t.h + '" alt="' + esc(t.alt) + '" decoding="async">' +
-        tourButton(t, 'tour-play', null, true) + '</div></div>' : '';
+      var stage = s.video ? tourStage(s.video) : '';
       // Private source: the only actions are the on-page spotlight and the public, zero-login guide.
       return head(s) + stage + '<div class="p-well is-acts"><div><div class="p-acts">' +
         '<a class="p-btn" href="#' + esc(s.id) + '">Explore ' + esc(s.name) + ico('i-down', 'i-out') + '</a>' +
@@ -79,24 +78,13 @@ var KSR = (function () {
         '<div class="p-well is-acts is-lab-acts"><div><div class="p-acts"><a class="p-btn" href="#rig">Inspect benchmarks' + ico('i-down', 'i-out') + '</a></div>' +
         '<span class="lab-k">' + esc(s.note) + '</span></div></div>';
     }
-    // Concord2: the summary stays the default screen. The demo is one quiet button beside the Marketplace link; the
-    // demo screen is an empty 16:9 stage that app.js fills with a <video> only after the click.
-    var market = ext(s.link.url, esc(s.link.label) + ico('i-ext'), 'p-btn');
-    if (s.demo && s.video) {
-      return head(s) + '<div class="p-stage is-demo"><div class="p-frame is-tour is-demo tour-host" data-demo-stage></div></div>' +
-        '<div class="p-well is-acts is-demo-acts"><div><div class="p-acts"><button type="button" class="p-btn alt" data-demo-back>' + ico('i-left') + 'Back to summary</button>' +
-        market + '</div></div></div>';
-    }
-    var demo = s.video ? '<button type="button" class="p-btn alt is-demo" data-demo="console">' + ico('i-play') + esc(s.video.label) +
-      '<span class="sr-only">, ' + esc(s.video.seconds) + ' seconds, with audio and captions</span></button>' : '';
-    return head(s) + '<p class="p-sum">' + esc(s.sum) + '</p>' +
-      (s.adoption ? '<p class="p-adopt"><span class="dot" aria-hidden="true"></span>' + esc(s.adoption) + '</p>' : '') +
-      '<div class="p-cards"><div class="p-card"><h3>How it works</h3><div class="flow">' +
-      s.flow.map(function (f, i) { return '<div><b aria-hidden="true">' + (i + 1) + '</b>' + esc(f) + '</div>'; }).join('') +
-      '</div></div><div class="p-card"><h3>What it covers</h3>' + checkList(s.checks) + '</div></div>' +
+    // Concord2: the same visual-first stage as LeagueManage. The adoption line sits right above the 16:9 demo poster, and the
+    // bottom well keeps one action (the agents it works with + the Marketplace link). The MP4 and captions load only on Play.
+    return head(s) + (s.adoption ? '<p class="p-adopt"><span class="dot" aria-hidden="true"></span>' + esc(s.adoption) + '</p>' : '') +
+      (s.video ? tourStage(s.video) : '') +
       '<div class="p-well"><div><div class="well-l"><span class="lab-k">Works with</span><ul translate="no">' +
       s.agents.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul></div>' +
-      (demo ? '<div class="well-acts">' + demo + market + '</div>' : market) + '</div></div>';
+      ext(s.link.url, esc(s.link.label) + ico('i-ext'), 'p-btn') + '</div></div>';
   }
 
   /* The fader's era screen for one year. */

@@ -152,23 +152,9 @@ h1 em { display: block; font-style: italic; font-weight: 500; }
 .p-link { font-size: 13.5px; color: var(--accent-text); text-decoration: none; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; padding: 4px 0; }
 .p-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .p-link .ico { width: 13px; height: 13px; }
-.p-sum { font-size: 14px; line-height: 1.55; color: var(--ink-2); margin: 8px 0 0; max-width: 520px; }
-/* Concord2 adoption: one compact line under the summary, figure derived from the resume metric at build time. */
+/* Concord2 adoption: one compact line right above the demo poster, figure derived from the resume metric at build time. */
 .p-adopt { display: inline-flex; align-self: flex-start; align-items: center; gap: 8px; margin: 8px 0 0; padding: 3px 11px 3px 9px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--well); font-size: 13px; line-height: 1.35; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .p-adopt .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); flex: none; }
-.p-adopt + .p-cards { margin-top: 12px; }
-.p-cards { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 10px; margin-top: 16px; }
-.p-card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: color-mix(in srgb, var(--screen-nav) 60%, var(--screen)); }
-.p-card h3 { font: 600 13px/1.3 var(--sans); margin: 0 0 10px; color: var(--ink); }
-.flow { display: flex; flex-direction: column; gap: 6px; }
-.flow div { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); line-height: 1.3; }
-.flow div b { width: 20px; height: 20px; border-radius: 4px; border: 1px solid var(--line-strong); display: grid; place-items: center; font: 500 13px/1 var(--sans); color: var(--ink-3); flex: none; }
-.flow div:last-child b { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.checks li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: var(--ink-2); line-height: 1.35; }
-.checks .ico { width: 14px; height: 14px; color: var(--accent-text); margin-top: 1px; }
-.checks.chips { flex-direction: row; flex-wrap: wrap; gap: 6px 14px; }
-.checks.chips li { white-space: nowrap; }
 .p-cmd { margin-top: auto; padding-top: 14px; display: flex; align-items: center; gap: 8px; }
 .p-cmd .cmd { flex: 1; min-width: 0; height: auto; min-height: 40px; justify-content: space-between; border-radius: 6px; padding: 2px 2px 2px 12px; }
 .p-cmd .cmd code { font-size: 13px; white-space: normal; line-height: 1.35; padding: 4px 0; min-width: 0; }
@@ -184,8 +170,8 @@ h1 em { display: block; font-style: italic; font-weight: 500; }
 .p-well .lab-k { font-size: 13px; color: var(--ink-3); flex: none; }
 .p-well ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 0; min-width: 0; font-size: 13px; color: var(--ink); }
 .p-well li { white-space: nowrap; }
-.p-well li:not(:last-child)::after { content: "·"; color: var(--ink-3); padding: 0 7px; }
-.p-well .well-l { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.p-well li:not(:last-child)::after { content: "·"; color: var(--ink-3); padding: 0 5px; }
+.p-well .well-l { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .p-well.is-lab > div { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 8px 14px; }
 .p-btn { display: inline-flex; align-items: center; gap: 7px; flex: none; min-height: 36px; padding: 0 12px; border-radius: 5px; background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 600; text-decoration: none; transition: transform .2s var(--ease); }
 .p-btn:hover { transform: translateX(2px); }
@@ -326,7 +312,6 @@ h2.sec em { font-style: italic; font-weight: 500; }
 .lm-points li:first-child .n { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .lm-points h4 { font: 600 15px/1.35 var(--sans); margin: 2px 0 4px; color: var(--ink); }
 .lm-points p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink-2); text-wrap: pretty; }
-.p-cards.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .p-well.is-acts > div { padding: 6px; }
 .p-well.is-acts .p-acts { flex: 1; flex-direction: row; }
 .p-well.is-acts .p-btn { flex: 1; justify-content: center; }
@@ -550,8 +535,6 @@ h2.sec em { font-style: italic; font-weight: 500; }
   .rule { margin: 18px 0 12px; }
   .cta-row { margin-top: 18px; }
   .screen { height: 420px; }
-  .p-cards { margin-top: 12px; }
-  .panel .p-sum { display: none; } /* the card below the fold carries the same summary */
 }
 @media (max-width: 1279px) {
   .hero .wrap { grid-template-columns: minmax(0, 1fr); gap: 40px; }
@@ -629,16 +612,13 @@ h2.sec em { font-style: italic; font-weight: 500; }
   .panel { padding: 18px 16px 18px; min-height: 0; }
   .p-title { flex-direction: column; gap: 2px; }
   .p-title h2 { font-size: 20px; }
-  .p-sum { font-size: 16px; }
   .p-link { min-height: 44px; font-size: 14px; }
-  .p-cards { grid-template-columns: minmax(0, 1fr); }
-  .flow div, .checks li, .p-well ul, .p-well .lab-k { font-size: 15px; }
+  .p-well ul, .p-well .lab-k { font-size: 15px; }
   .p-well > div { flex-direction: column; align-items: stretch; padding: 10px 10px 10px 14px; }
   .p-adopt { border-radius: 10px; align-items: flex-start; padding: 6px 12px 6px 10px; font-size: 14px; }
   .p-adopt .dot { margin-top: .5em; }
   .p-btn { min-height: 44px; justify-content: center; font-size: 14px; }
   .tlink { min-height: 44px; }
-  .p-card h3 { font-size: 14px; }
   .era-years { font-size: 38px; }
   .ruler { margin-top: 18px; }
 
@@ -783,19 +763,7 @@ a.p-stage:focus-visible .p-frame { outline: 2px solid var(--accent); outline-off
 .lm-shot-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .lm-shot:hover img { opacity: 1; }
 
-/* Concord2 demo: one quiet button beside the Marketplace link. The console stage and the card player stay empty until clicked. */
-button.p-btn { border: 0; font-family: inherit; line-height: inherit; cursor: pointer; }
-.well-acts { display: flex; flex-direction: column; gap: 6px; flex: none; }
-.well-acts .p-btn { justify-content: center; }
-/* The single-column deck (960 to 1279px) gives the screen room for both buttons on one row. */
-@media (min-width: 960px) and (max-width: 1279px) { .well-acts { flex-direction: row; } }
-.p-btn.is-demo .ico, .p-well.is-demo-acts .p-btn .ico { width: 13px; height: 13px; }
-.p-frame.is-demo { background: #000; }
-/* Desktop: the largest true 16:9 frame that fits the stage (phones already size the frame by width). */
-@media (min-width: 769px) {
-  .p-stage.is-demo { container-type: size; }
-  .p-frame.is-demo { width: min(100cqw, 100cqh * 16 / 9); height: auto; }
-}
+/* Concord2 demo, Shipped Work card: a Watch button beside the Marketplace link and a collapsed player, empty until clicked. */
 .concord-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .concord-acts .btn-line { padding: 0 14px; gap: 7px; font-size: 14.5px; }
 .btn-line.is-tour[aria-expanded="true"] { background: none; color: var(--ink); border-color: var(--line-strong); }
@@ -836,8 +804,6 @@ button.btn-line { font: inherit; font-weight: 600; cursor: pointer; }
   .p-cmd .cmd { min-height: 48px; }
   .p-plugins li, .p-chips li { min-height: 32px; font-size: 14px; }
   .tour-play { min-height: 44px; font-size: 15px; }
-  .well-acts { flex-direction: row; flex-wrap: wrap; }
-  .well-acts .p-btn { flex: 1 1 auto; }
   .p-well.is-lab-acts > div { padding: 10px; }
   .p-well.is-lab-acts .p-acts, .p-well.is-lab-acts .p-btn { flex: 1; }
   .p-well.is-lab-acts .lab-k { text-align: left; font-size: 14px; }
@@ -850,7 +816,6 @@ button.btn-line { font: inherit; font-weight: 600; cursor: pointer; }
   .lm-acts .btn-line { width: 100%; justify-content: center; }
   .concord-acts { flex-direction: column; align-items: stretch; }
   .concord-acts .btn-line { width: 100%; justify-content: center; }
-  .well-acts { flex-direction: column; }
   /* Small phones: the spotlight overlay stays the single labelled play control, sized for a thumb. */
   .lm-shot .tour-play { left: 12px; bottom: 12px; min-height: 44px; padding: 0 14px; font-size: 14px; }
 }
