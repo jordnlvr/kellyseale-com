@@ -60,7 +60,7 @@ h1 em { display: block; font-style: italic; font-weight: 500; }
 <div class="grain"></div>
 <div class="word">kellyseale</div>
 <div class="brand">${mark}kellyseale.com</div>
-<h1>${esc(data.site.heroLine1)} <em>${esc(data.site.heroLine2).replace(/^(.*?,)\s+(.+)$/, '$1 <span style="white-space:nowrap">$2</span>')}</em></h1>
+<h1>${esc(data.site.heroLine1)} <em>${esc(data.site.heroLine2).replace(/^(.*)\s+(\S+\s+\S+)$/, '$1 <span style="white-space:nowrap">$2</span>')}</em></h1>
 <div class="facts"><span>${esc(data.employerProduct.name)}</span><span>${n} open-source tools</span><span>${esc(data.lab.memory)} personal AI rig</span></div>
 <div class="dev"><div class="scr"><div class="scr-in"><div class="nav"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <div class="pan"><b>ui-gate</b><i style="width:92%"></i><i style="width:70%"></i><div class="cmd">npx ui-gate</div></div></div></div>

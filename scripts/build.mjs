@@ -125,8 +125,8 @@ const values = {
   ogAlt: esc(`kellyseale.com: ${site.heroLine1} ${site.heroLine2}`),
   name: esc(person.name), headline: esc(person.headline), employer: esc(person.affiliation.replace(/^At /, '')), location: esc(person.location),
   sinceYear: person.sinceYear, fromYear, toYear, github: esc(person.github), linkedin: esc(person.linkedin), email: esc(person.email),
-  // Keep the phrase after the comma on one line ("AI agent systems." never splits).
-  heroLine1: esc(site.heroLine1), heroLine2: esc(site.heroLine2).replace(/^(.*?,)\s+(.+)$/, '$1 <span class="nw">$2</span>'), workNote: esc(site.workNote), contactLine: esc(site.contactLine),
+  // Keep the last two words of the second hero line together, so it never ends on an orphan word.
+  heroLine1: esc(site.heroLine1), heroLine2: esc(site.heroLine2).replace(/^(.*)\s+(\S+\s+\S+)$/, '$1 <span class="nw">$2</span>'), workNote: esc(site.workNote), contactLine: esc(site.contactLine),
   productName: esc(ep.name), productIntro: esc(ep.intro), productMetric: esc(ep.metric), productUrl: esc(ep.url),
   coBuilder: esc(ep.coBuilder), worksWith: esc(ep.worksWith), published: esc(ep.published), agents: ep.agents.map(esc).join(' · '),
   portrait: aboutPortrait ? `<span class="about-portrait"><img src="${esc(aboutPortrait.src)}" width="${aboutPortrait.width}" height="${aboutPortrait.height}" alt="${esc(aboutPortrait.alt)}" loading="eager" decoding="async"></span>` : '',
@@ -134,8 +134,8 @@ const values = {
   labMemory: esc(lab.memory), labPlatform: esc(lab.platform), labChip: esc(lab.chip), labRuntime: esc(lab.runtime),
   shippedCount: systems.length - 1, systemCount: systems.length, toolCountWord: WORDS[projects.length] || projects.length,
   roleCount: roles.length, currentEra: esc(KSR.eraFor(appData, toYear).company),
-  lede: esc(site.lede), footNote: esc(site.footNote), selfCheckNote: esc(site.selfCheckNote), about: aboutHtml, shipped: shippedHtml,
-  labTitle: esc(lab.title), labLabel: esc(lab.label), labNote: esc(lab.sectionNote), labDevice: esc(lab.device),
+  lede: esc(site.lede), scopeNote: esc(site.scopeNote), scopeItems: site.scopeItems.map((s) => `<li>${esc(s)}</li>`).join(''), footNote: esc(site.footNote), selfCheckNote: esc(site.selfCheckNote), about: aboutHtml, shipped: shippedHtml,
+  labTitle: esc(lab.title), labLabel: esc(lab.label), labNote: esc(lab.sectionNote).replace('on-demand', '<span class="nw">on-demand</span>'), labDevice: esc(lab.device),
   labImg: esc(lab.image.src), labImgW: lab.image.width, labImgH: lab.image.height, labImgAlt: esc(lab.image.alt), labImgCaption: esc(lab.image.caption),
   benchDate: esc(fmtDate(lab.benchmark.measuredOn)), benchIso: esc(lab.benchmark.measuredOn), benchRuntime: esc(lab.benchmark.runtime), benchQuant: esc(lab.benchmark.quant), benchCtx: lab.benchmark.numCtx,
   benchRows, pairedWith: lab.pairedWith.map(esc).join(', '), traceTitle: esc(lab.trace.title), traceNote: esc(lab.trace.note), trace: traceHtml,

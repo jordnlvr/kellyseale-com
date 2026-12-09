@@ -81,7 +81,7 @@
       <a href="#about">About</a>
       <a href="#work">Shipped work</a>
       <a href="#lab">AI rig</a>
-      <a href="#builds">{{fromYear}}–{{toYear}}</a>{{writingNav}}
+      <a href="#builds">History</a>{{writingNav}}
       <a href="#contact">Contact</a>
     </nav>
     <div class="top-right">
@@ -195,7 +195,7 @@
 <section class="band" id="about" aria-labelledby="about-title">
   <div class="wrap about">
     <div class="about-head">
-      <h2 class="sec" id="about-title">Since <em>{{sinceYear}}</em></h2>
+      <h2 class="sec" id="about-title">About</h2>
       <div class="about-id">{{portrait}}<p class="about-meta">{{name}} · {{location}}<br>{{headline}}<br>{{employer}}</p></div>
     </div>
     <div class="about-copy">{{about}}</div>
@@ -231,6 +231,10 @@
     <div class="shipped" role="group" aria-labelledby="shipped-title">
       <h3 id="shipped-title">Recently shipped</h3>
       <ol>{{shipped}}</ol>
+    </div>
+    <div class="scope" role="group" aria-labelledby="scope-note">
+      <p class="scope-note" id="scope-note">{{scopeNote}}</p>
+      <ul class="scope-plates">{{scopeItems}}</ul>
     </div>
   </div>
 </section>
@@ -270,7 +274,7 @@
 
 <section class="band" id="builds" aria-labelledby="builds-title">
   <div class="wrap">
-    <div class="sec-head"><h2 class="sec" id="builds-title">Selected builds <em>since {{sinceYear}}</em></h2></div>
+    <div class="sec-head"><h2 class="sec" id="builds-title">Selected <em>builds</em></h2></div>
     <div class="builds">
       <div class="card">
         <ol class="mile">{{milestones}}</ol>
@@ -294,7 +298,7 @@
   </div>
 </section>
 </main>
-<footer class="wrap foot-wrap"><div class="foot"><span>{{name}} · Writing software since {{sinceYear}} · {{location}}</span><span>{{footNote}}</span></div></footer>
+<footer class="wrap foot-wrap"><div class="foot"><span>{{name}} · {{location}}</span><span>{{footNote}}</span></div></footer>
 <p class="sr-only" id="status" role="status"></p>
 
 <script type="application/json" id="ks-data">{{data}}</script>
