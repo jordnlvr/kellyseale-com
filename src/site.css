@@ -729,3 +729,95 @@ h2.sec em { font-style: italic; font-weight: 500; }
 }
 /* Comfortable reading measure wherever a paragraph can run wide. */
 .mile .d, .concord p, .era-text, .posts p { max-width: 68ch; }
+
+/* ---------- v3.2 visual-first console screens: one short header line, a framed 16:9 stage, one action row ---------- */
+.p-line { font-size: 14px; line-height: 1.45; color: var(--ink-2); margin: 6px 0 0; text-wrap: pretty; }
+.p-stage { flex: 1 1 0; min-height: 0; margin: 12px 0 0; display: flex; justify-content: center; align-items: flex-start; text-decoration: none; border-radius: 9px; }
+.p-frame { position: relative; display: block; height: 100%; aspect-ratio: 16 / 9; max-width: 100%; overflow: hidden; border-radius: 8px; background: #0E0E0D;
+  box-shadow: inset 0 0 0 1px var(--line-strong), 0 10px 24px -16px rgba(0, 0, 0, .7); }
+.p-frame > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; border-radius: inherit; transition: opacity .2s ease, transform .5s var(--ease); }
+.p-frame::before { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); pointer-events: none; z-index: 1; }
+a.p-stage:hover .p-frame > img { opacity: .94; transform: scale(1.012); }
+a.p-stage:focus-visible { outline: none; }
+a.p-stage:focus-visible .p-frame { outline: 2px solid var(--accent); outline-offset: 2px; }
+.p-stage + .p-cmd, .p-stage + .p-well { margin-top: 0; padding-top: 12px; }
+/* Command, then the repo (and live site): one row when it fits; otherwise the buttons take their own full-width row. */
+.p-stage ~ .p-cmd { flex-wrap: wrap; }
+.p-stage ~ .p-cmd .cmd, .p-stage ~ .p-cmd .p-plugins { flex: 999 1 240px; align-self: stretch; }
+.p-stage ~ .p-cmd .p-acts { flex: 1 0 auto; flex-direction: row; }
+.p-stage ~ .p-cmd .p-btn { flex: 1 0 auto; }
+.p-plugins { flex: 1; min-width: 0; margin: 0; min-height: 40px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 2px 0; padding: 5px 12px; border-radius: 6px;
+  border: 1px solid var(--line-strong); background: var(--well); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .35); font-size: 13px; line-height: 1.35; color: var(--ink); }
+.p-plugins i { font-style: normal; color: var(--ink-3); padding: 0 6px; }
+
+/* Voiced tour: poster + machined play button; the <video> replaces them only on click. */
+.p-frame.is-tour > img { object-fit: contain; object-position: center; }
+.tour-host { position: relative; }
+.p-frame.is-tour::after, .lm-shot.tour-host::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 46%; border-radius: 0 0 8px 8px; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(8, 8, 8, 0), rgba(8, 8, 8, .78)); }
+.lm-shot.tour-host::after { left: 6px; right: 6px; bottom: 6px; height: 34%; border-radius: 0 0 7px 7px; }
+.tour-host.is-playing::after { content: none; }
+.tour-play { position: absolute; left: 10px; bottom: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 5px 0 12px; border: 0; border-radius: 999px;
+  background: var(--accent); color: var(--on-accent); font: 600 13.5px/1 var(--sans); cursor: pointer; white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), inset 0 -2px 0 rgba(0, 0, 0, .18), 0 8px 20px -8px rgba(0, 0, 0, .8); transition: transform .2s var(--ease); }
+.tour-play:hover { transform: translateY(-1px); }
+.tour-play:focus-visible { outline: 2px solid #F4F1EA; outline-offset: 3px; }
+.tour-play .i-play { width: 13px; height: 13px; }
+.tour-pill { display: inline-flex; align-items: center; min-height: 26px; margin-left: 3px; padding: 0 9px; border-radius: 999px; font: 500 12.5px/1 var(--mono); color: var(--on-accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-accent) 38%, transparent); background: color-mix(in srgb, var(--on-accent) 8%, transparent); }
+.lm-shot .tour-play { left: 20px; bottom: 20px; min-height: 44px; padding: 0 7px 0 16px; font-size: 15px; gap: 8px; }
+.lm-shot .tour-pill { min-height: 30px; padding: 0 11px; font-size: 13px; }
+.tour-video { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; border-radius: inherit; }
+.lm-shot.is-playing .tour-video { height: auto; aspect-ratio: 16 / 9; border-radius: 7px; }
+.lm-shot-link { display: block; border-radius: 7px; }
+.lm-shot-link:hover img { opacity: .94; }
+.lm-shot-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.lm-shot:hover img { opacity: 1; }
+
+/* Personal AI rig: studio render with a dark spec strip along the bottom edge (stays dark in light mode, over the photo). */
+figure.p-stage { margin: 12px 0 0; }
+.p-frame.is-rig > img { object-position: center 40%; }
+.p-strip { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 0; padding: 8px 12px;
+  background: rgba(12, 12, 11, .84); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-top: 1px solid rgba(255, 255, 255, .1);
+  color: #F4F1EA; font: 600 13px/1.35 var(--sans); font-variant-numeric: tabular-nums; }
+.p-strip span { white-space: nowrap; }
+.p-strip span:not(:last-child)::after { content: "·"; color: rgba(244, 241, 234, .55); padding: 0 8px; }
+.p-well.is-lab-acts > div { padding: 6px 14px 6px 6px; }
+.p-well.is-lab-acts .p-acts { flex: none; }
+.p-well.is-lab-acts .p-btn { flex: none; padding: 0 16px; }
+.p-well.is-lab-acts .lab-k { flex: 1 1 auto; min-width: 0; text-align: right; line-height: 1.35; }
+
+/* Spotlight actions: the tour first, the two public links travel together when the row wraps. */
+.lm-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lm-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.lm-acts .btn-line { padding: 0 14px; gap: 7px; font-size: 14.5px; }
+button.btn-line { font: inherit; font-weight: 600; cursor: pointer; }
+.btn-line.is-tour { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.btn-line.is-tour:hover { border-color: var(--accent); filter: brightness(1.05); }
+.btn-line .i-play { width: 14px; height: 14px; }
+.lm-copy .lm-acts { margin-top: 0; }
+
+@media (max-width: 768px) {
+  .p-stage { flex: none; }
+  .p-stage ~ .p-cmd .cmd, .p-stage ~ .p-cmd .p-plugins, .p-stage ~ .p-cmd .p-acts { flex: none; }
+  .p-frame { width: 100%; height: auto; }
+  .p-cmd { align-items: stretch; }
+  .p-cmd .cmd { min-height: 48px; }
+  .p-plugins { font-size: 15px; padding: 8px 14px; }
+  .tour-play { min-height: 44px; font-size: 15px; }
+  .p-strip { font-size: 13px; padding: 7px 10px; }
+  .p-well.is-lab-acts > div { padding: 10px; }
+  .p-well.is-lab-acts .p-acts, .p-well.is-lab-acts .p-btn { flex: 1; }
+  .p-well.is-lab-acts .lab-k { text-align: left; font-size: 14px; }
+}
+@media (max-width: 560px) {
+  .tour-pill { display: none; }
+  .tour-play { padding-right: 14px; }
+  .p-well.is-acts .p-acts { flex-direction: column; }
+  .lm-acts, .lm-links { flex-direction: column; align-items: stretch; width: 100%; }
+  .lm-acts .btn-line { width: 100%; justify-content: center; }
+  /* Small phones: the spotlight overlay becomes a round play disc; the labelled button sits right below the copy. */
+  .lm-shot .tour-play { left: 12px; bottom: 12px; width: 48px; min-height: 48px; padding: 0; justify-content: center; }
+  .lm-shot .tour-play .i-play { width: 18px; height: 18px; margin-left: 2px; }
+  .lm-shot .tour-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}

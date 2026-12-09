@@ -27,6 +27,8 @@
     });
   }
   function render(animate) {
+    // Leaving a screen never leaves its audio playing off-screen.
+    $$('video', panel).forEach(function (v) { v.pause(); });
     panel.classList.toggle('swap', !animate);
     panel.innerHTML = state.view === 'sys' ? KSR.panelSystem(SYSTEMS[state.sys]) : KSR.panelEra(D, state.year);
     $('#lcd-idx').textContent = state.view === 'sys' ? (state.sys + 1) + '/' + SYSTEMS.length : 'era';
@@ -42,6 +44,38 @@
     selectSys(+b.getAttribute('data-sys'));
     if (b.closest('.sys-list')) focusDevice();
   });
+
+  /* ---------- Voiced tour: the <video> exists only after a click, so the MP4 and captions cost 0 bytes on load ---------- */
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-tour]'); if (!b) return;
+    var host = b.getAttribute('data-target') ? $(b.getAttribute('data-target')) : b.closest('.tour-host');
+    if (!host) return;
+    var v = $('video', host);
+    if (v) { v.scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'center' }); var q = v.play(); if (q && q.catch) q.catch(function () {}); return; }
+    v = document.createElement('video');
+    v.className = 'tour-video';
+    v.controls = true; v.playsInline = true; v.preload = 'none';
+    v.setAttribute('playsinline', ''); v.setAttribute('preload', 'none');
+    v.setAttribute('poster', b.getAttribute('data-poster'));
+    v.setAttribute('aria-label', b.getAttribute('data-title'));
+    var t = document.createElement('track');
+    t.kind = 'captions'; t.srclang = 'en'; t.label = 'English'; t.default = true; t.src = b.getAttribute('data-vtt');
+    v.appendChild(t);
+    v.setAttribute('src', b.getAttribute('data-tour'));
+    host.textContent = ''; host.appendChild(v); host.classList.add('is-playing');
+    if (b.getAttribute('data-target')) {
+      var r = host.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight) host.scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'center' });
+    }
+    v.focus({ preventScroll: true });
+    // Autoplay rules or a missing codec reject play(); the native controls stay, so that is never a page error.
+    var p = v.play(); if (p && p.catch) p.catch(function () { /* the user can press play */ });
+    say('Playing ' + b.getAttribute('data-title'));
+  });
+  // One tour at a time: starting one pauses any other.
+  document.addEventListener('play', function (ev) {
+    $$('video').forEach(function (v) { if (v !== ev.target) v.pause(); });
+  }, true);
 
   /* ---------- Era fader ---------- */
   var era = $('#era');
@@ -116,7 +150,7 @@
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     var t = e.target;
-    if (t === era || t === dial || /INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable) return;
+    if (t === era || t === dial || /INPUT|TEXTAREA|SELECT|VIDEO/.test(t.tagName) || t.isContentEditable) return;
     if (t !== document.body && !t.closest('#device')) return;
     e.preventDefault();
     var btn = $('.hw[data-act="' + (e.key === 'ArrowLeft' ? 'prev' : 'next') + '"]');

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { formatHits, scanText, unlistedPdfFiles } from './policy.mjs';
 import { verifyApprovedPdf } from './sync-facts.mjs';
-import { resolveAsset, resolveApprovedPdf } from './lib/asset-paths.mjs';
+import { MEDIA_ALLOWLIST, resolveAsset, resolveApprovedPdf, resolveMedia } from './lib/asset-paths.mjs';
 import { buildReceipt, verifyReceipt } from './lib/prepublish-receipt.mjs';
 import { concordAdoption, concordFigure, countFigure, figureProblems } from './lib/metric.mjs';
 import { validatePortfolioManifest } from './lib/portfolio-manifest.mjs';
@@ -367,7 +367,8 @@ test('dist/proof.json is a parseable public claims ledger with zero policy hits'
   const proof = JSON.parse(text);
   const receipt = JSON.parse(readFileSync(path.join(REPO, 'data', 'prepublish-receipt.json'), 'utf8'));
   assert.deepEqual(Object.keys(proof), ['site', 'verifiedAt', 'prepublishReceipt', 'ciWorkflow', 'employerProduct', 'commercialProducts', 'flagships', 'rigBenchmark', 'approvedBriefPdf']);
-  assert.deepEqual(proof.commercialProducts, original.commercial.map((c) => ({ id: c.id, name: c.name, client: c.client, visibility: 'live-commercial-private-repo', guideUrl: c.liveUrl })));
+  assert.deepEqual(proof.commercialProducts, original.commercial.map((c) => ({ id: c.id, name: c.name, client: c.client, visibility: 'live-commercial-private-repo', guideUrl: c.liveUrl,
+    ...(c.clubHub && { clubHubUrl: c.clubHub.url }), ...(c.video && { tour: { video: `/${c.video.src}`, captions: `/${c.video.captions}`, seconds: c.video.seconds } }) })));
   assert.ok(proof.commercialProducts.some((c) => c.id === 'league-manage' && c.guideUrl === 'https://league-manage-production.up.railway.app/guide'));
   assert.ok(proof.flagships.every((p) => !original.commercial.some((c) => c.name === p.name)), 'a commercial product must never be listed as an MIT flagship');
   assert.match(proof.verifiedAt, /^\d{4}-\d{2}-\d{2}$/);
@@ -477,6 +478,106 @@ test('the commercial spotlight image passes the same containment checks and must
     assert.doesNotMatch(html, new RegExp(`href="https://github\\.com/[^"]*${c.id}`), 'a private-repo product must never link to GitHub');
   }
   assert.doesNotMatch(html, /\u2014/, 'no em dashes in the built page');
+});
+
+// ---------- v3.2 on-click console media ----------
+test('on-click media: only the allowlisted tour MP4 + VTT and assets/console-*.jpg pass, contained, sniffed and size-capped', () => {
+  const site = path.join(root, 'media-site');
+  const src = path.join(site, 'src');
+  const dist = path.join(site, 'dist');
+  const a = (rel, bytes) => { const f = path.join(src, ...rel.split('/')); mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, bytes); };
+  const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(32)]);
+  const jpg = Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.alloc(64)]);
+  a('assets/leaguemanage-tour.mp4', mp4);
+  a('assets/leaguemanage-tour.vtt', 'WEBVTT\n\n1\n00:00:00.000 --> 00:00:01.000\nHello\n');
+  a('assets/console-demo.jpg', jpg);
+  a('assets/other-tour.mp4', mp4);
+  a('assets/fake.vtt', 'WEBVTT\n');
+  a('assets/console-fake.jpg', 'not a jpeg');
+  a('assets/console-huge.jpg', Buffer.concat([jpg, Buffer.alloc(81 * 1024)]));
+  a('assets/console-demo.png', jpg);
+  a('assets/proof-x.jpg', jpg);
+  writeFileSync(path.join(site, 'escape.mp4'), mp4);
+  const opts = { srcDir: src, distDir: dist };
+  assert.deepEqual(MEDIA_ALLOWLIST, ['assets/leaguemanage-tour.mp4', 'assets/leaguemanage-tour.vtt']);
+  for (const ok of ['assets/leaguemanage-tour.mp4', 'assets/leaguemanage-tour.vtt', 'assets/console-demo.jpg']) {
+    assert.equal(resolveMedia(ok, opts).dest, path.join(dist, ...ok.split('/')), ok);
+  }
+  const bad = [
+    ['assets/../escape.mp4', /not a safe relative POSIX path/], ['../escape.mp4', /not a safe relative POSIX path/], ['/assets/leaguemanage-tour.mp4', /not a safe relative POSIX path/],
+    ['assets/leaguemanage-tour.mp4?x=1', /not a safe relative POSIX path/], ['assets\\leaguemanage-tour.vtt', /not a safe relative POSIX path/],
+    ['assets/other-tour.mp4', /not on the explicit allowlist/], ['assets/fake.vtt', /not on the explicit allowlist/], ['assets/proof-x.jpg', /extension not allowed/],
+    ['assets/console-demo.png', /extension not allowed/], ['assets/console-fake.jpg', /content does not match/], ['assets/console-huge.jpg', /media over/],
+    ['assets/console-missing.jpg', /source missing/], ['other/leaguemanage-tour.mp4', /outside assets\//], ['', /not a short string/], [null, /not a short string/],
+  ];
+  for (const [rel, why] of bad) assert.throws(() => resolveMedia(rel, opts), why, String(rel));
+  // A disguised MP4 on the allowlisted path still fails the content sniff; so does a VTT without its header.
+  a('assets/leaguemanage-tour.mp4', 'not a video');
+  assert.throws(() => resolveMedia('assets/leaguemanage-tour.mp4', opts), /content does not match/);
+  a('assets/leaguemanage-tour.vtt', '1\n00:00:00.000 --> 00:00:01.000\nno header\n');
+  assert.throws(() => resolveMedia('assets/leaguemanage-tour.vtt', opts), /content does not match/);
+  // A linked directory that points outside src/.
+  mkdirSync(path.join(site, 'elsewhere'));
+  writeFileSync(path.join(site, 'elsewhere', 'console-leak.jpg'), jpg);
+  symlinkSync(path.join(site, 'elsewhere'), path.join(src, 'assets', 'console-linked'), 'junction');
+  assert.throws(() => resolveMedia('assets/console-linked/console-leak.jpg', opts), /unsafe asset path/);
+  assert.equal(existsSync(dist), false);
+});
+
+test('build.mjs rejects a traversal, unlisted or disguised tour video and a non-console screenshot before writing anything', () => {
+  const original = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
+  assert.ok(original.commercial[0].video && original.projects.some((p) => p.consoleShot), 'the snapshot exports a tour video and console screenshots');
+  const withVideo = (video) => ({ ...original, commercial: original.commercial.map((c, i) => (i === 0 ? { ...c, video: { ...c.video, ...video } } : c)) });
+  const withShot = (src) => ({ ...original, projects: original.projects.map((p) => (p.consoleShot ? { ...p, consoleShot: { ...p.consoleShot, src } } : p)) });
+  const cases = [
+    ['video-traversal', withVideo({ src: 'assets/../../escape.mp4' }), /unsafe asset path \(not a safe relative POSIX path\)/],
+    ['video-unlisted', withVideo({ src: 'assets/other-tour.mp4' }), /unsafe asset path \((not on the explicit allowlist|source missing)\)/],
+    ['captions-traversal', withVideo({ captions: 'assets/../leaguemanage-tour.vtt' }), /unsafe asset path \(not a safe relative POSIX path\)/],
+    ['shot-outside', withShot('assets/rig-evo-x2.jpg'), /unsafe asset path \(extension not allowed\)/],
+    ['shot-traversal', withShot('assets/console-../../escape.jpg'), /unsafe asset path/],
+  ];
+  for (const [name, profile, expected] of cases) {
+    const dir = siteCopy(name);
+    writeFileSync(path.join(dir, 'escape.mp4'), 'private');
+    reissue(dir, profile);
+    const run = runBuild(dir);
+    assert.equal(run.status, 1, name);
+    assert.match(run.stderr, expected, name);
+    assert.ok(run.untouched, name);
+  }
+  // A non-video file renamed onto the allowlisted path fails the sniff, still before any write.
+  const disguised = siteCopy('video-disguised');
+  writeFileSync(path.join(disguised, 'src', 'assets', 'leaguemanage-tour.mp4'), 'not a video');
+  const run = runBuild(disguised);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /unsafe asset path \(media content does not match its extension\)/);
+  assert.ok(run.untouched);
+});
+
+test('the built page ships the tour and console screenshots as on-click files only: no <video>, no eager media, 0 first-load bytes', () => {
+  const dir = siteCopy('media-ok');
+  const run = runBuild(dir);
+  assert.equal(run.status, 0, run.stderr);
+  const original = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
+  const c = original.commercial[0];
+  for (const rel of [c.video.src, c.video.captions, ...original.projects.filter((p) => p.consoleShot).map((p) => p.consoleShot.src)]) {
+    assert.ok(existsSync(path.join(dir, 'dist', ...rel.split('/'))), rel);
+  }
+  const html = readFileSync(path.join(dir, 'dist', 'index.html'), 'utf8');
+  const markup = html.replace(/<script type="application\/json" id="ks-data">[\s\S]*?<\/script>/, '');
+  assert.doesNotMatch(markup, /<(video|source|track|audio)\b/i, 'no media element in the initial DOM');
+  assert.doesNotMatch(markup, /(src|href|poster)="[^"]*\.(mp4|vtt)"/i, 'nothing fetchable points at the tour');
+  assert.doesNotMatch(markup, /assets\/console-/, 'console screenshots are not in the initial DOM');
+  assert.match(markup, /data-tour="assets\/leaguemanage-tour\.mp4" data-vtt="assets\/leaguemanage-tour\.vtt"/);
+  assert.match(markup, new RegExp(`<a class="btn-line" href="${c.clubHub.url.replace(/[.]/g, '\\.')}" target="_blank" rel="noopener">Live Club Hub`));
+  assert.match(run.stdout, /first load \d+\.\d KB raw/);
+  const kb = +/first load (\d+\.\d) KB raw/.exec(run.stdout)[1];
+  assert.ok(kb <= 450, `first load ${kb} KB`);
+  const proof = JSON.parse(readFileSync(path.join(dir, 'dist', 'proof.json'), 'utf8'));
+  assert.equal(proof.commercialProducts[0].clubHubUrl, 'https://league-manage-production.up.railway.app/');
+  assert.deepEqual(proof.commercialProducts[0].tour, { video: '/assets/leaguemanage-tour.mp4', captions: '/assets/leaguemanage-tour.vtt', seconds: 44 });
+  // The captions are policy-scanned like every other text file in dist/.
+  assert.deepEqual(scanText(readFileSync(path.join(dir, 'dist', 'assets', 'leaguemanage-tour.vtt'), 'utf8')), []);
 });
 
 test.after(() => rmSync(root, { recursive: true, force: true }));

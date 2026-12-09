@@ -1,5 +1,5 @@
 // Snapshot asset paths are untrusted until proven safe. Every check runs before build.mjs touches dist/.
-import { lstatSync, realpathSync } from 'node:fs';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 
 // Relative POSIX only: no leading slash, no backslash, no "." or ".." segment, no query, fragment, colon or null byte.
@@ -46,4 +46,26 @@ export function resolveApprovedPdf(sitePath, { srcDir, distDir, allowedSitePaths
     srcDir, distDir, prefix: 'assets/resume/', extensions: ['.pdf'],
     allowlist: allowedSitePaths.map((p) => p.slice(1)),
   });
+}
+
+// On-click media: the voiced tour and its captions by exact path, console screenshots only as assets/console-*.jpg.
+// None of these load with the page; each still passes the same containment checks, a size cap and a content sniff.
+export const MEDIA_ALLOWLIST = ['assets/leaguemanage-tour.mp4', 'assets/leaguemanage-tour.vtt'];
+const MEDIA_RULES = {
+  '.mp4': { maxBytes: 8 * 1024 * 1024, sniff: (b) => b.length > 12 && b.subarray(4, 8).toString('latin1') === 'ftyp' },
+  '.vtt': { maxBytes: 64 * 1024, sniff: (b) => /^(\uFEFF)?WEBVTT(\s|$)/.test(b.subarray(0, 16).toString('utf8')) },
+  '.jpg': { maxBytes: 80 * 1024, sniff: (b) => b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF },
+};
+
+/** One on-click media file -> validated { rel, src, dest }, or throw "unsafe asset path (...)". */
+export function resolveMedia(rel, { srcDir, distDir, allowlist = MEDIA_ALLOWLIST }) {
+  const consoleShot = typeof rel === 'string' && rel.startsWith('assets/console-') && rel.endsWith('.jpg');
+  const asset = resolveAsset(rel, consoleShot
+    ? { srcDir, distDir, prefix: 'assets/console-', extensions: ['.jpg'] }
+    : { srcDir, distDir, prefix: 'assets/', extensions: ['.mp4', '.vtt'], allowlist });
+  const rule = MEDIA_RULES[path.posix.extname(rel).toLowerCase()];
+  const bytes = readFileSync(asset.src);
+  if (bytes.length > rule.maxBytes) throw new Error(`unsafe asset path (media over ${rule.maxBytes} bytes)`);
+  if (!rule.sniff(bytes)) throw new Error('unsafe asset path (media content does not match its extension)');
+  return asset;
 }

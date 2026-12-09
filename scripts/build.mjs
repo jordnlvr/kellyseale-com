@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadLocalPolicy, scanText, formatHits, unlistedPdfFiles } from './policy.mjs';
 import { verifyApprovedPdf } from './lib/approved-pdf.mjs';
-import { resolveAsset, resolveApprovedPdf } from './lib/asset-paths.mjs';
+import { resolveAsset, resolveApprovedPdf, resolveMedia } from './lib/asset-paths.mjs';
 import { verifyReceipt } from './lib/prepublish-receipt.mjs';
 import { concordAdoption, concordFigure, countFigure, figureProblems } from './lib/metric.mjs';
 
@@ -43,6 +43,9 @@ try {
     portrait: aboutPortrait ? resolveAsset(aboutPortrait.src, { srcDir: SRC, distDir: DIST, prefix: 'assets/', extensions: ['.jpg', '.jpeg', '.png', '.webp'] }) : null,
     // Proof screenshots on tool cards: same pre-write containment checks, and only under assets/proof-*.
     proofs: [...commercial, ...projects].filter((p) => p.proof).map((p) => resolveAsset(p.proof.src, { srcDir: SRC, distDir: DIST, prefix: 'assets/proof-', extensions: ['.jpg', '.jpeg', '.png', '.webp'] })),
+    // On-click console media (screenshots, the voiced tour and its captions): allowlisted, contained, size-capped, sniffed. Never first-load.
+    media: [...projects.filter((p) => p.consoleShot).map((p) => p.consoleShot.src), ...commercial.filter((c) => c.video).flatMap((c) => [c.video.src, c.video.captions])]
+      .map((rel) => resolveMedia(rel, { srcDir: SRC, distDir: DIST })),
     pdf: resumePdf ? resolveApprovedPdf(resumePdf.path, { srcDir: SRC, distDir: DIST, allowedSitePaths: APPROVED_PDF_PATHS }) : null,
   };
 } catch (e) {
@@ -51,8 +54,14 @@ try {
   process.exit(1);
 }
 
+// Shipped CSS and JS drop comments and leading indentation (the sources keep both). No token changes: the slim JS is
+// what build.mjs itself runs to pre-render the page, and app.js must still compile, so a bad strip fails the build.
+const slimCss = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]+/gm, '').replace(/[ \t]+$/gm, '').replace(/\n{2,}/g, '\n');
+const slimJs = (s) => s.replace(/^[ \t]*\/\*(?:(?!\*\/)[\s\S])*\*\/[ \t]*$/gm, '').replace(/^[ \t]*\/\/.*$/gm, '').replace(/^[ \t]+/gm, '').replace(/[ \t]+$/gm, '').replace(/\n{2,}/g, '\n');
 // Shared renderer (the browser runs the same file).
-const renderSrc = read('render.js');
+const renderSrc = slimJs(read('render.js'));
+const appSrc = slimJs(read('app.js'));
+try { new Function(appSrc); } catch (e) { console.error(`build: slimmed app.js does not compile: ${e.message}`); process.exit(1); }
 const KSR = new Function(`${renderSrc}\nreturn KSR;`)();
 const { esc } = KSR;
 
@@ -66,14 +75,27 @@ const PALETTES = [
 const fromYear = eras[0].from;
 const toYear = eras[eras.length - 1].to;
 
+// The voiced tour (if any): played in place on click, with the spotlight image as its poster. Nothing loads before the click.
+function tourOf(c) {
+  if (!c.video) return null;
+  return { src: c.video.src, vtt: c.video.captions, poster: c.proof.src, w: c.proof.width, h: c.proof.height, alt: c.proof.alt,
+    label: `Watch ${c.video.seconds}s tour`, pill: `${c.video.seconds}s · Audio + CC`, title: `${c.name} product tour, ${c.video.seconds} seconds, with narration and English captions` };
+}
+// The rig's spec strip: every figure comes from the verified lab facts (fastest measured generation run).
+function labStrip() {
+  const top = lab.benchmark.models.filter((m) => m.genTps !== undefined).sort((a, b) => b.genTps - a.genTps)[0];
+  return [lab.device, `${lab.memory} unified`, ...(top ? [`${Number(top.genTps).toFixed(1)} tok/s ${top.label.split(' ')[0]}`] : []), lab.deckScaleOut || lab.scaleOut];
+}
 // Deck systems: the employer product, live commercial products, every public MIT project (adding one to the data adds it here and to the grid), then the lab.
 const systems = [
   { kind: 'employer', name: ep.name, meta: `${ep.affiliation} · co-built with ${ep.coBuilder}`, sum: ep.summary, flow: ep.flow, checks: ep.checks, agents: ep.agents, link: { label: ep.published, url: ep.url } },
-  ...commercial.map((c) => ({ kind: 'commercial', id: c.id, name: c.name, meta: c.deckMeta, sum: c.summary, highlight: c.highlight, tags: c.tags, link: c.link,
-    cards: [{ title: 'For players', items: c.forPlayers }, { title: 'For club directors', items: c.forDirectors }] })),
-  ...projects.map((p) => ({ kind: 'mit', name: p.name, meta: `Personal · ${p.license} · ${p.registry}`, sum: p.summary, flow: p.flow, checks: p.checks, cmd: p.install, repo: p.repo, live: p.link.label !== 'GitHub' ? p.link : null, registry: p.registry, plugins: p.plugins || null, proof: p.proof || null })),
-  { kind: 'lab', name: lab.title, meta: lab.label, sum: lab.deckSummary, flow: lab.flow, checks: lab.checks, spec: [lab.device, `${lab.memory} unified memory`, lab.platform], note: lab.privacyNote },
+  ...commercial.map((c) => ({ kind: 'commercial', id: c.id, name: c.name, meta: c.deckMeta, link: c.link, video: tourOf(c) })),
+  ...projects.map((p) => ({ kind: 'mit', name: p.name, meta: `Personal open source · ${p.registry}`, sum: p.summary, line: p.deckLine || p.summary, shot: p.consoleShot || p.proof || null, flow: p.flow, checks: p.checks, cmd: p.install, repo: p.repo, live: p.link.label !== 'GitHub' ? p.link : null, registry: p.registry, plugins: p.plugins || null, proof: p.proof || null })),
+  { kind: 'lab', name: lab.title, meta: lab.deckMeta || lab.label, image: lab.image, strip: labStrip(), note: lab.privacyNote },
 ];
+// The browser only needs what panelSystem draws for each kind (smaller inline JSON, same first-load budget).
+const DECK_KEYS = { employer: ['flow', 'checks', 'agents', 'link', 'sum'], commercial: ['id', 'link', 'video'], mit: ['line', 'shot', 'cmd', 'repo', 'live', 'plugins', 'checks'], lab: ['image', 'strip', 'note'] };
+const deckView = (s) => Object.fromEntries(['kind', 'name', 'meta', ...DECK_KEYS[s.kind]].filter((k) => s[k] != null && !(s.kind === 'mit' && k === 'checks' && !s.plugins)).map((k) => [k, s[k]]));
 
 // ---------- HTML pieces ----------
 const GROUPS = { ...(commercial.length && { 1: commercial.length > 1 ? 'Commercial products' : 'Commercial product' }), [1 + commercial.length]: 'Personal open source', [systems.length - 1]: 'Personal lab' };
@@ -111,12 +133,14 @@ const commercialHtml = commercial.map((c) => `
         <div><h3 translate="no">${esc(c.name)}</h3><p class="lm-prov">${esc(c.provenance)}</p></div>
         <ul class="lm-tags" aria-label="About this product">${c.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
       </header>
-      <a class="lm-shot" href="${esc(c.link.url)}" target="_blank" rel="noopener"><img src="${esc(c.proof.src)}" width="${c.proof.width}" height="${c.proof.height}" alt="${esc(c.proof.alt)}" loading="eager" decoding="async"><span class="sr-only"> (opens the ${esc(c.name)} ${esc(c.link.label)})</span></a>
+      <div class="lm-shot tour-host">
+        <a class="lm-shot-link" href="${esc(c.link.url)}" target="_blank" rel="noopener"><img src="${esc(c.proof.src)}" width="${c.proof.width}" height="${c.proof.height}" alt="${esc(c.proof.alt)}" loading="eager" decoding="async"><span class="sr-only"> (opens the ${esc(c.name)} ${esc(c.link.label)})</span></a>${c.video ? KSR.tourButton(tourOf(c), 'tour-play', null, true) : ''}
+      </div>
       <div class="lm-body">
         <div class="lm-copy">
           <p>${esc(c.intro)}</p>
           <p class="lm-note">${esc(c.builderNote)}</p>
-          <a class="btn-line" href="${esc(c.link.url)}" target="_blank" rel="noopener">${esc(c.link.label)} ${KSR.ico('i-ext')}</a>
+          <div class="lm-acts">${c.video ? KSR.tourButton(tourOf(c), 'btn-line is-tour', '#' + c.id + ' .lm-shot') : ''}<span class="lm-links">${c.clubHub ? `<a class="btn-line" href="${esc(c.clubHub.url)}" target="_blank" rel="noopener">${esc(c.clubHub.label)} ${KSR.ico('i-ext')}</a>` : ''}<a class="btn-line" href="${esc(c.link.url)}" target="_blank" rel="noopener">${esc(c.link.label)} ${KSR.ico('i-ext')}</a></span></div>
         </div>
         <ol class="lm-points">${c.highlights.map((h, i) => `<li><span class="n" aria-hidden="true">${i + 1}</span><div><h4>${esc(h.title)}</h4><p>${esc(h.body)}</p></div></li>`).join('')}</ol>
       </div>
@@ -151,7 +175,7 @@ const jsonld = {
 };
 const safeJson = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
 
-const appData = { from: fromYear, to: toYear, palettes: PALETTES, systems, milestones, eras };
+const appData = { from: fromYear, to: toYear, palettes: PALETTES, systems: systems.map(deckView), milestones, eras };
 
 const values = {
   title: esc(site.title), description: esc(site.description), siteUrl: esc(site.url),
@@ -190,9 +214,9 @@ rmSync(DIST, { recursive: true, force: true });
 mkdirSync(path.join(DIST, 'assets', 'fonts'), { recursive: true });
 const write = (p, s) => writeFileSync(path.join(DIST, p), s);
 write('index.html', html);
-write('themes.css', read('themes.css'));
-write('site.css', read('site.css'));
-write('app.js', `${renderSrc}\n${read('app.js')}`);
+write('themes.css', slimCss(read('themes.css')));
+write('site.css', slimCss(read('site.css')));
+write('app.js', `${renderSrc}\n${appSrc}`);
 write('favicon.svg', read('favicon.svg'));
 write('CNAME', 'kellyseale.com\n');
 write('.nojekyll', '');
@@ -206,7 +230,7 @@ const claims = {
   prepublishReceipt: { profileSha256: receipt.profileSha256, pdfSha256: receipt.pdfSha256, policyHits: receipt.policyChecks.hits },
   ciWorkflow: `${person.github.replace(/\/$/, '')}/kellyseale-com/actions/workflows/deploy.yml`,
   employerProduct: { name: ep.name, affiliation: ep.affiliation, coBuilder: ep.coBuilder, metric: ep.metric, marketplaceUrl: ep.url },
-  commercialProducts: commercial.map((c) => ({ id: c.id, name: c.name, client: c.client, visibility: 'live-commercial-private-repo', guideUrl: c.liveUrl })),
+  commercialProducts: commercial.map((c) => ({ id: c.id, name: c.name, client: c.client, visibility: 'live-commercial-private-repo', guideUrl: c.liveUrl, ...(c.clubHub && { clubHubUrl: c.clubHub.url }), ...(c.video && { tour: { video: `/${c.video.src}`, captions: `/${c.video.captions}`, seconds: c.video.seconds } }) })),
   flagships: projects.map((p) => ({ name: p.name, repo: p.repo, releaseRef: p.releaseRef, releasedOn: p.releasedOn, registry: p.registry, package: p.package, license: p.license })),
   rigBenchmark: {
     hardware: `${lab.device}, ${lab.chip} (${lab.platform}), ${lab.memory} unified memory`, runtime: lab.benchmark.runtime, measuredOn: lab.benchmark.measuredOn,
@@ -224,6 +248,7 @@ mkdirSync(path.dirname(assets.rig.dest), { recursive: true });
 copyFileSync(assets.rig.src, assets.rig.dest);
 if (assets.portrait) copyFileSync(assets.portrait.src, assets.portrait.dest);
 for (const p of assets.proofs) copyFileSync(p.src, p.dest);
+for (const m of assets.media) copyFileSync(m.src, m.dest);
 // The one approved PDF: copied by exact path, then re-verified in dist/ (digest, pages, both extractors, links, metadata).
 const allowedPdfPaths = resumePdf ? [resumePdf.path] : [];
 const pdfProblems = [];
@@ -239,7 +264,7 @@ const problems = [...pdfProblems];
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = path.join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
 const files = walk(DIST);
 for (const rel of unlistedPdfFiles(DIST, files, { allowedPdfPaths })) problems.push(`unlisted PDF artifact: ${rel}`);
-const TEXT = /\.(html|css|js|json|svg|txt|xml)$|CNAME$/;
+const TEXT = /\.(html|css|js|json|svg|txt|xml|vtt)$|CNAME$/;
 for (const f of files.filter((f) => TEXT.test(f) && !/LICENSE-/.test(f))) {
   const rel = path.relative(DIST, f).replace(/\\/g, '/');
   const text = readFileSync(f, 'utf8');

@@ -186,6 +186,15 @@
         "width": 1200,
         "height": 562,
         "alt": "LeagueManage, two screens with fictional demo players: a player's Find your court pass showing Court 3, confirmed, up from Court 4, with a Share My Card button, and the director's Scan and Scores worksheet flagging a faint digit on a photographed score sheet for review"
+      },
+      "clubHub": {
+        "label": "Live Club Hub",
+        "url": "https://league-manage-production.up.railway.app/"
+      },
+      "video": {
+        "src": "assets/leaguemanage-tour.mp4",
+        "captions": "assets/leaguemanage-tour.vtt",
+        "seconds": 44
       }
     }
   ],
@@ -222,7 +231,8 @@
         "width": 720,
         "height": 450,
         "alt": "ui-gate audit report in dark mode: a failing run with 0 of 4 views passed and 36 errors, findings listed beside the desktop screenshot"
-      }
+      },
+      "deckLine": "Chromium checks for contrast, overflow, taps, and errors."
     },
     {
       "id": "pr-proof-gate",
@@ -255,7 +265,8 @@
         "width": 720,
         "height": 450,
         "alt": "pr-proof-gate report: the same HEAD fails on a stale commit receipt, then passes once tests rerun on that exact commit"
-      }
+      },
+      "deckLine": "Build, test, and review evidence tied to the exact commit."
     },
     {
       "id": "cloudroom-plugins",
@@ -291,7 +302,14 @@
         "Project Autosort",
         "Dispatch",
         "Quick Macros"
-      ]
+      ],
+      "deckLine": "Five Cloudroom plugins for running many AI projects at once.",
+      "consoleShot": {
+        "src": "assets/console-cloudroom-plugins.jpg",
+        "width": 800,
+        "height": 450,
+        "alt": "Quick Macros plugin in dark mode on synthetic Acme Platform threads: five ! macros (review, ship, plain, plan, fix) above a composer reading Before merging"
+      }
     },
     {
       "id": "ai-quota",
@@ -318,7 +336,14 @@
         "5-hour and 7-day windows",
         "Claude, Codex, and Gemini",
         "Zero-key demo, no account"
-      ]
+      ],
+      "deckLine": "See a Claude, Codex, or Gemini limit coming before you hit it.",
+      "consoleShot": {
+        "src": "assets/console-ai-quota.jpg",
+        "width": 800,
+        "height": 450,
+        "alt": "ai-quota dashboard in dark mode with demo data: three providers, six active windows, and Claude and Codex 5-hour and 7-day windows comparing quota used against time elapsed"
+      }
     },
     {
       "id": "ship-or-theater",
@@ -346,7 +371,14 @@
         "Fixed public rubric",
         "Inconclusive without evidence",
         "Gallery of real runs"
-      ]
+      ],
+      "deckLine": "Scores AI claims 0 to 100 on a fixed public rubric.",
+      "consoleShot": {
+        "src": "assets/console-ship-or-theater.jpg",
+        "width": 800,
+        "height": 450,
+        "alt": "ship-or-theater site in dark mode: a real scorecard rating a public AlphaFold claim 65.8 out of 100, Mixed, with six weighted rubric scores"
+      }
     }
   ],
   "rigEvidence": [
@@ -406,6 +438,8 @@
   "lab": {
     "title": "Personal AI rig",
     "label": "Personal engineering lab",
+    "deckMeta": "Personal engineering lab · Local + burst compute",
+    "deckScaleOut": "Cloud & GPU scale-out",
     "sectionNote": "Built and run on my own time, separate from my work at Mendix (Siemens). Local silicon on the EVO-X2 handles private, repeatable work. Heavier parallel runs, clean-room builds, and larger models burst to secondary local machines, ephemeral cloud sandboxes, and on-demand GPUs.",
     "device": "GMKtec EVO-X2",
     "image": {

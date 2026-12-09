@@ -24,37 +24,59 @@ var KSR = (function () {
     return '<ul class="checks' + (cls ? ' ' + cls : '') + '">' + items.map(function (c) { return '<li>' + ico('i-check') + esc(c) + '</li>'; }).join('') + '</ul>';
   };
 
-  /* One console screen for a system: Concord2 (employer), a live commercial product, an MIT tool, or the lab. */
+  /* The voiced-tour button. Pure markup: app.js swaps its host (.tour-host, or data-target) for a <video> on click,
+     so the MP4 and captions are never requested before someone asks to watch. */
+  function tourButton(t, cls, target, pill) {
+    return '<button type="button" class="' + cls + '" data-tour="' + esc(t.src) + '" data-vtt="' + esc(t.vtt) + '" data-poster="' + esc(t.poster) + '" data-title="' + esc(t.title) + '"' +
+      (target ? ' data-target="' + esc(target) + '"' : '') + '>' + ico('i-play', 'i-play') + '<span class="tour-label">' + esc(t.label) + '</span><span class="sr-only">, with audio and captions</span>' +
+      (pill ? '<span class="tour-pill" aria-hidden="true">' + esc(t.pill) + '</span>' : '') + '</button>';
+  }
+  /* A framed product screenshot that opens the repo (or the live site) in a new tab. */
+  function shotLink(s) {
+    var href = s.live ? s.live.url : s.repo, where = s.live ? s.live.label : 'GitHub';
+    return '<a class="p-stage" href="' + esc(href) + '" target="_blank" rel="noopener"><span class="p-frame"><img src="' + esc(s.shot.src) + '" width="' + s.shot.width + '" height="' + s.shot.height +
+      '" alt="' + esc(s.shot.alt) + '" decoding="async"></span><span class="sr-only"> (opens ' + esc(s.name) + ' ' + esc(where) + ')</span></a>';
+  }
+  var head = function (s, line) {
+    return '<div class="p-meta"><span class="dot" aria-hidden="true"></span>' + esc(s.meta) + '</div>' +
+      '<div class="p-title"><h2 translate="no">' + esc(s.name) + '</h2></div>' + (line ? '<p class="p-line">' + esc(line) + '</p>' : '');
+  };
+
+  /* One console screen. Concord2 keeps its 3-step architecture; every other screen is visual-first:
+     a short header, one framed screenshot, video or studio render that owns the stage, and a single action row. */
   function panelSystem(s) {
-    var foot;
     if (s.kind === 'commercial') {
+      var t = s.video;
+      var stage = t ? '<div class="p-stage"><div class="p-frame is-tour tour-host"><img src="' + esc(t.poster) + '" width="' + t.w + '" height="' + t.h + '" alt="' + esc(t.alt) + '" decoding="async">' +
+        tourButton(t, 'tour-play', null, true) + '</div></div>' : '';
       // Private source: the only actions are the on-page spotlight and the public, zero-login guide.
-      foot = '<div class="p-well is-acts"><div><div class="p-acts">' +
+      return head(s) + stage + '<div class="p-well is-acts"><div><div class="p-acts">' +
         '<a class="p-btn" href="#' + esc(s.id) + '">Explore ' + esc(s.name) + ico('i-down', 'i-out') + '</a>' +
         ext(s.link.url, esc(s.link.label) + ico('i-ext', 'i-out'), 'p-btn alt') + '</div></div></div>';
-    } else if (s.kind === 'mit') {
+    }
+    if (s.kind === 'mit') {
       // The repo (and the live site, when there is one) sit right beside the command, never only in a corner.
-      foot = '<div class="p-cmd"><div class="cmd">' + cmdCode(s.cmd) + copyBtn(s.cmd, 'command for ' + s.name) + '</div>' +
-        '<div class="p-acts">' + ext(s.repo, ico('i-gh') + 'GitHub' + ico('i-ext', 'i-out'), 'p-btn') +
-        (s.live ? ext(s.live.url, esc(s.live.label) + ico('i-ext', 'i-out'), 'p-btn alt') : '') + '</div></div>';
-    } else if (s.kind === 'employer') {
-      foot = '<div class="p-well"><div><div class="well-l"><span class="lab-k">Works with</span><ul translate="no">' +
-        s.agents.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul></div>' +
-        ext(s.link.url, esc(s.link.label) + ico('i-ext'), 'p-btn') + '</div></div>';
-    } else {
-      foot = '<div class="p-well is-lab"><div><div class="well-l"><ul>' +
-        s.spec.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul></div>' +
+      var acts = '<div class="p-acts">' + ext(s.repo, ico('i-gh') + 'GitHub' + ico('i-ext', 'i-out'), 'p-btn') +
+        (s.live ? ext(s.live.url, esc(s.live.label) + ico('i-ext', 'i-out'), 'p-btn alt') : '') + '</div>';
+      // A plugin collection's install line is long; its five plugin names say more in the same row.
+      var left = s.plugins ? '<p class="p-plugins" translate="no">' + s.checks.map(esc).join('<i aria-hidden="true">·</i>') + '</p>' :
+        '<div class="cmd">' + cmdCode(s.cmd) + copyBtn(s.cmd, 'command for ' + s.name) + '</div>';
+      return head(s, s.line) + (s.shot ? shotLink(s) : '') + '<div class="p-cmd">' + left + acts + '</div>';
+    }
+    if (s.kind === 'lab') {
+      return head(s) + '<figure class="p-stage"><div class="p-frame is-rig"><img src="' + esc(s.image.src) + '" width="' + s.image.width + '" height="' + s.image.height + '" alt="' + esc(s.image.alt) + '" decoding="async">' +
+        '<figcaption class="p-strip">' + s.strip.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</figcaption></div></figure>' +
+        '<div class="p-well is-acts is-lab-acts"><div><div class="p-acts"><a class="p-btn" href="#rig">Inspect benchmarks' + ico('i-down', 'i-out') + '</a></div>' +
         '<span class="lab-k">' + esc(s.note) + '</span></div></div>';
     }
-    return '<div class="p-meta"><span class="dot" aria-hidden="true"></span>' + esc(s.meta) + '</div>' +
-      '<div class="p-title"><h2 translate="no">' + esc(s.name) + '</h2></div>' +
-      '<p class="p-sum">' + esc(s.sum) + '</p>' +
+    return head(s) + '<p class="p-sum">' + esc(s.sum) + '</p>' +
       (s.adoption ? '<p class="p-adopt"><span class="dot" aria-hidden="true"></span>' + esc(s.adoption) + '</p>' : '') +
-      (s.highlight ? '<p class="p-adopt is-high"><span class="dot" aria-hidden="true"></span>' + esc(s.highlight) + '</p>' : '') +
-      '<div class="p-cards' + (s.cards ? ' even' : '') + '">' + (s.cards ? s.cards.map(function (c) { return '<div class="p-card"><h3>' + esc(c.title) + '</h3>' + checkList(c.items) + '</div>'; }).join('') :
-      '<div class="p-card"><h3>How it works</h3><div class="flow">' +
+      '<div class="p-cards"><div class="p-card"><h3>How it works</h3><div class="flow">' +
       s.flow.map(function (f, i) { return '<div><b aria-hidden="true">' + (i + 1) + '</b>' + esc(f) + '</div>'; }).join('') +
-      '</div></div><div class="p-card"><h3>What it covers</h3>' + checkList(s.checks, s.plugins ? 'chips' : '') + '</div>') + '</div>' + foot;
+      '</div></div><div class="p-card"><h3>What it covers</h3>' + checkList(s.checks) + '</div></div>' +
+      '<div class="p-well"><div><div class="well-l"><span class="lab-k">Works with</span><ul translate="no">' +
+      s.agents.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul></div>' +
+      ext(s.link.url, esc(s.link.label) + ico('i-ext'), 'p-btn') + '</div></div>';
   }
 
   /* The fader's era screen for one year. */
@@ -106,5 +128,5 @@ var KSR = (function () {
     return '<li><span class="y">' + range(r.startYear, r.endYear, 'present') + '</span><span>' + esc(r.title) + '</span><span class="c">' + esc(r.company) + '</span></li>';
   }
 
-  return { esc: esc, ico: ico, range: range, copyBtn: copyBtn, panelSystem: panelSystem, panelEra: panelEra, eraFor: eraFor, eraLabel: eraLabel, toolCard: toolCard, milestoneRow: milestoneRow, roleRow: roleRow };
+  return { esc: esc, ico: ico, tourButton: tourButton, range: range, copyBtn: copyBtn, panelSystem: panelSystem, panelEra: panelEra, eraFor: eraFor, eraLabel: eraLabel, toolCard: toolCard, milestoneRow: milestoneRow, roleRow: roleRow };
 })();

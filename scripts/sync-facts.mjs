@@ -184,12 +184,22 @@ async function main() {
     const pf = c.proof;
     need(pf && /^assets\/proof-[a-z0-9-]+\.(jpg|jpeg|png|webp)$/.test(pf.src || '') && Number.isInteger(pf.width) && Number.isInteger(pf.height) && typeof pf.alt === 'string' && pf.alt.length >= 30,
       `${project.id} proof image needs an assets/proof-* src, integer width and height, and descriptive alt text`);
+    // Optional voiced tour: an allowlisted MP4 + WebVTT pair under assets/, created in the page only on click.
+    const v = c.video;
+    if (v) need(/^assets\/[a-z0-9-]+-tour\.mp4$/.test(v.src || '') && v.captions === v.src.replace(/\.mp4$/, '.vtt') && Number.isInteger(v.seconds) && v.seconds > 0 && v.seconds <= 120,
+      `${project.id} video needs an assets/*-tour.mp4 src, a matching .vtt captions file and whole seconds (max 120)`);
+    // Optional second public link (the live club hub): https, same origin as the manifest's live URL.
+    const hub = c.clubHub;
+    if (hub) need(s(hub.label) && typeof hub.url === 'string' && /^https:\/\//.test(hub.url) && new URL(hub.url).origin === new URL(project.liveUrl).origin,
+      `${project.id} club hub link needs a label and an https URL on the live product's origin`);
     return {
       id: project.id, name: c.name, client: project.client, liveUrl: project.liveUrl, releaseRef: project.releaseRef,
       tags: c.tags, deckMeta: c.deckMeta, provenance: c.provenance, summary: c.summary, highlight: c.highlight,
       forPlayers: c.forPlayers, forDirectors: c.forDirectors, intro: c.intro, highlights: c.highlights, builderNote: c.builderNote,
       link: { label: c.linkLabel, url: project.liveUrl },
       proof: pf && { src: pf.src, width: pf.width, height: pf.height, alt: pf.alt },
+      ...(hub && { clubHub: { label: hub.label, url: hub.url } }),
+      ...(v && { video: { src: v.src, captions: v.captions, seconds: v.seconds } }),
     };
   });
   for (const id of commercialCopy.keys()) need(commercial.some((p) => p.id === id), `commercial copy for ${id} has no commercial_spotlight entry in the manifest`);
@@ -215,6 +225,10 @@ async function main() {
         checks = project.plugins.map((slug) => names[slug]);
       }
       need(checks.length >= 2, `${project.id} needs at least two approved checks`);
+      // Console screen copy: one short line, and an optional on-click screenshot under assets/console-*.jpg.
+      if (c?.deckLine != null) need(typeof c.deckLine === 'string' && c.deckLine.length >= 20 && c.deckLine.length <= 90, `${project.id} deckLine must be 20 to 90 characters`);
+      const cs = c?.consoleShot;
+      if (cs) need(/^assets\/console-[a-z0-9-]+\.jpg$/.test(cs.src || '') && Number.isInteger(cs.width) && Number.isInteger(cs.height) && typeof cs.alt === 'string' && cs.alt.length >= 30, `${project.id} console screenshot needs an assets/console-*.jpg src, integer width and height, and descriptive alt text`);
       // Optional proof screenshot: a real report image under src/assets/proof-*, sized, with descriptive alt text.
       const pf = c?.proof;
       if (pf) need(/^assets\/proof-[a-z0-9-]+\.(jpg|jpeg|png|webp)$/.test(pf.src || '') && Number.isInteger(pf.width) && Number.isInteger(pf.height) && typeof pf.alt === 'string' && pf.alt.length >= 30, `${project.id} proof image needs an assets/proof-* src, integer width and height, and descriptive alt text`);
@@ -236,6 +250,8 @@ async function main() {
         flow: c?.flow ?? [],
         checks,
         ...(pf && { proof: { src: pf.src, width: pf.width, height: pf.height, alt: pf.alt } }),
+        ...(c?.deckLine && { deckLine: c.deckLine }),
+        ...(cs && { consoleShot: { src: cs.src, width: cs.width, height: cs.height, alt: cs.alt } }),
       };
     };
     projects.push(...roster.flagships.map(projectFacts));
@@ -301,6 +317,8 @@ async function main() {
   const lab = labM ? {
     title: L.title,
     label: L.label,
+    deckMeta: L.deckMeta || L.label,
+    deckScaleOut: L.deckScaleOut || L.scaleOut,
     sectionNote: L.sectionNote,
     device: L.device,
     image: { src: L.image, width: L.imageWidth, height: L.imageHeight, alt: L.imageAlt, caption: L.imageCaption },

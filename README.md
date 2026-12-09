@@ -26,6 +26,7 @@ approved site copy   ─┘    strict allowlist,           committed, public,   
    - more than one use of the Concord2 download figure (read from the metric sentence in the snapshot, so a new figure needs no script edit).
 
    Any hit exits non-zero. The build also enforces a first-load budget of 450 KB raw, including the eagerly loaded About portrait and proof screenshots, and `scripts/verify-prod.mjs` re-measures it in Chromium.
+   On-click media (the console screenshots under `assets/console-*.jpg`, plus the voiced tour `assets/leaguemanage-tour.mp4` and its `.vtt` captions on an exact allowlist) passes the same containment checks, a size cap and a content sniff in `resolveMedia`, is copied but never counted as first-load, and must cost 0 bytes until clicked: the `<video>` element is created only when someone presses Watch, and switching console screens pauses it. Shipped CSS and JS drop comments and indentation; the sources keep both.
 
    **The one approved PDF** (`resumePdf` in the site copy) is checked by exact SHA-256, byte limit, page count, ordered text anchors, link targets and empty metadata, with two independent parsers (pypdf and PyMuPDF via `scripts/lib/inspect-pdf.py`). Active content, attachments, XMP and layers are refused. Every page annotation must be a link whose own action is a plain URI. `/A` is read as layout attributes only on elements reached through the real structure tree, and only for known attribute owners with no action keys. Set `KS_PDF_PYTHON` to a Python with both parsers, or the scripts use `uv run --offline`. `node scripts/test-policy.mjs` proves the gate fails on tampering and leaks.
 4. **`src/render.js`** is shared. Node runs it to pre-render, and the browser runs the same functions when the deck changes, so the two never drift.
@@ -37,7 +38,7 @@ Add the project to the portfolio manifest with `placement: "flagship"` and its s
 
 ### Adding a commercial product
 
-A live product whose source stays private gets `placement: "commercial_spotlight"` in the manifest: public, active, a unique rank, an `https://` `liveUrl`, a `client`, a `releaseRef`, and no `repo`, license or install command. Its approved copy goes under `commercialProducts` in `data/site-copy.json` (deck screen, spotlight card, three highlights, a builder's note and an `assets/proof-*` image). It appears right under the employer product in the console, the hero list and Shipped Work, counts as a shipped system, and is listed in `proof.json` under `commercialProducts`.
+A live product whose source stays private gets `placement: "commercial_spotlight"` in the manifest: public, active, a unique rank, an `https://` `liveUrl`, a `client`, a `releaseRef`, and no `repo`, license or install command. Its approved copy goes under `commercialProducts` in `data/site-copy.json` (deck screen, spotlight card, three highlights, a builder's note, an `assets/proof-*` image, and optionally a `clubHub` link on the same origin and a `video` tour with matching captions). It appears right under the employer product in the console, the hero list and Shipped Work, counts as a shipped system, and is listed in `proof.json` under `commercialProducts`.
 
 ### Updating the one-page brief PDF
 

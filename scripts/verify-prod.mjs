@@ -18,14 +18,26 @@ mkdirSync(OUT, { recursive: true });
 if (!existsSync(path.join(DIST, 'index.html'))) { console.error('verify-prod: dist/ is missing. Run node scripts/build.mjs first.'); process.exit(1); }
 
 // ---------- loopback static server ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.pdf': 'application/pdf', '.woff2': 'font/woff2', '.json': 'application/json', '.xml': 'application/xml', '.txt': 'text/plain' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.pdf': 'application/pdf', '.woff2': 'font/woff2', '.json': 'application/json', '.xml': 'application/xml', '.txt': 'text/plain', '.mp4': 'video/mp4', '.vtt': 'text/vtt; charset=utf-8' };
+const served = []; // [path, status] for the on-click media checks
 const server = createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (p.endsWith('/')) p += 'index.html';
   const f = path.join(DIST, path.normalize(p).replace(/^([/\\])+/, ''));
   if (!f.startsWith(DIST) || !existsSync(f) || statSync(f).isDirectory()) { res.writeHead(404); res.end('not found'); return; }
-  res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' });
-  res.end(readFileSync(f));
+  const body = readFileSync(f), type = MIME[path.extname(f)] || 'application/octet-stream';
+  // Byte ranges, like GitHub Pages, so the video element streams the tour the way it will in production.
+  const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+  if (m) {
+    const start = +m[1], end = Math.min(m[2] ? +m[2] : body.length - 1, body.length - 1);
+    served.push([p, 206]);
+    res.writeHead(206, { 'content-type': type, 'cache-control': 'no-store', 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${body.length}`, 'content-length': end - start + 1 });
+    res.end(body.subarray(start, end + 1));
+    return;
+  }
+  served.push([p, 200]);
+  res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store', 'accept-ranges': 'bytes' });
+  res.end(body);
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${server.address().port}/`;
@@ -38,6 +50,7 @@ const thirdParty = new Set();
 // Same definition as build.mjs: everything that loads on first paint except the low-priority rig photo below the fold.
 const FIRST_LOAD_BUDGET_KB = 450;
 const GUIDE = 'https://league-manage-production.up.railway.app/guide';
+const HUB = 'https://league-manage-production.up.railway.app/';
 
 async function open(width, height, q = '', opts = {}) {
   const ctx = opts.ctx || await browser.newContext({ viewport: { width, height }, deviceScaleFactor: opts.dsf || 1, isMobile: width <= 430, hasTouch: width <= 430, reducedMotion: opts.motion ? 'no-preference' : 'reduce' });
@@ -128,6 +141,17 @@ for (const [w, h] of WIDTHS) {
   const bad = [];
   for (let i = 0; i < n; i++) {
     await page.click(`.snav button[data-sys="${i}"]`);
+    // v3.2: visual screens mount their screenshot on click; it must load, fit and never clip.
+    await page.waitForFunction(() => [...document.querySelectorAll('#panel img')].every((im) => im.complete && im.naturalWidth > 0), null, { timeout: 8000 }).catch(() => {});
+    const media = await page.evaluate(() => {
+      const p = document.getElementById('panel'), pr = p.getBoundingClientRect();
+      return [...p.querySelectorAll('img')].map((im) => { const r = im.getBoundingClientRect(); return { src: im.getAttribute('src'), ok: im.complete && im.naturalWidth > 0, alt: im.alt.length, fits: r.left >= pr.left - 1 && r.right <= pr.right + 1 && r.top >= pr.top - 1 && r.bottom <= pr.bottom + 1 && r.width > 120 && r.height > 60 }; });
+    });
+    const a = await page.evaluate(AUDIT, w <= 768 ? 44 : 24);
+    const tabName = await page.$eval('#panel h2', (e) => e.textContent);
+    if (i > 0 && media.length !== 1) bad.push(`${tabName}: expected one framed visual, found ${media.length}`);
+    for (const m of media) if (!m.ok || !m.fits || m.alt < 30) bad.push(`${tabName}: image ${m.src} ${JSON.stringify(m)}`);
+    if (a.fails.length || a.small.length || a.clipped.length || a.overflow || a.tiny.length) bad.push(`${tabName}: ${JSON.stringify({ contrast: a.fails, taps: a.small, clipped: a.clipped, overflow: a.overflow, tiny: a.tiny })}`);
     const r = await page.evaluate(() => {
       const p = document.getElementById('panel'), pr = p.getBoundingClientRect();
       const kids = [...p.querySelectorAll('*')].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none');
@@ -166,12 +190,15 @@ for (const [w, h] of WIDTHS) {
     return {
       proofs: proofs.map((p) => ({ w: p.naturalWidth, loading: p.loading, alt: p.alt.length, repo: p.closest('a').getAttribute('href'), card: p.closest('.tool').querySelector('h3 > span').textContent })),
       layers: names('.stack-layers h4'), nameplate: (document.querySelector('.nameplate') || {}).textContent || '', adopt: (document.querySelector('#panel .p-adopt') || {}).textContent || '',
-      adoptAfterRerender: (() => { const adopt0 = (document.querySelector('#panel .p-adopt') || {}).textContent; document.querySelector('.hw[data-act="next"]').click(); document.querySelector('.hw[data-act="prev"]').click(); return (document.querySelector('#panel .p-adopt') || {}).textContent === adopt0; })(),
+      adoptAfterRerender: (() => { const p = document.getElementById('panel'), html0 = p.innerHTML, adopt0 = (p.querySelector('.p-adopt') || {}).textContent; document.querySelector('.hw[data-act="next"]').click(); document.querySelector('.hw[data-act="prev"]').click(); return !!adopt0 && (p.querySelector('.p-adopt') || {}).textContent === adopt0 && p.innerHTML === html0; })(),
       lm: lmCard && {
         label: lmCard.previousElementSibling && lmCard.previousElementSibling.textContent.replace(/\s+/g, ' ').trim(),
         after: (() => { let n = lmCard.previousElementSibling; while (n && !n.matches('article')) n = n.previousElementSibling; return n && n.className; })(),
         img: lmImg && { w: lmImg.naturalWidth, loading: lmImg.loading, alt: lmImg.alt.length, href: lmImg.closest('a').getAttribute('href') },
-        guide: [...lmCard.querySelectorAll('a[href]')].every((a) => a.getAttribute('href') === 'https://league-manage-production.up.railway.app/guide'),
+        guide: [...new Set([...lmCard.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')))].sort().join(' ') === ['https://league-manage-production.up.railway.app/', 'https://league-manage-production.up.railway.app/guide'].join(' '),
+        acts: [...lmCard.querySelectorAll('.lm-acts > *')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()),
+        overlay: !!lmCard.querySelector('.lm-shot > .tour-play[data-tour]'),
+        noVideo: !document.querySelector('video, audio, source, track'),
         points: lmCard.querySelectorAll('.lm-points li').length,
         text: lmCard.textContent,
       },
@@ -196,9 +223,10 @@ for (const [w, h] of WIDTHS) {
   if (JSON.stringify(c.groups) !== JSON.stringify(['Mendix (Siemens)', 'Commercial product', 'Personal open source', 'Personal lab'])) issues.push(`console groups wrong: ${JSON.stringify(c.groups)}`);
   if (!c.lm || c.lm.label !== 'Commercial product Live in production' || c.lm.after !== 'card concord' || c.lm.points !== 3 || !c.lm.guide) issues.push(`LeagueManage spotlight wrong: ${JSON.stringify(c.lm && { ...c.lm, text: undefined })}`);
   if (!c.lm?.img || !c.lm.img.w || c.lm.img.loading !== 'eager' || c.lm.img.alt < 30 || c.lm.img.href !== GUIDE) issues.push(`LeagueManage image wrong: ${JSON.stringify(c.lm?.img)}`);
+  if (c.lm && (!c.lm.overlay || !c.lm.noVideo || c.lm.acts.join(' | ') !== 'Watch 44s tour, with audio and captions | Live Club Hub Visual Field Guide')) issues.push(`LeagueManage spotlight actions wrong: ${JSON.stringify({ acts: c.lm.acts, overlay: c.lm.overlay, noVideo: c.lm.noVideo })}`);
   if (c.lm && /\u2014|\b(Canvas|OneSource|MarketHub|MoneyManager|LifeManager)\b|book a demo|pricing/i.test(c.lm.text)) issues.push('LeagueManage copy has an em dash, a private codename, or sales language');
   if (c.layer7 !== '#league-manage') issues.push(`Stack layer 07 should link to #league-manage, got ${c.layer7}`);
-  if (!Array.isArray(c.ledgerCommercial) || c.ledgerCommercial.length !== 1 || c.ledgerCommercial[0].id !== 'league-manage' || c.ledgerCommercial[0].visibility !== 'live-commercial-private-repo' || c.ledgerCommercial[0].guideUrl !== GUIDE) issues.push(`proof.json commercialProducts wrong: ${JSON.stringify(c.ledgerCommercial)}`);
+  if (!Array.isArray(c.ledgerCommercial) || c.ledgerCommercial.length !== 1 || c.ledgerCommercial[0].id !== 'league-manage' || c.ledgerCommercial[0].visibility !== 'live-commercial-private-repo' || c.ledgerCommercial[0].guideUrl !== GUIDE || c.ledgerCommercial[0].clubHubUrl !== HUB) issues.push(`proof.json commercialProducts wrong: ${JSON.stringify(c.ledgerCommercial)}`);
   delete c.lm?.text;
   if (!c.pdf || c.pdf.status !== 200 || c.pdf.type !== 'application/pdf' || c.pdf.inNav) issues.push(`one-page brief link wrong: ${JSON.stringify(c.pdf)}`);
   if (!c.rigImage) issues.push('rig image did not load');
@@ -297,10 +325,10 @@ let lastDeckIndex;
   await page.locator('.sys-list button').last().click(); I.heroPick = (await page.$eval('#panel h2', (e) => e.textContent));
   // LeagueManage screen: "Explore LeagueManage" scrolls to the on-page spotlight; the guide opens in a new tab.
   await page.click('.snav button[data-sys="1"]');
-  I.lmScreen = await page.$eval('#panel', (p) => ({ title: p.querySelector('h2').textContent, high: (p.querySelector('.p-adopt.is-high') || {}).textContent, cards: [...p.querySelectorAll('.p-card h3')].map((h) => h.textContent), guide: (p.querySelector('a.p-btn.alt') || {}).target }));
+  I.lmScreen = await page.$eval('#panel', (p) => ({ title: p.querySelector('h2').textContent, poster: (p.querySelector('.p-frame.is-tour img') || {}).getAttribute?.('src'), play: (p.querySelector('.tour-play .tour-label') || {}).textContent, pill: (p.querySelector('.tour-pill') || {}).textContent, video: !!p.querySelector('video'), guide: (p.querySelector('a.p-btn.alt') || {}).target }));
   await page.click('#panel a.p-btn[href="#league-manage"]'); await page.waitForTimeout(2200);
   I.lmExplore = await page.evaluate(() => ({ hash: location.hash, top: Math.round(document.getElementById('league-manage').getBoundingClientRect().top) }));
-  if (I.lmScreen.title !== 'LeagueManage' || I.lmScreen.cards.join() !== 'For players,For club directors' || I.lmScreen.guide !== '_blank' || !/Zero-login player hub/.test(I.lmScreen.high || '')) issues.push(`LeagueManage console screen wrong: ${JSON.stringify(I.lmScreen)}`);
+  if (I.lmScreen.title !== 'LeagueManage' || I.lmScreen.poster !== 'assets/proof-leaguemanage.jpg' || I.lmScreen.play !== 'Watch 44s tour' || I.lmScreen.pill !== '44s · Audio + CC' || I.lmScreen.video || I.lmScreen.guide !== '_blank') issues.push(`LeagueManage console screen wrong: ${JSON.stringify(I.lmScreen)}`);
   if (I.lmExplore.hash !== '#league-manage' || Math.abs(I.lmExplore.top - 24) > 4) issues.push(`Explore LeagueManage did not land on the spotlight: ${JSON.stringify(I.lmExplore)}`);
   await page.evaluate(() => { history.replaceState(null, '', location.pathname); window.scrollTo(0, 0); });
   // Concord2 panel: agents strip and Marketplace button fill the bottom.
@@ -327,6 +355,70 @@ let lastDeckIndex;
   await ctx.close();
 }
 
+// ---------- 3b. voiced tour: mounts only on click, streams MP4 + captions, pauses whenever its screen is left ----------
+{
+  // Bundled Chromium ships without H.264, so playback is proven in branded Chrome when it is installed; mount and network checks run either way.
+  let tb = browser, engine = 'bundled Chromium';
+  try { tb = await chromium.launch({ channel: 'chrome' }); engine = 'Chrome'; } catch { /* fall back to the bundled engine */ }
+  const ctx = await tb.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const page = await ctx.newPage();
+  const errors = [], media = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('request', (r) => { const u = r.url(); if (!u.startsWith(BASE) && !u.startsWith('data:')) thirdParty.add(u); });
+  page.on('response', (r) => { const p = new URL(r.url()).pathname; if (/\.(mp4|vtt)$/.test(p)) media.push(`${p} ${r.status()}`); });
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  const T = out.tour = { engine };
+  T.mediaBeforeClick = media.length;
+  const state = (sel) => page.evaluate((q) => {
+    const v = document.querySelector(q); if (!v) return null;
+    const t = v.querySelector('track');
+    return { src: v.getAttribute('src'), poster: v.getAttribute('poster'), preload: v.getAttribute('preload'), controls: v.controls, playsinline: v.hasAttribute('playsinline'),
+      track: t && { kind: t.kind, src: t.getAttribute('src'), lang: t.srclang, label: t.label, def: t.default, mode: t.track.mode, cues: t.track.cues ? t.track.cues.length : 0 },
+      playing: !v.paused, time: +v.currentTime.toFixed(2), h264: v.canPlayType('video/mp4; codecs="avc1.64001F, mp4a.40.2"'), error: v.error && v.error.code,
+      ratio: +(v.getBoundingClientRect().width / v.getBoundingClientRect().height).toFixed(2), fit: getComputedStyle(v).objectFit };
+  }, sel);
+  const ready = (sel) => page.waitForFunction((q) => { const v = document.querySelector(q); const t = v && v.querySelector('track'); return v && (v.readyState >= 2 || v.error) && t && t.track.cues && t.track.cues.length; }, sel, { timeout: 15000 }).catch(() => {});
+  const playLm = async () => { await page.click('.snav button[data-sys="1"]'); await page.click('#panel .tour-play'); await ready('#panel video'); await page.waitForTimeout(1200); };
+  // Console screen: play, then leave by a tab, the next arrow and the era fader. Each must pause the tour.
+  await playLm();
+  T.console = await state('#panel video');
+  const leaves = {};
+  for (const [label, leave] of [['tab', () => page.click('.snav button[data-sys="0"]')], ['arrow', () => page.click('.hw[data-act="next"]')],
+    ['fader', () => page.$eval('#era', (el) => { el.value = 2012; el.dispatchEvent(new Event('input', { bubbles: true })); })]]) {
+    if (label !== 'tab') await playLm();
+    const v = await page.$('#panel video');
+    const wasPlaying = await v.evaluate((x) => !x.paused);
+    await leave(); await page.waitForTimeout(250);
+    leaves[label] = await v.evaluate((x, was) => ({ wasPlaying: was, paused: x.paused, detached: !x.isConnected }), wasPlaying);
+  }
+  T.leaves = leaves;
+  // Spotlight: the labelled button below the copy plays the tour in place of the composite, with the same captions.
+  await page.click('#league-manage .lm-acts .is-tour');
+  await ready('#league-manage .lm-shot video'); await page.waitForTimeout(1200);
+  T.spotlight = await state('#league-manage .lm-shot video');
+  // One tour at a time: starting the console tour pauses the spotlight one.
+  await playLm();
+  T.oneAtATime = await page.evaluate(() => ({ spotlightPaused: document.querySelector('#league-manage video').paused, consolePlaying: !document.querySelector('#panel video').paused }));
+  T.media = [...new Set(media)];
+  const canPlay = /probably|maybe/.test(T.console?.h264 || '');
+  const expectTour = (v, where) => {
+    if (!v || v.src !== 'assets/leaguemanage-tour.mp4' || v.poster !== 'assets/proof-leaguemanage.jpg' || v.preload !== 'none' || !v.controls || !v.playsinline) issues.push(`${where} tour video attributes wrong: ${JSON.stringify(v)}`);
+    else if (!v.track || v.track.kind !== 'captions' || v.track.src !== 'assets/leaguemanage-tour.vtt' || v.track.lang !== 'en' || !v.track.def || v.track.mode !== 'showing' || v.track.cues !== 13) issues.push(`${where} tour captions wrong: ${JSON.stringify(v.track)}`);
+    else if (where === 'spotlight' ? Math.abs(v.ratio - 1.78) > 0.03 : (v.ratio < 1.5 || v.ratio > 2.1 || v.fit !== 'contain')) issues.push(`${where} tour frame wrong: ratio ${v.ratio}, object-fit ${v.fit}`);
+    else if (canPlay && (!v.playing || v.time <= 0 || v.error)) issues.push(`${where} tour did not play in ${engine}: ${JSON.stringify(v)}`);
+  };
+  if (T.mediaBeforeClick) issues.push(`tour media requested before any click: ${T.mediaBeforeClick}`);
+  expectTour(T.console, 'console'); expectTour(T.spotlight, 'spotlight');
+  if (!T.media.some((m) => /^\/assets\/leaguemanage-tour\.mp4 (200|206)$/.test(m)) || !T.media.includes('/assets/leaguemanage-tour.vtt 200')) issues.push(`tour media not served: ${JSON.stringify(T.media)}`);
+  for (const [k, v] of Object.entries(leaves)) if (!v.paused || (canPlay && !v.wasPlaying)) issues.push(`leaving the LeagueManage screen by ${k} did not pause the tour: ${JSON.stringify(v)}`);
+  if (canPlay && (!T.oneAtATime.spotlightPaused || !T.oneAtATime.consolePlaying)) issues.push(`two tours played at once: ${JSON.stringify(T.oneAtATime)}`);
+  if (!canPlay) T.note = `${engine} cannot decode H.264; playback is unverified here (mount, captions and network were checked)`;
+  if (errors.length) issues.push(`tour console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+  if (tb !== browser) await tb.close();
+}
+
 // ---------- 4. transfer size (first load, uncompressed bytes from the loopback server) ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -339,6 +431,11 @@ let lastDeckIndex;
   const firstLoad = sizes.filter(([u]) => !/^\/assets\/rig-/.test(u)).reduce((n, s) => n + s[1], 0);
   out.transfer = { requests: sizes.length, kb: +(total / 1024).toFixed(1), firstLoadKb: +(firstLoad / 1024).toFixed(1), files: sizes.map(([u, b]) => `${u} ${(b / 1024).toFixed(1)}KB`) };
   if (firstLoad / 1024 > FIRST_LOAD_BUDGET_KB) issues.push(`first load ${out.transfer.firstLoadKb} KB exceeds the ${FIRST_LOAD_BUDGET_KB} KB budget`);
+  // v3.2: the tour and console screenshots cost 0 bytes until clicked (network log and the page's own resource timing).
+  const perf = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((u) => /\.(mp4|vtt)(\?|$)|\/assets\/console-/.test(u)));
+  const early = sizes.filter(([u]) => /\.(mp4|vtt)$|^\/assets\/console-/.test(u)).map(([u]) => u);
+  out.transfer.onClickMediaOnLoad = early.length + perf.length;
+  if (early.length || perf.length) issues.push(`on-click media loaded with the page: ${[...early, ...perf].join(', ')}`);
   await ctx.close();
 }
 
@@ -357,10 +454,15 @@ async function shot(name, w, h, q, opts = {}) {
   const { ctx, page } = await open(w, h, q, { dsf: opts.dsf || 1, motion: false });
   await settleImages(page);
   if (opts.era) { await page.$eval('#era', (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, opts.era); }
-  if (opts.sys != null) await page.click(`.snav button[data-sys="${opts.sys}"]`);
+  if (opts.sys != null) {
+    const i = typeof opts.sys === 'number' ? opts.sys : await page.evaluate((n) => [...document.querySelectorAll('.snav button[data-sys]')].findIndex((b) => b.textContent.trim() === n), opts.sys);
+    await page.click(`.snav button[data-sys="${i}"]`);
+    await page.waitForFunction(() => [...document.querySelectorAll('#panel img')].every((im) => im.complete && im.naturalWidth > 0), null, { timeout: 8000 }).catch(() => {});
+  }
   await page.evaluate(() => window.ksRunAudit());
   await page.waitForTimeout(200);
-  await page.screenshot({ path: path.join(OUT, name), fullPage: !!opts.full });
+  if (opts.el) { const el = await page.$(opts.el); await el.scrollIntoViewIfNeeded(); await page.waitForTimeout(150); await el.screenshot({ path: path.join(OUT, name) }); }
+  else await page.screenshot({ path: path.join(OUT, name), fullPage: !!opts.full });
   await ctx.close();
 }
 await shot('prod-champagne-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark');
@@ -376,6 +478,16 @@ await shot('extra-390-full.png', 390, 844, '?palette=champagne&theme=dark', { fu
 await shot('extra-320.png', 320, 640, '?palette=safety&theme=light', { full: true });
 await shot('extra-era-mint-1440.png', 1440, 900, '?palette=mint&theme=dark', { era: 2017 });
 await shot('extra-lab-lime-light-1440.png', 1440, 900, '?palette=lime&theme=light', { sys: lastDeckIndex });
+// v3.2 visual-first console screens and the spotlight tour button.
+await shot('console-v32-leaguemanage-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: 'LeagueManage' });
+await shot('console-v32-leaguemanage-light-1440.png', 1440, 900, '?palette=champagne&theme=light', { sys: 'LeagueManage' });
+await shot('console-v32-uigate-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: 'ui-gate' });
+await shot('console-v32-plugins-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: 'cloudroom-plugins' });
+await shot('console-v32-aiquota-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: 'ai-quota' });
+await shot('console-v32-ship-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: 'ship-or-theater' });
+await shot('console-v32-rig-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: lastDeckIndex });
+await shot('spotlight-v32-lm-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { el: '#league-manage' });
+await shot('console-v32-mobile-lm-390.png', 390, 844, '?palette=champagne&theme=dark', { sys: 'LeagueManage', el: '#device', dsf: 2 });
 
 await browser.close();
 server.close();
@@ -392,6 +504,7 @@ console.log(`  interactions ${JSON.stringify(out.interactions)}`);
 console.log(`  live strip ${out.strip.join(' | ')}`);
 console.log(`  console screens ${Object.entries(out.panels).map(([w, t]) => `${w}: ${t}`).join(' · ')}`);
 console.log(`  content ${JSON.stringify(out.content)}`);
+console.log(`  tour ${JSON.stringify(out.tour)}`);
 if (issues.length || out.thirdPartyRequests.length) {
   console.error(`verify-prod: FAIL (${issues.length} issues, ${out.thirdPartyRequests.length} third-party)\n- ${[...issues, ...out.thirdPartyRequests].join('\n- ')}`);
   process.exit(1);
