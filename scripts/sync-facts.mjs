@@ -6,13 +6,15 @@
 // Runs on Kelly's workstation only. CI never sees the private resume; it builds from the committed
 // data/profile.public.json. Strict allowlist: every public field is named below. Anything else stays private.
 // Fails closed (exit 1) on a missing fact, a mismatch between copy and resume, an unverified install
-// command, or any forbidden term in the generated JSON.
+// command, or any forbidden term in the generated JSON. On success it also writes data/prepublish-receipt.json
+// (public SHA-256 digests of the snapshot and approved PDF), which build.mjs requires before it builds.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadLocalPolicy, normalizeText, scanText, formatHits } from './policy.mjs';
 import { validatePortfolioManifest } from './lib/portfolio-manifest.mjs';
 import { verifyApprovedPdf } from './lib/approved-pdf.mjs';
+import { buildReceipt, RECEIPT_FILE } from './lib/prepublish-receipt.mjs';
 export { verifyApprovedPdf };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -45,7 +47,7 @@ async function main() {
   if (snapshotYearArg !== null && !/^[1-9]\d{3}$/.test(snapshotYearArg)) throw new Error('--snapshot-year must be a four-digit year.');
   const snapshotYear = snapshotYearArg === null ? new Date().getFullYear() : Number(snapshotYearArg);
   const manifestPath = argVal('--manifest') ?? process.env.KS_MANIFEST_JSON;
-  loadLocalPolicy();
+  const localPolicy = loadLocalPolicy();
   if (!manifestPath) throw new Error('pass --manifest <path> or set KS_MANIFEST_JSON. The portfolio manifest owns the project roster.');
   let roster;
   {
@@ -376,6 +378,20 @@ async function main() {
   const metricCount = (json.match(/6,300/g) || []).length;
   need(metricCount <= 1, `the Concord2 metric appears ${metricCount} times; allowed once`);
 
+  // Prepublish receipt: only issued when the private local policy AND the private resume QA rules both ran
+  // over the public JSON and the approved PDF with zero hits (any hit already failed above).
+  const privateTermsChecked = localPolicy.forbidden_terms.length > 0 && localPolicy.banned_phrases.length > 0;
+  const resumeQaChecked = Array.isArray(resume?.qa?.forbidden_terms) && resume.qa.forbidden_terms.length > 0 &&
+    Array.isArray(resume?.qa?.banned_phrases) && resume.qa.banned_phrases.length > 0;
+  need(privateTermsChecked, 'prepublish receipt needs the private .policy.local.json (forbidden terms and banned phrases)');
+  need(resumeQaChecked, 'prepublish receipt needs the private resume QA rules (forbidden terms and banned phrases)');
+  need(resumePdf, 'prepublish receipt needs the approved resume PDF');
+  const RECEIPT = path.join(ROOT, RECEIPT_FILE);
+  const receipt = resumePdf && buildReceipt({
+    snapshotYear, profileBytes: Buffer.from(json, 'utf8'), pdfPublicPath: resumePdf.path,
+    pdfBytes: readFileSync(path.join(ROOT, 'src', ...resumePdf.path.slice(1).split('/'))),
+  });
+
   if (errors.length) {
     console.error(`sync-facts: FAIL (${errors.length})\n- ${errors.join('\n- ')}`);
     console.error('Nothing was written.');
@@ -384,11 +400,16 @@ async function main() {
   if (CHECK_ONLY) {
     const cur = existsSync(OUT) ? readFileSync(OUT, 'utf8') : '';
     if (cur !== json) { console.error('sync-facts --check: data/profile.public.json is out of date. Run node scripts/sync-facts.mjs.'); process.exit(1); }
-    console.log('sync-facts --check: data/profile.public.json matches the resume.');
+    const curReceipt = existsSync(RECEIPT) ? readFileSync(RECEIPT, 'utf8') : '';
+    if (curReceipt !== receipt) { console.error('sync-facts --check: data/prepublish-receipt.json is out of date. Run node scripts/sync-facts.mjs.'); process.exit(1); }
+    console.log('sync-facts --check: data/profile.public.json and data/prepublish-receipt.json match the resume.');
     process.exit(0);
   }
   writeFileSync(OUT, json);
+  writeFileSync(RECEIPT, receipt);
   console.log(`sync-facts: wrote data/profile.public.json (${projects.length} flagships, ${rigEvidence?.length ?? 0} rig evidence, ${roles.length} roles, ${milestones.length} milestones, ${eras.length} eras, ${writing.length} writing)`);
   if (resumePdf) console.log(`  verified ${resumePdf.path} sha256 ${resumePdf.sha256} (${resumePdf.pages} page, both extractors)`);
   for (const r of receipts) console.log(`  verified ${r}`);
+  const { profileSha256, pdfSha256 } = JSON.parse(receipt);
+  console.log(`  wrote data/prepublish-receipt.json (private terms + resume QA, 0 hits) profile ${profileSha256} pdf ${pdfSha256}`);
 }

@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { formatHits, scanText, unlistedPdfFiles } from './policy.mjs';
 import { verifyApprovedPdf } from './sync-facts.mjs';
+import { resolveAsset, resolveApprovedPdf } from './lib/asset-paths.mjs';
+import { buildReceipt, verifyReceipt } from './lib/prepublish-receipt.mjs';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const root = mkdtempSync(path.join(tmpdir(), 'ks-policy-'));
 const allowedPath = '/assets/resume/brief.pdf';
@@ -13,11 +19,11 @@ const approvedLink = 'https://kellyseale.com/';
 const allowedPdfPaths = [allowedPath];
 const signature = 'Approved sample brief';
 
-function makePdf({ lines = [signature], link, title, action, tagged } = {}) {
+function makePdf({ lines = [signature], link, title, action, tagged, attr = '<< /O /List /ListNumbering /Disc >>', catalogExtra = '' } = {}) {
   const literal = (s) => s.replace(/[()\\]/g, '\\$&');
   const content = 'BT /F1 12 Tf 48 740 Td ' + lines.map((line) => '(' + literal(line) + ') Tj').join(' 0 -16 Td ') + ' ET';
   const objects = [
-    '<< /Type /Catalog /Pages 2 0 R' + (tagged ? ' /MarkInfo << /Marked true >> /StructTreeRoot << /Type /StructTreeRoot /K << /Type /StructElem /S /L /A << /O /List /ListNumbering /Disc >> >> >>' : '') + ' >>',
+    '<< /Type /Catalog /Pages 2 0 R' + (tagged ? ' /MarkInfo << /Marked true >> /StructTreeRoot << /Type /StructTreeRoot /K << /Type /StructElem /S /L /A ' + attr + ' >> >>' : '') + catalogExtra + ' >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R' +
       (link || action ? ' /Annots [6 0 R]' : '') + ' >>',
@@ -115,6 +121,33 @@ test('tagged-PDF structure attributes pass, but a launch action on a link fails'
   assert.throws(() => verifyApprovedPdf(fixture('launch.pdf', launch), approve(launch)), /unexpected link action/);
 });
 
+test('a spoofed /StructElem outside the structure tree and non-URI annotation actions are blocked', () => {
+  const blocked = (name, input, expected) => {
+    const bytes = makePdf(input);
+    assert.throws(() => verifyApprovedPdf(fixture(name, bytes), approve(bytes)), expected, name);
+  };
+  // Declares /Type /StructElem but is not reachable from /StructTreeRoot /K: its /A is an action, not a layout attribute.
+  blocked('spoof-launch.pdf', { link: approvedLink, tagged: true, catalogExtra: ' /Spoof << /Type /StructElem /S /P /A << /S /Launch /F (calc.exe) >> >>' }, /unexpected link action/);
+  blocked('spoof-uri.pdf', { tagged: true, catalogExtra: ' /Spoof << /Type /StructElem /S /P /A << /S /URI /URI (' + approvedLink + ') >> >>' }, /unexpected link action/);
+  blocked('spoof-layout.pdf', { tagged: true, catalogExtra: ' /Spoof << /Type /StructElem /S /L /A << /O /List >> >>' }, /unexpected link action/);
+  // A real structure element may carry layout attributes only: no action keys, known owner only.
+  blocked('tree-launch.pdf', { tagged: true, attr: '<< /O /List /S /Launch /F (calc.exe) >>' }, /unexpected structure attribute/);
+  blocked('tree-owner.pdf', { tagged: true, attr: '[<< /O /List >> << /O /UserProperties /P [] >>]' }, /unexpected structure attribute/);
+  blocked('tree-launch-only.pdf', { tagged: true, attr: '<< /S /Launch /F (calc.exe) >>' }, /unexpected structure attribute/);
+  // Page links: only /S /URI with no chained or extra action keys.
+  for (const [name, action] of [
+    ['annot-goto.pdf', '<< /S /GoTo /D [3 0 R /Fit] >>'],
+    ['annot-gotor.pdf', '<< /S /GoToR /F (other.pdf) /D [0 /Fit] >>'],
+    ['annot-named.pdf', '<< /S /Named /N /NextPage >>'],
+    ['annot-submit.pdf', '<< /S /SubmitForm /F << /FS /URL /F (' + approvedLink + ') >> >>'],
+    ['annot-next.pdf', '<< /S /URI /URI (' + approvedLink + ') /Next << /S /Launch /F (calc.exe) >> >>'],
+    ['annot-uri-launch.pdf', '<< /S /URI /URI (' + approvedLink + ') /Launch true >>'],
+  ]) blocked(name, { action }, /unexpected link action/);
+  // The approved shape still passes: tagged tree + plain URI link.
+  const ok = makePdf({ link: approvedLink, tagged: true, attr: '[<< /O /List /ListNumbering /Disc >> << /O /Layout /Placement /Block >>]' });
+  assert.equal(verifyApprovedPdf(fixture('tagged-ok.pdf', ok), approve(ok)).pages, 1);
+});
+
 test('a PDF replaced after approval fails the SHA-256 check', () => {
   const original = makePdf();
   const tampered = makePdf({ lines: [signature, 'Different bytes'] });
@@ -149,6 +182,117 @@ test('extra unlisted PDFs fail the artifact inventory even if renamed', () => {
     fixture('assets/script.js', 'const ok = true;'),
   ];
   assert.deepEqual(unlistedPdfFiles(root, files, { allowedPdfPaths }), ['assets/resume/extra.pdf', 'assets/picture.png']);
+});
+
+test('unsafe, linked or unlisted asset paths are rejected before any write', () => {
+  const site = path.join(root, 'assets-site');
+  const src = path.join(site, 'src');
+  const dist = path.join(site, 'dist');
+  mkdirSync(path.join(src, 'assets', 'resume'), { recursive: true });
+  writeFileSync(path.join(src, 'assets', 'rig.jpg'), 'jpg');
+  writeFileSync(path.join(src, 'assets', 'resume', 'brief.pdf'), '%PDF-');
+  writeFileSync(path.join(src, 'assets', 'resume', 'extra.pdf'), '%PDF-');
+  writeFileSync(path.join(site, 'outside.jpg'), 'private');
+  const img = { srcDir: src, distDir: dist, prefix: 'assets/', extensions: ['.jpg'] };
+  assert.equal(resolveAsset('assets/rig.jpg', img).dest, path.join(dist, 'assets', 'rig.jpg'));
+  for (const bad of ['../outside.jpg', 'assets/../../outside.jpg', '/assets/rig.jpg', 'assets\\rig.jpg', 'assets/./rig.jpg',
+    'assets//rig.jpg', 'assets/rig.jpg?v=1', 'assets/rig.jpg#x', 'assets/rig\0.jpg', 'C:/assets/rig.jpg', 'other/rig.jpg',
+    'assets/rig.exe', 'assets/missing.jpg', '', null, 'assets/resume']) {
+    assert.throws(() => resolveAsset(bad, img), /unsafe asset path/, String(bad));
+  }
+  const pdf = { srcDir: src, distDir: dist, allowedSitePaths: ['/assets/resume/brief.pdf'] };
+  assert.equal(resolveApprovedPdf('/assets/resume/brief.pdf', pdf).src, path.join(src, 'assets', 'resume', 'brief.pdf'));
+  for (const bad of ['/assets/resume/extra.pdf', 'assets/resume/brief.pdf', '//assets/resume/brief.pdf', '/assets/resume/../resume/brief.pdf', '/assets/brief.pdf']) {
+    assert.throws(() => resolveApprovedPdf(bad, pdf), /unsafe asset path/, bad);
+  }
+  assert.throws(() => resolveApprovedPdf('/assets/brief.pdf', { ...pdf, allowedSitePaths: ['/assets/brief.pdf'] }), /outside assets\/resume/);
+  // A directory link inside src/ that points outside it (junction needs no admin rights on Windows).
+  mkdirSync(path.join(site, 'elsewhere'));
+  writeFileSync(path.join(site, 'elsewhere', 'leak.jpg'), 'private');
+  symlinkSync(path.join(site, 'elsewhere'), path.join(src, 'assets', 'linked'), 'junction');
+  assert.throws(() => resolveAsset('assets/linked/leak.jpg', img), /unsafe asset path \(source resolves through a link\)/);
+  assert.equal(existsSync(dist), false);
+});
+
+// A disposable copy of the real site, so build.mjs runs exactly as in CI against a tampered snapshot.
+function siteCopy(name) {
+  const dir = path.join(root, name);
+  for (const d of ['scripts', 'src', 'data']) cpSync(path.join(REPO, d), path.join(dir, d), { recursive: true });
+  mkdirSync(path.join(dir, 'dist'));
+  writeFileSync(path.join(dir, 'dist', 'sentinel.txt'), 'untouched');
+  return dir;
+}
+function runBuild(dir) {
+  const result = spawnSync(process.execPath, [path.join(dir, 'scripts', 'build.mjs')], { cwd: dir, encoding: 'utf8', timeout: 60000 });
+  return { ...result, untouched: existsSync(path.join(dir, 'dist', 'sentinel.txt')) && !existsSync(path.join(dir, 'dist', 'index.html')) };
+}
+function reissue(dir, profile) {
+  const profileBytes = Buffer.from(JSON.stringify(profile, null, 2) + '\n');
+  writeFileSync(path.join(dir, 'data', 'profile.public.json'), profileBytes);
+  const pdfBytes = readFileSync(path.join(dir, 'src', ...profile.resumePdf.path.slice(1).split('/')));
+  writeFileSync(path.join(dir, 'data', 'prepublish-receipt.json'), buildReceipt({ snapshotYear: 2026, profileBytes, pdfBytes, pdfPublicPath: profile.resumePdf.path }));
+}
+
+test('the committed prepublish receipt matches the live snapshot and PDF bytes', () => {
+  const receipt = verifyReceipt(REPO);
+  assert.deepEqual(receipt.policyChecks, { privateTermsChecked: true, resumeQaChecked: true, hits: 0 });
+  assert.doesNotMatch(readFileSync(path.join(REPO, 'data', 'prepublish-receipt.json'), 'utf8'), /[A-Z]:[\\/]|Users|Workspace|forbidden|banned/i);
+});
+
+test('a modified profile.public.json fails closed against the prepublish receipt before any write', () => {
+  const dir = siteCopy('receipt-tamper');
+  const file = path.join(dir, 'data', 'profile.public.json');
+  writeFileSync(file, readFileSync(file, 'utf8').replace('"Kelly Seale"', '"Kelly  Seale"'));
+  assert.throws(() => verifyReceipt(dir), /profileSha256 does not match/);
+  const run = runBuild(dir);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /profileSha256 does not match data\/profile\.public\.json/);
+  assert.ok(run.untouched, 'build wrote or removed dist/ before failing');
+});
+
+test('receipts that are missing, non-zero, unchecked or bound to another PDF fail closed', () => {
+  const dir = siteCopy('receipt-shape');
+  const file = path.join(dir, 'data', 'prepublish-receipt.json');
+  const good = JSON.parse(readFileSync(file, 'utf8'));
+  const cases = [
+    [{ ...good, policyChecks: { ...good.policyChecks, hits: 1 } }, /zero-hit private check/],
+    [{ ...good, policyChecks: { ...good.policyChecks, privateTermsChecked: false } }, /zero-hit private check/],
+    [{ ...good, policyChecks: { ...good.policyChecks, resumeQaChecked: 'true' } }, /zero-hit private check/],
+    [{ ...good, pdfSha256: 'a'.repeat(64) }, /pdfSha256 does not match/],
+    [{ ...good, pdfPublicPath: '/assets/resume/other.pdf' }, /pdfPublicPath does not match/],
+    [{ ...good, privateTerms: [] }, /wrong shape/],
+  ];
+  for (const [receipt, expected] of cases) {
+    writeFileSync(file, JSON.stringify(receipt));
+    assert.throws(() => verifyReceipt(dir), expected);
+  }
+  rmSync(file);
+  assert.throws(() => verifyReceipt(dir), /missing or unreadable/);
+  const pdf = path.join(dir, 'src', 'assets', 'resume', 'Kelly-Seale-Startup-Brief-1Page.pdf');
+  writeFileSync(file, JSON.stringify(good, null, 2) + '\n');
+  writeFileSync(pdf, Buffer.concat([readFileSync(pdf), Buffer.from('\n')]));
+  assert.throws(() => verifyReceipt(dir), /pdfSha256 does not match/);
+});
+
+test('build.mjs rejects a traversal image path and an unlisted PDF before creating or copying anything', () => {
+  const original = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
+  const traversal = siteCopy('build-traversal');
+  writeFileSync(path.join(traversal, 'escape.jpg'), 'private');
+  reissue(traversal, { ...original, lab: { ...original.lab, image: { ...original.lab.image, src: 'assets/../../escape.jpg' } } });
+  let run = runBuild(traversal);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /unsafe asset path \(not a safe relative POSIX path\)/);
+  assert.ok(run.untouched);
+
+  const unlisted = siteCopy('build-unlisted');
+  const other = '/assets/resume/Other-Brief.pdf';
+  cpSync(path.join(unlisted, 'src', 'assets', 'resume', 'Kelly-Seale-Startup-Brief-1Page.pdf'), path.join(unlisted, 'src', ...other.slice(1).split('/')));
+  reissue(unlisted, { ...original, resumePdf: { ...original.resumePdf, path: other } });
+  run = runBuild(unlisted);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /unsafe asset path \(PDF not on the explicit allowlist\)/);
+  assert.ok(run.untouched);
+  assert.equal(existsSync(path.join(unlisted, 'dist', 'assets')), false);
 });
 
 test.after(() => rmSync(root, { recursive: true, force: true }));

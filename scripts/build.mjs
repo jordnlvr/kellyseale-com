@@ -11,10 +11,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadLocalPolicy, scanText, formatHits, unlistedPdfFiles } from './policy.mjs';
 import { verifyApprovedPdf } from './lib/approved-pdf.mjs';
+import { resolveAsset, resolveApprovedPdf } from './lib/asset-paths.mjs';
+import { verifyReceipt } from './lib/prepublish-receipt.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
 const DIST = path.join(ROOT, 'dist');
+// The only PDF the site may ever publish. Anything else in the snapshot fails before dist/ is touched.
+const APPROVED_PDF_PATHS = ['/assets/resume/Kelly-Seale-Startup-Brief-1Page.pdf'];
 const BUDGET_KB = 320; // first-load bytes (HTML, CSS, JS, favicon, fonts), uncompressed
 const read = (p) => readFileSync(path.join(SRC, p), 'utf8');
 loadLocalPolicy();
@@ -24,6 +28,22 @@ const data = JSON.parse(readFileSync(path.join(ROOT, 'data', 'profile.public.jso
 const { site, person, employerProduct: ep, projects, lab, about, resumePdf, milestones, roles, eras, writing } = data;
 for (const k of ['site', 'person', 'employerProduct', 'projects', 'lab', 'about', 'milestones', 'roles', 'eras', 'writing']) {
   if (data[k] == null) { console.error(`build: profile.public.json is missing "${k}". Run scripts/sync-facts.mjs.`); process.exit(1); }
+}
+
+// ---------- prepublish receipt + asset paths: every check runs before any directory or file write ----------
+// CI never sees the private resume or policy. The committed receipt proves the workstation ran them with zero hits
+// against these exact profile and PDF bytes, so a hand edit to either fails closed here.
+let assets;
+try {
+  verifyReceipt(ROOT);
+  assets = {
+    rig: resolveAsset(lab.image?.src, { srcDir: SRC, distDir: DIST, prefix: 'assets/', extensions: ['.jpg', '.jpeg', '.png', '.webp'] }),
+    pdf: resumePdf ? resolveApprovedPdf(resumePdf.path, { srcDir: SRC, distDir: DIST, allowedSitePaths: APPROVED_PDF_PATHS }) : null,
+  };
+} catch (e) {
+  console.error(`build: ${e.message}`);
+  console.error('build: stopped before writing anything.');
+  process.exit(1);
 }
 
 // Shared renderer (the browser runs the same file).
@@ -145,14 +165,15 @@ for (const f of readdirSync(path.join(SRC, 'assets', 'fonts'))) copyFileSync(pat
 const og = path.join(SRC, 'assets', 'og-card.png');
 if (!existsSync(og)) { console.error('build: src/assets/og-card.png is missing. Run node scripts/render-og.mjs.'); process.exit(1); }
 copyFileSync(og, path.join(DIST, 'assets', 'og-card.png'));
-copyFileSync(path.join(SRC, lab.image.src), path.join(DIST, lab.image.src));
+mkdirSync(path.dirname(assets.rig.dest), { recursive: true });
+copyFileSync(assets.rig.src, assets.rig.dest);
 // The one approved PDF: copied by exact path, then re-verified in dist/ (digest, pages, both extractors, links, metadata).
 const allowedPdfPaths = resumePdf ? [resumePdf.path] : [];
 const pdfProblems = [];
-if (resumePdf) {
-  const out = path.join(DIST, resumePdf.path.slice(1));
+if (assets.pdf) {
+  const out = assets.pdf.dest;
   mkdirSync(path.dirname(out), { recursive: true });
-  copyFileSync(path.join(SRC, resumePdf.path.slice(1)), out);
+  copyFileSync(assets.pdf.src, out);
   try { verifyApprovedPdf(out, resumePdf); } catch (e) { pdfProblems.push(`approved PDF failed verification: ${e.message}`); }
 }
 
@@ -203,6 +224,7 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(`build: dist/ ready · ${files.length} files · ${systems.length} deck systems · ${projects.length} MIT tools`);
+console.log('build: prepublish receipt PASS · profile and PDF SHA-256 match the workstation zero-hit check');
 console.log(`build: policy gate PASS (0 hits) · Concord2 figure once · zero third-party URLs`);
 if (resumePdf) console.log(`build: approved PDF PASS · ${resumePdf.path} · sha256 ${resumePdf.sha256} · ${resumePdf.pages} page · both extractors · 0 unlisted PDFs`);
 console.log(`build: first load ${(raw / 1024).toFixed(1)} KB raw, about ${(wire / 1024).toFixed(1)} KB over the wire (gzip text + woff2), budget ${BUDGET_KB} KB`);

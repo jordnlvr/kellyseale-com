@@ -37,6 +37,8 @@ jobs:
           KS_PDF_PYTHON: python
         run: node scripts/test-policy.mjs
 
+      # Fails closed unless data/prepublish-receipt.json matches the exact snapshot and PDF bytes the
+      # workstation cleared against the private policy and resume rules (CI never sees those rules).
       # Pre-renders dist/ from data/profile.public.json, runs the Policy & Confidentiality Gate,
       # verifies the approved PDF (exact SHA-256, 1 page, text anchors, links, zero metadata) and
       # the transfer budget. Any hit fails the job before anything is published.

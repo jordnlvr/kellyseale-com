@@ -80,8 +80,8 @@ var KSR = (function () {
 
   /* Below-the-fold cards. */
   function toolCard(s) {
-    var links = ext(s.repo, ico('i-gh') + 'GitHub', 'tlink') +
-      (s.live ? ext(s.live.url, ico('i-ext') + esc(s.live.label), 'tlink') : '');
+    var links = ext(s.repo, ico('i-gh') + 'GitHub' + ico('i-ext', 'i-out'), 'tlink') +
+      (s.live ? ext(s.live.url, esc(s.live.label) + ico('i-ext', 'i-out'), 'tlink') : '');
     var plugins = s.plugins ? '<ul class="tool-plugins" aria-label="Plugins">' + s.checks.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>' : '';
     return '<article class="card tool"><h3><span translate="no">' + esc(s.name) + '</span><small>' + esc(s.registry) + '</small></h3><p>' + esc(s.sum) + '</p>' + plugins +
       '<div class="cmd">' + cmdCode(s.cmd) + copyBtn(s.cmd, 'command for ' + s.name) + '</div><div class="tool-links">' + links + '</div></article>';

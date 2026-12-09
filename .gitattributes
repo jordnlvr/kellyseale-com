@@ -1,0 +1,4 @@
+# Bytes hashed by data/prepublish-receipt.json must never be rewritten on checkout.
+data/profile.public.json -text
+data/prepublish-receipt.json -text
+*.pdf binary
