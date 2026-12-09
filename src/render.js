@@ -15,13 +15,19 @@ var KSR = (function () {
   var ext = function (href, inner, cls) {
     return '<a class="' + cls + '" href="' + esc(href) + '" target="_blank" rel="noopener">' + inner + '</a>';
   };
+  /* A command split into tokens so it wraps between words, never inside a short one. */
+  var cmdCode = function (cmd) {
+    return '<code translate="no">' + String(cmd).split(' ').map(function (t) { return '<span class="tok' + (t.length > 26 ? ' long' : '') + '">' + esc(t) + '</span>'; }).join(' ') + '</code>';
+  };
 
   /* One console screen for a system: Concord2 (employer), an MIT tool, or the lab. */
   function panelSystem(s) {
-    var head = s.link && s.kind === 'mit' ? ext(s.link.url, esc(s.link.label) + ico('i-ext'), 'p-link') : '';
     var foot;
     if (s.kind === 'mit') {
-      foot = '<div class="p-cmd"><div class="cmd"><code translate="no">' + esc(s.cmd) + '</code>' + copyBtn(s.cmd, 'command for ' + s.name) + '</div></div>';
+      // The repo (and the live site, when there is one) sit right beside the command, never only in a corner.
+      foot = '<div class="p-cmd"><div class="cmd">' + cmdCode(s.cmd) + copyBtn(s.cmd, 'command for ' + s.name) + '</div>' +
+        '<div class="p-acts">' + ext(s.repo, ico('i-gh') + 'GitHub' + ico('i-ext', 'i-out'), 'p-btn') +
+        (s.live ? ext(s.live.url, esc(s.live.label) + ico('i-ext', 'i-out'), 'p-btn alt') : '') + '</div></div>';
     } else if (s.kind === 'employer') {
       foot = '<div class="p-well"><div><div class="well-l"><span class="lab-k">Works with</span><ul translate="no">' +
         s.agents.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul></div>' +
@@ -32,11 +38,11 @@ var KSR = (function () {
         '<span class="lab-k">' + esc(s.note) + '</span></div></div>';
     }
     return '<div class="p-meta"><span class="dot" aria-hidden="true"></span>' + esc(s.meta) + '</div>' +
-      '<div class="p-title"><h2 translate="no">' + esc(s.name) + '</h2>' + head + '</div>' +
+      '<div class="p-title"><h2 translate="no">' + esc(s.name) + '</h2></div>' +
       '<p class="p-sum">' + esc(s.sum) + '</p>' +
       '<div class="p-cards"><div class="p-card"><h3>How it works</h3><div class="flow">' +
       s.flow.map(function (f, i) { return '<div><b aria-hidden="true">' + (i + 1) + '</b>' + esc(f) + '</div>'; }).join('') +
-      '</div></div><div class="p-card"><h3>What it covers</h3><ul class="checks">' +
+      '</div></div><div class="p-card"><h3>What it covers</h3><ul class="checks' + (s.plugins ? ' chips' : '') + '">' +
       s.checks.map(function (c) { return '<li>' + ico('i-check') + esc(c) + '</li>'; }).join('') +
       '</ul></div></div>' + foot;
   }
@@ -73,12 +79,12 @@ var KSR = (function () {
   }
 
   /* Below-the-fold cards. */
-  function toolCard(s, gh) {
-    var links = ext(s.link.url, ico(s.link.label === 'GitHub' ? 'i-gh' : 'i-ext') + esc(s.link.label), 'tlink') +
-      (s.link.label !== 'GitHub' ? ext(s.repo, ico('i-gh') + 'GitHub', 'tlink') : '');
-    return '<article class="card tool"><h3><span translate="no">' + esc(s.name) + '</span><small>' + esc(s.registry) + '</small></h3><p>' + esc(s.sum) + '</p>' +
-      '<div class="cmd"><code translate="no">' + s.cmd.split(' ').map(function (t) { return '<span class="tok' + (t.length > 26 ? ' long' : '') + '">' + esc(t) + '</span>'; }).join(' ') + '</code>' +
-      copyBtn(s.cmd, 'command for ' + s.name) + '</div><div class="tool-links">' + links + '</div></article>';
+  function toolCard(s) {
+    var links = ext(s.repo, ico('i-gh') + 'GitHub', 'tlink') +
+      (s.live ? ext(s.live.url, ico('i-ext') + esc(s.live.label), 'tlink') : '');
+    var plugins = s.plugins ? '<ul class="tool-plugins" aria-label="Plugins">' + s.checks.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>' : '';
+    return '<article class="card tool"><h3><span translate="no">' + esc(s.name) + '</span><small>' + esc(s.registry) + '</small></h3><p>' + esc(s.sum) + '</p>' + plugins +
+      '<div class="cmd">' + cmdCode(s.cmd) + copyBtn(s.cmd, 'command for ' + s.name) + '</div><div class="tool-links">' + links + '</div></article>';
   }
   function milestoneRow(m) {
     return '<li' + (m.current ? ' class="now"' : '') + '><span class="y">' + range(m.start, m.end, 'present') + '</span><span class="co">' + esc(m.company) + '</span><span class="d">' + esc(m.text) + '</span></li>';

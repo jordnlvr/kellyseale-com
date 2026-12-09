@@ -10,27 +10,30 @@ The personal site of Kelly Seale, AI Systems Architect & Software Engineer. It i
 ## How it works
 
 ```
-private resume JSON ──► scripts/sync-facts.mjs ──► data/profile.public.json ──► scripts/build.mjs ──► dist/
- (stays on the          strict allowlist,           committed, public,          pre-render + policy     GitHub Pages
-  workstation)          fails closed                 the only input to CI        gate + budget
+private resume JSON  ─┐
+portfolio manifest   ─┼─► scripts/sync-facts.mjs ──► data/profile.public.json ──► scripts/build.mjs ──► dist/
+approved site copy   ─┘    strict allowlist,           committed, public,          pre-render + policy     GitHub Pages
+ (workstation only)        fails closed                 the only input to CI        gate + PDF + budget
 ```
 
-1. **`scripts/sync-facts.mjs`** reads the private resume on the author's workstation and writes `data/profile.public.json`. Only fields named in the script can pass. It checks that every approved claim still matches the resume, confirms each install command against npm, PyPI or GitHub, and stops without writing if anything fails or if the output contains a blocked term. `--check` compares the committed file with a fresh projection. `--offline` skips the registry calls.
-2. **`data/site-copy.json`** holds the approved wording. Facts (names, titles, dates, links, the lab spec) come from the resume. A project appears only when it is in both.
+1. **`scripts/sync-facts.mjs`** reads the private resume and the portfolio manifest on the author's workstation and writes `data/profile.public.json`. Only fields named in the script can pass. It checks that every approved claim still matches the resume, confirms each install command and release against npm, PyPI or GitHub, verifies the approved PDF, and stops without writing if anything fails or if the output contains a blocked term. `--check` compares the committed file with a fresh projection. `--offline` skips the registry calls. `--benchmark <path>` checks the published tok/s figures against the measured run.
+2. **The portfolio manifest** owns the roster: which public projects are flagships (console, tools grid, "Recently shipped"), which are rig evidence (linked only from the Personal AI rig trace), their install commands, licenses and release refs. **`data/site-copy.json`** holds only the approved wording, keyed by project ID.
 3. **`scripts/build.mjs`** pre-renders `src/index.html` with the data, so the page reads fully without JavaScript. Then it copies the theme, fonts and assets into `dist/` and runs the **Policy & Confidentiality Gate** over every text file it wrote. The gate checks for:
    - blocked terms and phrases;
    - phone numbers and street addresses;
-   - em dashes, emoji, PDF links and local paths;
+   - em dashes, emoji, local paths, and any PDF link or file other than the one approved path;
    - weights under 400, uppercase kickers, and any third-party URL;
    - more than one use of the Concord2 download figure.
 
    Any hit exits non-zero. The build also enforces a first-load budget of 320 KB.
+
+   **The one approved PDF** (`resumePdf` in the site copy) is checked by exact SHA-256, byte limit, page count, ordered text anchors, link targets and empty metadata, with two independent parsers (pypdf and PyMuPDF via `scripts/lib/inspect-pdf.py`). Active content, attachments, XMP and layers are refused. Set `KS_PDF_PYTHON` to a Python with both parsers, or the scripts use `uv run --offline`. `node scripts/test-policy.mjs` proves the gate fails on tampering and leaks.
 4. **`src/render.js`** is shared. Node runs it to pre-render, and the browser runs the same functions when the deck changes, so the two never drift.
 5. **`scripts/render-og.mjs`** draws `src/assets/og-card.png` (1200×630) with Playwright, using the site's own fonts.
 
 ### Adding a project
 
-Add the project to the resume, then add its approved copy (summary, install command, flow, checks) to `data/site-copy.json` and run `node scripts/sync-facts.mjs`. The project appears in the console's screen nav, the hero list and the tools grid. The shipped-systems count updates with it.
+Add the project to the portfolio manifest with `placement: "flagship"` and its showcase receipt, add its approved copy (summary, flow, checks) to `data/site-copy.json` keyed by the same ID, and run `node scripts/sync-facts.mjs`. The project appears in the console's screen nav, the hero list, the tools grid and "Recently shipped". The shipped-systems count updates with it.
 
 ### Adding writing
 
@@ -66,29 +69,31 @@ On kellyseale.com, `?palette=ember&theme=light` overrides the saved choice. Visi
 ## Reusing this as a template
 
 1. Replace `data/profile.public.json` with your own, by hand or with your own sync script. Keep the same shape.
-2. Edit the words in `src/index.html` and the brand mark in `src/favicon.svg`.
+2. Edit the words in `src/index.html` and the KS keycap mark (`src/favicon.svg`, the header SVG, `keycap()` in `src/app.js`; the OG card reads `favicon.svg`).
 3. Change the site URL in `data/site-copy.json`, configure the custom domain in **Settings -> Pages**, and update the optional `CNAME` in `scripts/build.mjs`.
 4. Run `node scripts/render-og.mjs` and `node scripts/build.mjs`.
 
 ## Commands
 
 ```bash
-node scripts/sync-facts.mjs --resume <path>   # workstation only: refresh data/profile.public.json
+node scripts/sync-facts.mjs --manifest <path> --resume <path> --snapshot-year 2026   # workstation only
+node scripts/test-policy.mjs                  # policy and PDF negative fixtures
 node scripts/render-og.mjs                    # redraw the social card (needs Playwright)
-node scripts/build.mjs                        # build dist/ and run the policy gate
-npx ui-gate --serve dist --fail-on-warn
-node scripts/verify-prod.mjs                  # 7 widths x 2 modes x 5 palettes, interactions, screenshots
+node scripts/build.mjs                        # build dist/, policy gate, approved PDF check
+npx ui-gate --serve dist --config ui-gate.json --fail-on-warn   # 5 palettes x 4 views
+node scripts/verify-prod.mjs                  # 7 widths x 2 modes x 5 palettes, every console screen, interactions
 ```
 
-The Playwright scripts use a local `playwright` install (`npm i --no-save playwright && npx playwright install chromium`) or `PLAYWRIGHT_CORE_PATH`.
+The Playwright scripts use a local `playwright` install (`npm i --no-save playwright && npx playwright install chromium`) or `PLAYWRIGHT_CORE_PATH`. `PLAYWRIGHT_CHROMIUM_EXECUTABLE` points them at a specific Chromium build.
 
 ## Deploy
 
 `.github/workflows/deploy.yml` runs on every push to `main`. It:
 
-1. builds `dist/` and runs the policy gate;
-2. runs ui-gate on desktop and mobile in light and dark mode, and fails on any warning;
-3. publishes with `actions/upload-pages-artifact` and `actions/deploy-pages`.
+1. installs the two PDF parsers and runs `scripts/test-policy.mjs`;
+2. builds `dist/` and runs the policy gate and the approved PDF check;
+3. runs ui-gate on all 5 palettes (`ui-gate.json`), desktop and mobile, light and dark, and fails on any warning;
+4. publishes with `actions/upload-pages-artifact` and `actions/deploy-pages`.
 
 Pull requests run the same build and gate, but they don't deploy.
 

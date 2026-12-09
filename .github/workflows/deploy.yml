@@ -23,9 +23,26 @@ jobs:
         with:
           node-version: 22
 
-      # Pre-renders dist/ from data/profile.public.json, runs the Policy & Confidentiality Gate
-      # and the transfer budget. Any hit fails the job before anything is published.
+      # The approved one-page brief PDF is re-verified on every build with two independent parsers.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install the PDF verifier parsers
+        run: python -m pip install --disable-pip-version-check pypdf==7.3.1 pymupdf==2.2
+
+      # Policy, PDF and artifact-inventory negative fixtures. They must all still fail closed.
+      - name: Policy tests
+        env:
+          KS_PDF_PYTHON: python
+        run: node scripts/test-policy.mjs
+
+      # Pre-renders dist/ from data/profile.public.json, runs the Policy & Confidentiality Gate,
+      # verifies the approved PDF (exact SHA-256, 1 page, text anchors, links, zero metadata) and
+      # the transfer budget. Any hit fails the job before anything is published.
       - name: Build and policy gate
+        env:
+          KS_PDF_PYTHON: python
         run: node scripts/build.mjs
 
       # Desktop and mobile, light and dark, against the built files. Warnings fail too.
@@ -34,8 +51,8 @@ jobs:
           npm install --no-save --no-package-lock ui-gate@0.2.1
           npx playwright install --with-deps chromium
 
-      - name: ui-gate (4 views, fail on warn)
-        run: npx ui-gate --serve dist --fail-on-warn --wait-ms 600 --out ui-gate-out
+      - name: ui-gate (5 palettes x 4 views, fail on warn)
+        run: npx ui-gate --serve dist --config ui-gate.json --fail-on-warn --wait-ms 600 --out ui-gate-out
 
       - name: Keep the ui-gate report
         if: always()

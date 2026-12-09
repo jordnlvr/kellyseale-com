@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // sync-facts: private resume JSON + approved site copy -> data/profile.public.json
 //
-//   node scripts/sync-facts.mjs [--resume <path>] [--offline] [--check]
+//   node scripts/sync-facts.mjs [--resume <path>] [--manifest <path>] [--benchmark <path>] [--snapshot-year <YYYY>] [--offline] [--check]
 //
 // Runs on Kelly's workstation only. CI never sees the private resume; it builds from the committed
 // data/profile.public.json. Strict allowlist: every public field is named below. Anything else stays private.
@@ -10,265 +10,385 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scanText, formatHits } from './policy.mjs';
+import { loadLocalPolicy, normalizeText, scanText, formatHits } from './policy.mjs';
+import { validatePortfolioManifest } from './lib/portfolio-manifest.mjs';
+import { verifyApprovedPdf } from './lib/approved-pdf.mjs';
+export { verifyApprovedPdf };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const args = process.argv.slice(2);
-const argVal = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
-const RESUME = argVal('--resume') || process.env.KS_RESUME_JSON || '';
-if (!RESUME) {
-  console.error('sync-facts: pass --resume <path> or set KS_RESUME_JSON. CI builds from the committed data/profile.public.json instead.');
-  process.exit(1);
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    await main();
+  } catch (error) {
+    console.error(`sync-facts: ${error.message}`);
+    process.exitCode = 1;
+  }
 }
-const OFFLINE = args.includes('--offline');
-const CHECK_ONLY = args.includes('--check');
-const OUT = path.join(ROOT, 'data', 'profile.public.json');
 
-const errors = [];
-const fail = (msg) => errors.push(msg);
-const need = (cond, msg) => { if (!cond) fail(msg); return cond; };
-
-if (!existsSync(RESUME)) {
-  console.error(`sync-facts: resume not found at ${RESUME}. This script runs on the workstation that holds the private resume.`);
-  console.error('CI builds from the committed data/profile.public.json instead.');
-  process.exit(1);
-}
-const resume = JSON.parse(readFileSync(RESUME, 'utf8'));
-const copy = JSON.parse(readFileSync(path.join(ROOT, 'data', 'site-copy.json'), 'utf8'));
-const master = resume?.variants?.master?.sections || [];
-const stripMd = (s) => String(s).replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*/g, '');
-const allBullets = master.filter((s) => s.type === 'experience').flatMap((s) => s.groups.flatMap((g) => g.roles.flatMap((r) => r.bullets || [])));
-
-// ---------- person ----------
-const p = resume.person || {};
-const contact = (re) => (p.contacts || []).find((c) => re.test(c.url))?.url;
-const email = (contact(/^mailto:/) || '').replace(/^mailto:/, '');
-const person = {
-  name: p.name,
-  headline: p.headline,
-  location: p.location,
-  email,
-  github: contact(/github\.com\//),
-  linkedin: contact(/linkedin\.com\/in\//),
-  site: copy.site.url,
-  affiliation: copy.site.affiliation,
-  sinceYear: null,
-};
-need(person.name === 'Kelly Seale', 'person.name missing or changed');
-need(person.headline, 'person.headline missing');
-need(person.location === 'Destin, FL', `person.location must be the approved city only, got "${person.location}"`);
-need(email === 'kelly@kellyseale.com', `person.email must be the public site address, got "${email}"`);
-need(/^https:\/\/github\.com\/jordnlvr\/?$/.test(person.github || ''), 'person.github missing');
-need(/^https:\/\/www\.linkedin\.com\/in\/kellyseale\/?$/.test(person.linkedin || ''), 'person.linkedin missing');
-
-// ---------- roles (all verified roles, verbatim titles) ----------
-const MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
-function parseDates(s) {
-  const clean = String(s).replace(/\(.*?\)/g, '').trim();
-  const [a, b] = clean.split(/\s+-\s+/);
-  const one = (x) => {
-    if (!x) return null;
-    if (/present/i.test(x)) return 'present';
-    const m = /^(?:([A-Z][a-z]{2})\s+)?(\d{4})$/.exec(x.trim());
-    if (!m) return undefined;
-    return { year: +m[2], month: m[1] ? MONTHS[m[1]] : null };
+async function main() {
+  const args = process.argv.slice(2);
+  const argVal = (key) => {
+    const i = args.indexOf(key);
+    if (i < 0) return null;
+    if (!args[i + 1] || args[i + 1].startsWith('--')) throw new Error(`${key} requires a value.`);
+    return args[i + 1];
   };
-  return { start: one(a), end: one(b), concurrent: /concurrent/i.test(s) };
-}
-const ym = (d) => (d.month ? `${d.year}-${String(d.month).padStart(2, '0')}` : String(d.year));
-const roles = [];
-for (const sec of master.filter((s) => s.type === 'experience')) {
-  for (const g of sec.groups) {
-    const company = copy.companyDisplay[g.company] || g.company;
-    for (const r of g.roles) {
-      const d = parseDates(r.dates);
-      if (!need(d.start && d.end, `role "${r.title}" has unparseable dates "${r.dates}"`)) continue;
-      roles.push({
-        title: r.title,
-        company,
-        start: ym(d.start),
-        end: d.end === 'present' ? null : ym(d.end),
-        startYear: d.start.year,
-        endYear: d.end === 'present' ? null : d.end.year,
-        current: d.end === 'present',
-        concurrent: d.concurrent,
-      });
+  const RESUME = argVal('--resume') || process.env.KS_RESUME_JSON || '';
+  if (!RESUME) {
+    console.error('sync-facts: pass --resume <path> or set KS_RESUME_JSON. CI builds from the committed data/profile.public.json instead.');
+    process.exit(1);
+  }
+  const OFFLINE = args.includes('--offline');
+  const CHECK_ONLY = args.includes('--check');
+  const OUT = path.join(ROOT, 'data', 'profile.public.json');
+  const snapshotYearArg = argVal('--snapshot-year');
+  if (snapshotYearArg !== null && !/^[1-9]\d{3}$/.test(snapshotYearArg)) throw new Error('--snapshot-year must be a four-digit year.');
+  const snapshotYear = snapshotYearArg === null ? new Date().getFullYear() : Number(snapshotYearArg);
+  const manifestPath = argVal('--manifest') ?? process.env.KS_MANIFEST_JSON;
+  loadLocalPolicy();
+  if (!manifestPath) throw new Error('pass --manifest <path> or set KS_MANIFEST_JSON. The portfolio manifest owns the project roster.');
+  let roster;
+  {
+    let manifest;
+    try {
+      manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    } catch {
+      throw new Error('Cannot read or parse the configured portfolio manifest.');
+    }
+    roster = validatePortfolioManifest(manifest);
+  }
+
+  const errors = [];
+  const fail = (msg) => errors.push(msg);
+  const need = (cond, msg) => { if (!cond) fail(msg); return cond; };
+
+  if (!existsSync(RESUME)) {
+    console.error(`sync-facts: resume not found at ${RESUME}. This script runs on the workstation that holds the private resume.`);
+    console.error('CI builds from the committed data/profile.public.json instead.');
+    process.exit(1);
+  }
+  const resume = JSON.parse(readFileSync(RESUME, 'utf8'));
+  const copy = JSON.parse(readFileSync(path.join(ROOT, 'data', 'site-copy.json'), 'utf8'));
+  const master = resume?.variants?.master?.sections || [];
+  const stripMd = (s) => String(s).replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*/g, '');
+  const allBullets = master.filter((s) => s.type === 'experience').flatMap((s) => s.groups.flatMap((g) => g.roles.flatMap((r) => r.bullets || [])));
+
+  // ---------- person ----------
+  const p = resume.person || {};
+  const contact = (re) => (p.contacts || []).find((c) => re.test(c.url))?.url;
+  const email = (contact(/^mailto:/) || '').replace(/^mailto:/, '');
+  const person = {
+    name: p.name,
+    headline: p.headline,
+    location: p.location,
+    email,
+    github: contact(/github\.com\//),
+    linkedin: contact(/linkedin\.com\/in\//),
+    site: copy.site.url,
+    affiliation: copy.site.affiliation,
+    sinceYear: null,
+  };
+  need(person.name === 'Kelly Seale', 'person.name missing or changed');
+  need(person.headline, 'person.headline missing');
+  need(person.location === 'Destin, FL', `person.location must be the approved city only, got "${person.location}"`);
+  need(email === 'kelly@kellyseale.com', `person.email must be the public site address, got "${email}"`);
+  need(/^https:\/\/github\.com\/jordnlvr\/?$/.test(person.github || ''), 'person.github missing');
+  need(/^https:\/\/www\.linkedin\.com\/in\/kellyseale\/?$/.test(person.linkedin || ''), 'person.linkedin missing');
+
+  // ---------- roles (all verified roles, verbatim titles) ----------
+  const MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+  function parseDates(s) {
+    const clean = String(s).replace(/\(.*?\)/g, '').trim();
+    const [a, b] = clean.split(/\s+-\s+/);
+    const one = (x) => {
+      if (!x) return null;
+      if (/present/i.test(x)) return 'present';
+      const m = /^(?:([A-Z][a-z]{2})\s+)?(\d{4})$/.exec(x.trim());
+      if (!m) return undefined;
+      return { year: +m[2], month: m[1] ? MONTHS[m[1]] : null };
+    };
+    return { start: one(a), end: one(b), concurrent: /concurrent/i.test(s) };
+  }
+  const ym = (d) => (d.month ? `${d.year}-${String(d.month).padStart(2, '0')}` : String(d.year));
+  const roles = [];
+  for (const sec of master.filter((s) => s.type === 'experience')) {
+    for (const g of sec.groups) {
+      const company = copy.companyDisplay[g.company] || g.company;
+      for (const r of g.roles) {
+        const d = parseDates(r.dates);
+        if (!need(d.start && d.end, `role "${r.title}" has unparseable dates "${r.dates}"`)) continue;
+        roles.push({
+          title: r.title,
+          company,
+          start: ym(d.start),
+          end: d.end === 'present' ? null : ym(d.end),
+          startYear: d.start.year,
+          endYear: d.end === 'present' ? null : d.end.year,
+          current: d.end === 'present',
+          concurrent: d.concurrent,
+        });
+      }
     }
   }
-}
-need(roles.length === 11, `expected 11 verified roles, found ${roles.length}`);
-person.sinceYear = Math.min(...roles.map((r) => r.startYear));
-need(person.sinceYear === 1994, `sinceYear should be 1994, derived ${person.sinceYear}`);
-const thisYear = Math.max(...roles.map((r) => r.endYear || 0), ...roles.filter((r) => r.current).map(() => new Date().getFullYear()));
+  need(roles.length === 11, `expected 11 verified roles, found ${roles.length}`);
+  person.sinceYear = Math.min(...roles.map((r) => r.startYear));
+  need(person.sinceYear === 1994, `sinceYear should be 1994, derived ${person.sinceYear}`);
+  const latestRoleYear = Math.max(...roles.map((r) => r.endYear ?? r.startYear));
+  if (snapshotYearArg !== null && snapshotYear < latestRoleYear) throw new Error('--snapshot-year precedes verified career facts.');
+  const thisYear = Math.max(latestRoleYear, roles.some((r) => r.current) ? snapshotYear : 0);
 
-// ---------- employer product (Concord2) ----------
-const ep = copy.employerProduct;
-const concordBullet = allBullets.find((b) => b.includes(ep.name));
-let employerProduct = null;
-if (need(concordBullet, `${ep.name} not found in resume`)) {
-  const url = /\]\((https:\/\/marketplace\.mendix\.com\/link\/component\/\d+)\)/.exec(concordBullet)?.[1];
-  const metric = /Mendix reported more than [\d,]+ Marketplace downloads as of [A-Z][a-z]+ \d{4}\./.exec(stripMd(concordBullet) + (stripMd(concordBullet).endsWith('.') ? '' : '.'))?.[0];
-  const agentsRaw = /connecting (.+?) to live Mendix/.exec(stripMd(concordBullet))?.[1] || '';
-  const agents = agentsRaw.split(/,\s*(?:and\s+)?|\s+and\s+/).map((s) => s.trim()).filter(Boolean);
-  need(url, 'Concord2 Marketplace URL missing from resume');
-  need(metric, 'Concord2 metric sentence missing from resume');
-  need(stripMd(concordBullet).includes(ep.coBuilder), `co-builder ${ep.coBuilder} not in resume bullet`);
-  need(JSON.stringify(agents) === JSON.stringify(ep.expectedAgents), `Concord2 agents changed in resume: ${agents.join(', ')}`);
-  employerProduct = {
-    name: ep.name,
-    affiliation: copy.site.affiliation,
-    coBuilder: ep.coBuilder,
-    intro: ep.intro,
-    summary: ep.summary,
-    metric,
-    agents,
-    url,
-    worksWith: ep.worksWith,
-    published: ep.published,
-    flow: ep.flow,
-    checks: ep.checks,
-  };
-}
-
-// ---------- projects (resume ∩ approved copy) ----------
-const resumeProjects = master.find((s) => s.type === 'projects')?.items || [];
-const GH = person.github.replace(/\/?$/, '/');
-const projects = [];
-for (const c of copy.projects) {
-  const r = resumeProjects.find((x) => x.name === c.name);
-  if (!need(r, `approved project "${c.name}" is not in the resume`)) continue;
-  const repo = GH + c.name;
-  const link = /github\.com/.test(r.url) ? { label: 'GitHub', url: r.url } : { label: c.linkLabel || 'Project site', url: r.url };
-  need(r.url === repo || link.label !== 'GitHub', `project ${c.name} resume URL ${r.url} does not match ${repo}`);
-  projects.push({
-    name: c.name,
-    license: 'MIT',
-    registry: c.registry,
-    package: c.package,
-    install: c.install,
-    repo,
-    link,
-    stack: r.stack,
-    summary: c.summary,
-    flow: c.flow,
-    checks: c.checks,
-  });
-}
-for (const r of resumeProjects) if (!copy.projects.some((c) => c.name === r.name)) console.warn(`sync-facts: "${r.name}" is in the resume but has no approved site copy; kept private.`);
-need(projects.length === 6, `expected 6 public MIT projects, found ${projects.length}`);
-
-// Registry check: every install command must point at a package that really exists.
-if (!OFFLINE) {
-  for (const pr of projects) {
-    try {
-      if (pr.registry === 'npm') {
-        const res = await fetch(`https://registry.npmjs.org/${pr.package.replace('/', '%2f')}/latest`);
-        need(res.ok, `npm package ${pr.package} not found (${res.status})`);
-        if (res.ok) pr.verified = `npm ${pr.package}@${(await res.json()).version}`;
-      } else if (pr.registry === 'PyPI') {
-        const res = await fetch(`https://pypi.org/pypi/${pr.package}/json`);
-        need(res.ok, `PyPI package ${pr.package} not found (${res.status})`);
-        if (res.ok) pr.verified = `PyPI ${pr.package}@${(await res.json()).info.version}`;
-      } else if (pr.registry === 'GitHub') {
-        const res = await fetch(`https://api.github.com/repos/${pr.package}`, { headers: { 'user-agent': 'kellyseale-sync-facts' } });
-        need(res.ok, `GitHub repo ${pr.package} not reachable (${res.status})`);
-        if (res.ok) { const j = await res.json(); need(!j.private && j.license?.spdx_id === 'MIT', `GitHub repo ${pr.package} must be public MIT`); pr.verified = `GitHub ${pr.package} (public, MIT)`; }
-      }
-    } catch (e) { fail(`registry check failed for ${pr.name}: ${e.message.split('\n')[0]}`); }
+  // ---------- employer product (Concord2) ----------
+  const ep = copy.employerProduct;
+  const concordBullet = allBullets.find((b) => b.includes(ep.name));
+  let employerProduct = null;
+  if (need(concordBullet, `${ep.name} not found in resume`)) {
+    const url = /\]\((https:\/\/marketplace\.mendix\.com\/link\/component\/\d+)\)/.exec(concordBullet)?.[1];
+    const metric = /Mendix reported more than [\d,]+ Marketplace downloads as of [A-Z][a-z]+ \d{4}\./.exec(stripMd(concordBullet) + (stripMd(concordBullet).endsWith('.') ? '' : '.'))?.[0];
+    const agentsRaw = /connecting (.+?) to live Mendix/.exec(stripMd(concordBullet))?.[1] || '';
+    const agents = agentsRaw.split(/,\s*(?:and\s+)?|\s+and\s+/).map((s) => s.trim()).filter(Boolean);
+    need(url, 'Concord2 Marketplace URL missing from resume');
+    need(url === roster.employer.liveUrl && ep.coBuilder === roster.employer.coBuilder, 'Concord2 manifest attribution or Marketplace URL disagrees with the resume and approved copy');
+    need(metric, 'Concord2 metric sentence missing from resume');
+    need(stripMd(concordBullet).includes(ep.coBuilder), `co-builder ${ep.coBuilder} not in resume bullet`);
+    need(JSON.stringify(agents) === JSON.stringify(ep.expectedAgents), `Concord2 agents changed in resume: ${agents.join(', ')}`);
+    employerProduct = {
+      name: ep.name,
+      affiliation: copy.site.affiliation,
+      coBuilder: ep.coBuilder,
+      intro: ep.intro,
+      summary: ep.summary,
+      metric,
+      agents,
+      url,
+      worksWith: ep.worksWith,
+      published: ep.published,
+      flow: ep.flow,
+      checks: ep.checks,
+    };
   }
+
+  // ---------- projects ----------
+  const resumeProjects = master.find((s) => s.type === 'projects')?.items || [];
+  const projects = [];
+  let rigEvidence;
+  {
+    const projectCopy = new Map(copy.projects.map((c) => [c.id ?? c.name, c]));
+    const resumeById = new Map(resumeProjects.map((r) => [r.id ?? r.name, r]));
+    const projectFacts = (project) => {
+      const c = projectCopy.get(project.id);
+      const r = resumeById.get(project.id);
+      if (!c) console.warn(`sync-facts: ${project.id} has no approved editorial copy.`);
+      need(c?.summary && c.flow?.length === 3, `${project.id} needs approved summary and a three-step flow`);
+      need(/^\d{4}-\d{2}-\d{2}$/.test(project.releasedOn || ''), `${project.id} needs a YYYY-MM-DD releasedOn date in the manifest`);
+      let checks = c?.checks ?? [];
+      if (project.plugins) {
+        // The plugin list is a manifest fact; copy only names it. Every listed plugin needs exactly one name.
+        const names = c?.pluginNames || {};
+        need(Object.keys(names).length === project.plugins.length && project.plugins.every((slug) => names[slug]), `${project.id} copy must name every manifest plugin`);
+        checks = project.plugins.map((slug) => names[slug]);
+      }
+      need(checks.length >= 2, `${project.id} needs at least two approved checks`);
+      return {
+        id: project.id,
+        name: project.id,
+        license: project.license,
+        registry: project.registry,
+        package: project.package,
+        install: project.install,
+        repo: project.repo,
+        releaseRef: project.releaseRef,
+        releasedOn: project.releasedOn,
+        ...(project.liveUrl && { liveUrl: project.liveUrl }),
+        ...(project.plugins && { plugins: project.plugins }),
+        link: project.liveUrl ? { label: c?.linkLabel || 'Project site', url: project.liveUrl } : { label: 'GitHub', url: project.repo },
+        stack: r?.stack ?? c?.stack ?? '',
+        summary: c?.summary ?? '',
+        flow: c?.flow ?? [],
+        checks,
+      };
+    };
+    projects.push(...roster.flagships.map(projectFacts));
+    rigEvidence = roster.rigEvidence.map(projectFacts);
+  }
+
+  // Registry check: every install command must point at a package that really exists.
+  const registryProjects = [...projects, ...(rigEvidence ?? [])];
+  if (!OFFLINE) {
+    for (const pr of registryProjects) {
+      try {
+        const version = pr.releaseRef?.replace(/^v/, '');
+        if (pr.registry === 'npm') {
+          const res = await fetch(`https://registry.npmjs.org/${encodeURIComponent(pr.package)}/${encodeURIComponent(version ?? 'latest')}`);
+          need(res.ok, `npm package ${pr.package} not found (${res.status})`);
+          if (res.ok) {
+            const pkg = await res.json();
+            if (version) need(pkg.version === version && pkg.license === pr.license, `npm ${pr.package} must match the manifest release and license`);
+            pr.verified = `npm ${pr.package}@${pkg.version}`;
+          }
+        } else if (pr.registry === 'PyPI') {
+          const release = version ? `/${encodeURIComponent(version)}` : '';
+          const res = await fetch(`https://pypi.org/pypi/${encodeURIComponent(pr.package)}${release}/json`);
+          need(res.ok, `PyPI package ${pr.package} not found (${res.status})`);
+          if (res.ok) {
+            const { info } = await res.json();
+            if (version) need(info.version === version && (info.license_expression || info.license) === pr.license, `PyPI ${pr.package} must match the manifest release and license`);
+            pr.verified = `PyPI ${pr.package}@${info.version}`;
+          }
+        } else if (pr.registry === 'GitHub') {
+          const res = await fetch(`https://api.github.com/repos/${pr.package}`, { headers: { 'user-agent': 'kellyseale-sync-facts' } });
+          need(res.ok, `GitHub repo ${pr.package} not reachable (${res.status})`);
+          if (res.ok) { const j = await res.json(); need(!j.private && j.license?.spdx_id === 'MIT', `GitHub repo ${pr.package} must be public MIT`); pr.verified = `GitHub ${pr.package} (public, MIT)`; }
+        }
+      } catch (e) { fail(`registry check failed for ${pr.name}: ${e.message.split('\n')[0]}`); }
+    }
+  }
+  // The verified receipt is for the console, not the public JSON.
+  const receipts = registryProjects.map((p) => p.verified).filter(Boolean);
+  registryProjects.forEach((p) => delete p.verified);
+
+  // ---------- lab ----------
+  const labBullet = allBullets.find((b) => /Strix Halo/.test(b)) || '';
+  const labM = /(\d+)\s?GB unified-memory (AMD Ryzen AI Max\+ \d+) \((Strix Halo)\)/.exec(labBullet);
+  need(labM, 'lab hardware fact missing from resume');
+  need(/Ollama/.test(labBullet), 'lab Ollama fact missing from resume');
+  const L = copy.lab;
+  const bench = L.benchmark;
+  need(/^\d{4}-\d{2}-\d{2}$/.test(bench?.measuredOn || '') && bench.models?.length >= 1, 'lab benchmark needs a measuredOn date and models');
+  const benchmarkPath = argVal('--benchmark') ?? process.env.KS_BENCHMARK_JSON;
+  if (benchmarkPath) {
+    // Published tok/s must equal the measured run, rounded to one decimal, on the same date and settings.
+    let measured;
+    try { measured = JSON.parse(readFileSync(benchmarkPath, 'utf8')); } catch { throw new Error('Cannot read or parse the configured rig benchmark.'); }
+    need(measured.measured_at?.startsWith(bench.measuredOn) && measured.num_ctx === bench.numCtx && measured.temperature === bench.temperature, 'lab benchmark date or settings disagree with the measured run');
+    for (const m of bench.models) {
+      need((measured.installed_models || []).some((x) => x.name === m.tag && x.quant === bench.quant), `lab model ${m.tag} is not an installed ${bench.quant} model`);
+      if (m.genTps === undefined) continue;
+      const run = (measured.runs || []).find((x) => x.model === m.tag);
+      need(run && run.eval_tps.toFixed(1) === m.genTps.toFixed(1) && run.prompt_tps.toFixed(1) === m.promptTps.toFixed(1), `lab tok/s for ${m.tag} disagrees with the measured run`);
+    }
+  }
+  const lab = labM ? {
+    title: L.title,
+    label: L.label,
+    sectionNote: L.sectionNote,
+    device: L.device,
+    image: { src: L.image, width: L.imageWidth, height: L.imageHeight, alt: L.imageAlt, caption: L.imageCaption },
+    memory: `${labM[1]} GB`,
+    memoryType: 'Unified memory',
+    chip: labM[2],
+    platform: labM[3],
+    runtime: 'Ollama',
+    pairedWith: L.pairedWith,
+    benchmark: bench,
+    deckSummary: L.deckSummary,
+    flow: L.flow,
+    checks: L.checks,
+    privacyNote: L.privacyNote,
+    trace: null,
+  } : null;
+
+  // ---------- milestones + eras ----------
+  const milestones = copy.milestones.map((m) => {
+    const r = roles.find((x) => x.title === m.roleTitle);
+    need(r, `milestone ${m.company} references unknown role "${m.roleTitle}"`);
+    if (r) need(m.start >= r.startYear && (r.endYear === null || (m.end ?? thisYear) <= r.endYear), `milestone ${m.company} ${m.start}-${m.end} falls outside role ${r.title}`);
+    return { start: m.start, end: m.end, company: m.company, text: m.text, current: m.end === null };
+  });
+  need(milestones.length >= 5 && milestones.length <= 10, `expected 5 to 10 milestones, found ${milestones.length}`);
+
+  // An era is a run of years where the fader shows the same milestone and the same roles.
+  const eras = [];
+  for (let y = person.sinceYear; y <= thisYear; y++) {
+    const mi = milestones.reduce((acc, m, i) => (y >= m.start && y <= (m.end ?? thisYear) ? i : acc), null);
+    const held = roles.filter((r) => y >= r.startYear && y <= (r.endYear ?? thisYear));
+    const lead = held.filter((r) => !r.concurrent).sort((a, b) => b.start.localeCompare(a.start))[0] || held[0];
+    const key = JSON.stringify([mi, held.map((r) => r.title)]);
+    const last = eras[eras.length - 1];
+    if (last && last._key === key) { last.to = y; continue; }
+    eras.push({ _key: key, from: y, to: y, company: mi !== null ? milestones[mi].company : lead?.company || '', milestone: mi, roles: held.map((r) => r.title) });
+  }
+  eras.forEach((e) => delete e._key);
+
+  // ---------- about ----------
+  const about = copy.about || [];
+  const aboutWords = about.join(' ').split(/\s+/).filter(Boolean).length;
+  need(about.length >= 3 && about.length <= 4 && aboutWords >= 150 && aboutWords <= 220, `about needs 3 to 4 paragraphs and 150 to 220 words, found ${about.length} and ${aboutWords}`);
+  need(String(copy.site.heroLine1).includes(String(person.sinceYear)), 'hero line must carry the verified since-year');
+
+  // ---------- rig trace: every linked tool is a public manifest project ----------
+  if (lab) {
+    const known = new Map([...projects, ...(rigEvidence ?? [])].map((p) => [p.id ?? p.name, p]));
+    lab.trace = {
+      title: L.trace.title,
+      note: L.trace.note,
+      steps: L.trace.steps.map((st) => {
+        for (const id of st.tools) need(known.has(id), `rig trace links unknown project ${id}`);
+        return { title: st.title, body: st.body, tools: st.tools.filter((id) => known.has(id)).map((id) => ({ name: id, url: known.get(id).repo })) };
+      }),
+    };
+    need(lab.trace.steps.length === 4, 'rig trace needs four steps');
+  }
+
+  // ---------- writing ----------
+  const writing = (copy.writing || []).map((w) => {
+    need(w.title && /^https:\/\//.test(w.url || '') && /^\d{4}-\d{2}-\d{2}$/.test(w.date || ''), `writing entry needs title, https url and YYYY-MM-DD date: ${JSON.stringify(w)}`);
+    return { title: w.title, url: w.url, date: w.date, summary: w.summary || '' };
+  });
+
+  // ---------- approved public PDF (exact bytes, both extractors, private terms) ----------
+  let resumePdf = null;
+  if (copy.resumePdf) {
+    const approval = copy.resumePdf;
+    try {
+      const policyOptions = { extraTerms: resume?.qa?.forbidden_terms || [], extraPhrases: resume?.qa?.banned_phrases || [], extraPatterns: resume?.qa?.forbidden_patterns || [] };
+      const result = verifyApprovedPdf(path.join(ROOT, 'src', approval.path), approval, policyOptions);
+      resumePdf = { label: approval.label, path: approval.path, sha256: result.sha256, maxBytes: approval.maxBytes, pages: approval.pages, pageAnchors: approval.pageAnchors, allowedLinks: approval.allowedLinks, allowedMetadata: approval.allowedMetadata ?? {} };
+      for (const link of approval.allowedLinks) need([copy.site.url, `mailto:${person.email}`, person.github, person.linkedin, employerProduct?.url, ...[...projects, ...(rigEvidence ?? [])].flatMap((p) => [p.repo, p.liveUrl])].includes(link), 'resume PDF allows a link that is not a public site fact [redacted]');
+    } catch (e) { fail(`resume PDF: ${e.message}`); }
+  }
+
+  // ---------- assemble, gate, write ----------
+  const out = {
+    version: 1,
+    note: 'Generated by scripts/sync-facts.mjs from an allowlisted projection. Do not edit by hand.',
+    site: { url: copy.site.url, title: copy.site.title, description: copy.site.description, heroLine1: copy.site.heroLine1, heroLine2: copy.site.heroLine2, lede: copy.site.lede, workNote: copy.site.workNote, contactLine: copy.site.contactLine, footNote: copy.site.footNote, selfCheckNote: copy.site.selfCheckNote },
+    person,
+    employerProduct,
+    projects,
+    ...(rigEvidence?.length && { rigEvidence }),
+    lab,
+    about,
+    ...(resumePdf && { resumePdf }),
+    milestones,
+    roles,
+    eras,
+    writing,
+  };
+  const json = JSON.stringify(out, null, 2) + '\n';
+  const extraTerms = resume?.qa?.forbidden_terms || [];
+  const extraPhrases = resume?.qa?.banned_phrases || [];
+  const hits = scanText(json, { extraTerms, extraPhrases, allowedPdfPaths: resumePdf ? [resumePdf.path] : [] });
+  for (const fp of resume?.qa?.forbidden_patterns || []) {
+    const re = new RegExp(fp.regex);
+    normalizeText(json).split('\n').forEach((line, i) => { if (re.test(line)) hits.push({ rule: 'private resume pattern', line: i + 1 }); });
+  }
+  if (hits.length) fail(`policy gate blocked the public JSON:\n${formatHits('profile.public.json', hits)}`);
+  const metricCount = (json.match(/6,300/g) || []).length;
+  need(metricCount <= 1, `the Concord2 metric appears ${metricCount} times; allowed once`);
+
+  if (errors.length) {
+    console.error(`sync-facts: FAIL (${errors.length})\n- ${errors.join('\n- ')}`);
+    console.error('Nothing was written.');
+    process.exit(1);
+  }
+  if (CHECK_ONLY) {
+    const cur = existsSync(OUT) ? readFileSync(OUT, 'utf8') : '';
+    if (cur !== json) { console.error('sync-facts --check: data/profile.public.json is out of date. Run node scripts/sync-facts.mjs.'); process.exit(1); }
+    console.log('sync-facts --check: data/profile.public.json matches the resume.');
+    process.exit(0);
+  }
+  writeFileSync(OUT, json);
+  console.log(`sync-facts: wrote data/profile.public.json (${projects.length} flagships, ${rigEvidence?.length ?? 0} rig evidence, ${roles.length} roles, ${milestones.length} milestones, ${eras.length} eras, ${writing.length} writing)`);
+  if (resumePdf) console.log(`  verified ${resumePdf.path} sha256 ${resumePdf.sha256} (${resumePdf.pages} page, both extractors)`);
+  for (const r of receipts) console.log(`  verified ${r}`);
 }
-// The verified receipt is for the console, not the public JSON.
-const receipts = projects.map((p) => p.verified).filter(Boolean);
-projects.forEach((p) => delete p.verified);
-
-// ---------- lab ----------
-const labBullet = allBullets.find((b) => /Strix Halo/.test(b)) || '';
-const labM = /(\d+)\s?GB unified-memory (AMD Ryzen AI Max\+ \d+) \((Strix Halo)\)/.exec(labBullet);
-need(labM, 'lab hardware fact missing from resume');
-need(/Ollama/.test(labBullet), 'lab Ollama fact missing from resume');
-const lab = labM ? {
-  title: copy.lab.title,
-  memory: `${labM[1]} GB`,
-  memoryType: 'Unified memory',
-  chip: labM[2],
-  platform: labM[3],
-  runtime: 'Ollama',
-  evaluates: 'Multi-file engineering tasks',
-  summary: copy.lab.summary,
-  deckSummary: copy.lab.deckSummary,
-  flow: copy.lab.flow,
-  checks: copy.lab.checks,
-  privacyNote: copy.lab.privacyNote,
-} : null;
-
-// ---------- milestones + eras ----------
-const milestones = copy.milestones.map((m) => {
-  const r = roles.find((x) => x.title === m.roleTitle);
-  need(r, `milestone ${m.company} references unknown role "${m.roleTitle}"`);
-  if (r) need(m.start >= r.startYear && (r.endYear === null || (m.end ?? thisYear) <= r.endYear), `milestone ${m.company} ${m.start}-${m.end} falls outside role ${r.title}`);
-  return { start: m.start, end: m.end, company: m.company, text: m.text, current: m.end === null };
-});
-need(milestones.length === 7, `expected 7 milestones, found ${milestones.length}`);
-
-// An era is a run of years where the fader shows the same milestone and the same roles.
-const eras = [];
-for (let y = person.sinceYear; y <= thisYear; y++) {
-  const mi = milestones.reduce((acc, m, i) => (y >= m.start && y <= (m.end ?? thisYear) ? i : acc), null);
-  const held = roles.filter((r) => y >= r.startYear && y <= (r.endYear ?? thisYear));
-  const lead = held.filter((r) => !r.concurrent).sort((a, b) => b.start.localeCompare(a.start))[0] || held[0];
-  const key = JSON.stringify([mi, held.map((r) => r.title)]);
-  const last = eras[eras.length - 1];
-  if (last && last._key === key) { last.to = y; continue; }
-  eras.push({ _key: key, from: y, to: y, company: mi !== null ? milestones[mi].company : lead?.company || '', milestone: mi, roles: held.map((r) => r.title) });
-}
-eras.forEach((e) => delete e._key);
-
-// ---------- principles + writing ----------
-const principles = copy.principles.map((x) => ({ title: x.title, body: x.body }));
-need(principles.length === 3, 'expected 3 principles');
-const writing = (copy.writing || []).map((w) => {
-  need(w.title && /^https:\/\//.test(w.url || '') && /^\d{4}-\d{2}-\d{2}$/.test(w.date || ''), `writing entry needs title, https url and YYYY-MM-DD date: ${JSON.stringify(w)}`);
-  return { title: w.title, url: w.url, date: w.date, summary: w.summary || '' };
-});
-
-// ---------- assemble, gate, write ----------
-const out = {
-  version: 1,
-  note: 'Generated by scripts/sync-facts.mjs from an allowlisted projection. Do not edit by hand.',
-  site: { url: copy.site.url, title: copy.site.title, description: copy.site.description, heroLine1: copy.site.heroLine1, heroLine2: copy.site.heroLine2, workNote: copy.site.workNote, contactLine: copy.site.contactLine },
-  person,
-  employerProduct,
-  projects,
-  lab,
-  principles,
-  milestones,
-  roles,
-  eras,
-  writing,
-};
-const json = JSON.stringify(out, null, 2) + '\n';
-const extraTerms = resume?.qa?.forbidden_terms || [];
-const extraPhrases = resume?.qa?.banned_phrases || [];
-const hits = scanText(json, { extraTerms, extraPhrases });
-for (const fp of resume?.qa?.forbidden_patterns || []) {
-  const re = new RegExp(fp.regex);
-  json.split('\n').forEach((line, i) => { if (re.test(line)) hits.push({ rule: fp.name, line: i + 1, match: line.trim() }); });
-}
-if (hits.length) fail(`policy gate blocked the public JSON:\n${formatHits('profile.public.json', hits)}`);
-const metricCount = (json.match(/6,300/g) || []).length;
-need(metricCount <= 1, `the Concord2 metric appears ${metricCount} times; allowed once`);
-
-if (errors.length) {
-  console.error(`sync-facts: FAIL (${errors.length})\n- ${errors.join('\n- ')}`);
-  console.error('Nothing was written.');
-  process.exit(1);
-}
-if (CHECK_ONLY) {
-  const cur = existsSync(OUT) ? readFileSync(OUT, 'utf8') : '';
-  if (cur !== json) { console.error('sync-facts --check: data/profile.public.json is out of date. Run node scripts/sync-facts.mjs.'); process.exit(1); }
-  console.log('sync-facts --check: data/profile.public.json matches the resume.');
-  process.exit(0);
-}
-writeFileSync(OUT, json);
-console.log(`sync-facts: wrote data/profile.public.json (${projects.length} projects, ${roles.length} roles, ${milestones.length} milestones, ${eras.length} eras, ${writing.length} writing)`);
-for (const r of receipts) console.log(`  verified ${r}`);

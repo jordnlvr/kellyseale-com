@@ -1,0 +1,9 @@
+{
+  "routes": [
+    { "name": "champagne", "path": "/?palette=champagne" },
+    { "name": "ember", "path": "/?palette=ember" },
+    { "name": "safety", "path": "/?palette=safety" },
+    { "name": "lime", "path": "/?palette=lime" },
+    { "name": "mint", "path": "/?palette=mint" }
+  ]
+}

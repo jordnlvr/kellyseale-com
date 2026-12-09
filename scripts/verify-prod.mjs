@@ -18,7 +18,7 @@ mkdirSync(OUT, { recursive: true });
 if (!existsSync(path.join(DIST, 'index.html'))) { console.error('verify-prod: dist/ is missing. Run node scripts/build.mjs first.'); process.exit(1); }
 
 // ---------- loopback static server ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.xml': 'application/xml', '.txt': 'text/plain' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.pdf': 'application/pdf', '.woff2': 'font/woff2', '.xml': 'application/xml', '.txt': 'text/plain' };
 const server = createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (p.endsWith('/')) p += 'index.html';
@@ -30,7 +30,7 @@ const server = createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${server.address().port}/`;
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
 const PALS = ['champagne', 'ember', 'safety', 'lime', 'mint'];
 const WIDTHS = [[1440, 900], [1366, 768], [1280, 800], [1024, 768], [768, 1024], [390, 844], [320, 640]];
 const issues = [];
@@ -117,6 +117,57 @@ for (const [w, h] of WIDTHS) {
   await ctx.close();
 }
 
+// ---------- 1b. every console screen fits at every width (no clipped command, button or card) ----------
+out.panels = {};
+for (const [w, h] of WIDTHS) {
+  const { ctx, page, errors } = await open(w, h, '?palette=champagne&theme=dark');
+  const n = await page.locator('.snav button[data-sys]').count();
+  const bad = [];
+  for (let i = 0; i < n; i++) {
+    await page.click(`.snav button[data-sys="${i}"]`);
+    const r = await page.evaluate(() => {
+      const p = document.getElementById('panel'), pr = p.getBoundingClientRect();
+      const kids = [...p.querySelectorAll('*')].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none');
+      const below = kids.filter((e) => e.getBoundingClientRect().bottom > pr.bottom + 1).length;
+      const wide = [...p.querySelectorAll('.cmd code, .p-btn, .p-card')].filter((e) => e.scrollWidth > e.clientWidth + 1).length;
+      const gh = p.querySelector('.p-acts a[href^="https://github.com/jordnlvr/"]');
+      return { name: p.querySelector('h2').textContent, below, wide, github: !!gh, mit: !!p.querySelector('.p-cmd') };
+    });
+    if (r.below || r.wide) bad.push(`${r.name}: ${r.below} below the screen, ${r.wide} overflowing`);
+    if (r.mit && !r.github) bad.push(`${r.name}: no GitHub button beside the command`);
+  }
+  if (bad.length || errors.length) issues.push(`console ${w}x${h}: ${[...bad, ...errors].join('; ')}`);
+  out.panels[w] = `${n} screens, ${bad.length} bad`;
+  await ctx.close();
+}
+
+// ---------- 1c. v2 content contract: rig evidence stays out of the shipped roster, approved PDF and rig image are served ----------
+{
+  const { ctx, page } = await open(1440, 900, '');
+  const c = await page.evaluate(async () => {
+    const names = (sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent.trim());
+    const pdf = document.querySelector('#contact a[type="application/pdf"]');
+    const res = pdf ? await fetch(pdf.href) : null;
+    const img = document.querySelector('.rig-frame img');
+    img.loading = 'eager'; await img.decode().catch(() => {});
+    return {
+      console: names('.snav button[data-sys]'), tools: names('.tool h3 > span'), shipped: names('.shipped .n'),
+      count: document.querySelector('.count b').textContent, howIWork: !!document.getElementById('how'),
+      pdf: pdf && { href: pdf.getAttribute('href'), status: res.status, type: res.headers.get('content-type'), inNav: !!document.querySelector('.nav a[href$=".pdf"]') },
+      rigImage: img.naturalWidth, rigLinks: names('.trace-tools a'), nav: names('.nav a'),
+    };
+  });
+  out.content = c;
+  const rig = ['agent-crew', 'agent-memory'];
+  if (rig.some((r) => [...c.console, ...c.tools, ...c.shipped].includes(r))) issues.push(`rig evidence leaked into the shipped roster: ${JSON.stringify(c)}`);
+  if (!rig.every((r) => c.rigLinks.includes(r))) issues.push('rig trace is missing agent-crew or agent-memory');
+  if (c.count !== String(c.console.length - 1)) issues.push(`shipped count ${c.count} does not match ${c.console.length - 1} shipped systems`);
+  if (c.howIWork) issues.push('How I work section is back');
+  if (!c.pdf || c.pdf.status !== 200 || c.pdf.type !== 'application/pdf' || c.pdf.inNav) issues.push(`one-page brief link wrong: ${JSON.stringify(c.pdf)}`);
+  if (!c.rigImage) issues.push('rig image did not load');
+  await ctx.close();
+}
+
 // ---------- 2. era view (fader) ----------
 for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
   for (const theme of ['dark', 'light']) {
@@ -133,6 +184,7 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
 }
 
 // ---------- 3. interactions ----------
+let lastDeckIndex;
 {
   const { ctx, page, errors } = await open(1440, 900, '', { motion: true });
   const I = out.interactions;
@@ -168,14 +220,37 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
   await page.reload({ waitUntil: 'networkidle' });
   I.persisted = await page.evaluate(() => [document.documentElement.dataset.palette, document.documentElement.dataset.theme].join(' + '));
   if (I.persisted !== 'safety + light') issues.push(`persistence failed: ${I.persisted}`);
+  const preferences = () => page.evaluate(() => ({
+    palette: window.ksDeck.state.palette,
+    theme: window.ksDeck.state.theme,
+    savedPalette: localStorage.getItem('ks-palette'),
+    savedTheme: localStorage.getItem('ks-theme'),
+  }));
+  const checkPreferences = async (label, expected) => {
+    const actual = await preferences();
+    if (Object.entries(expected).some(([key, value]) => actual[key] !== value)) {
+      issues.push(`${label}: ${JSON.stringify(actual)}`);
+    }
+  };
+  await page.goto(BASE + '?palette=invalid&theme=dark');
+  await checkPreferences('invalid palette query and valid theme query', { palette: 'safety', theme: 'dark', savedTheme: 'light' });
+  await page.click('.swatch[data-p="mint"]');
+  await checkPreferences('palette-only persistence', { savedPalette: 'mint', savedTheme: 'light' });
+  await page.goto(BASE + '?palette=ember&theme=invalid');
+  await checkPreferences('valid palette query and invalid theme query', { palette: 'ember', theme: 'light', savedPalette: 'mint' });
+  await page.click('.mode button[data-t="dark"]');
+  await checkPreferences('theme-only persistence', { savedPalette: 'mint', savedTheme: 'dark' });
+  await page.goto(BASE);
   // Systems: arrow keys from the page, prev/next buttons, wraparound, hero list.
+  const deckCount = await page.locator('#snav-list li:not(.snav-group)').count();
+  lastDeckIndex = deckCount - 1;
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
   I.arrowKeys = (await st()).sys;
   await page.click('.hw[data-act="prev"]'); await page.click('.hw[data-act="prev"]'); await page.click('.hw[data-act="prev"]');
   I.prevWrap = (await st()).sys;
-  if (I.arrowKeys !== 2 || I.prevWrap !== 7) issues.push(`system stepping wrong: keys ${I.arrowKeys}, wrap ${I.prevWrap}`);
-  await page.click('.sys-list button[data-sys="4"]'); I.heroPick = (await page.$eval('#panel h2', (e) => e.textContent));
+  if (I.arrowKeys !== 2 % deckCount || I.prevWrap !== lastDeckIndex) issues.push(`system stepping wrong: ${deckCount} systems, keys ${I.arrowKeys}, wrap ${I.prevWrap}`);
+  await page.locator('.sys-list button').last().click(); I.heroPick = (await page.$eval('#panel h2', (e) => e.textContent));
   // Concord2 panel: agents strip and Marketplace button fill the bottom.
   await page.click('.snav button[data-sys="0"]');
   I.concordWell = await page.$eval('#panel', (p) => { const w = p.querySelector('.p-well'); const pr = p.getBoundingClientRect(), wr = w.getBoundingClientRect(); return { agents: w.querySelector('ul').innerText.replace(/\s+/g, ' '), button: w.querySelector('.p-btn').textContent.trim(), gapBelowPx: Math.round(pr.bottom - wr.bottom) }; });
@@ -235,7 +310,7 @@ await shot('extra-768.png', 768, 1024, '?palette=mint&theme=light', { full: true
 await shot('extra-390-full.png', 390, 844, '?palette=champagne&theme=dark', { full: true });
 await shot('extra-320.png', 320, 640, '?palette=safety&theme=light', { full: true });
 await shot('extra-era-mint-1440.png', 1440, 900, '?palette=mint&theme=dark', { era: 2017 });
-await shot('extra-lab-lime-light-1440.png', 1440, 900, '?palette=lime&theme=light', { sys: 7 });
+await shot('extra-lab-lime-light-1440.png', 1440, 900, '?palette=lime&theme=light', { sys: lastDeckIndex });
 
 await browser.close();
 server.close();
@@ -250,6 +325,8 @@ console.log(`  third-party requests ${out.thirdPartyRequests.length} · first lo
 console.log(`  fonts loaded: ${(out.fontsLoaded || []).join(', ')}`);
 console.log(`  interactions ${JSON.stringify(out.interactions)}`);
 console.log(`  live strip ${out.strip.join(' | ')}`);
+console.log(`  console screens ${Object.entries(out.panels).map(([w, t]) => `${w}: ${t}`).join(' · ')}`);
+console.log(`  content ${JSON.stringify(out.content)}`);
 if (issues.length || out.thirdPartyRequests.length) {
   console.error(`verify-prod: FAIL (${issues.length} issues, ${out.thirdPartyRequests.length} third-party)\n- ${[...issues, ...out.thirdPartyRequests].join('\n- ')}`);
   process.exit(1);

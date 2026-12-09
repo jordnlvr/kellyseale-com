@@ -51,32 +51,44 @@
 
   /* ---------- Palette + theme ---------- */
   var favicon = $('#favicon'), themeMeta = $('meta[name="theme-color"]'), dial = $('#dial');
-  function apply(save) {
+  function apply(dimension) {
     var pi = palIndex(state.palette);
     root.setAttribute('data-palette', state.palette); root.setAttribute('data-theme', state.theme);
-    if (save) { try { localStorage.setItem('ks-palette', state.palette); localStorage.setItem('ks-theme', state.theme); } catch (e) { /* private mode */ } }
+    if (dimension) { try { localStorage.setItem('ks-' + dimension, state[dimension]); } catch (e) { /* private mode */ } }
     $$('.swatch').forEach(function (s) { s.setAttribute('aria-pressed', s.getAttribute('data-p') === state.palette ? 'true' : 'false'); });
     $$('.mode button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-t') === state.theme ? 'true' : 'false'); });
     $$('.dial-pos i').forEach(function (d, i) { d.classList.toggle('on', i === pi); });
     $('.dial-knob').style.setProperty('--rot', (state.turns * 72) + 'deg');
     dial.setAttribute('aria-valuenow', pi + 1); dial.setAttribute('aria-valuetext', PALETTES[pi].name);
-    var bg = getComputedStyle(root).getPropertyValue('--bg').trim() || '#111111';
-    var ink = state.theme === 'dark' ? '#F3F1EC' : '#141311';
-    favicon.href = 'data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='" + bg +
-      "'/><path d='M5 6H11.5V9.2H8.4V22.8H11.5V26H5V6Z' fill='" + ink + "'/><circle cx='20' cy='16' r='7.6' fill='" + PALETTES[pi].hex + "'/></svg>");
+    var css = getComputedStyle(root);
+    var bg = css.getPropertyValue('--bg').trim() || '#111111';
+    favicon.href = 'data:image/svg+xml,' + encodeURIComponent(keycap(PALETTES[pi].hex, css.getPropertyValue('--on-accent').trim() || '#111111'));
     themeMeta.content = bg;
   }
+  /* The KS keycap: identical geometry to favicon.svg and the header mark. The base is the accent at 70%. */
+  function keycap(hex, ink) {
+    var n = parseInt(hex.slice(1), 16), base = '#';
+    [16, 8, 0].forEach(function (sh) { base += ('0' + Math.round(((n >> sh) & 255) * 0.7).toString(16)).slice(-2).toUpperCase(); });
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32"><rect x="2" y="2" width="28" height="28" rx="6" fill="' + base +
+      '"/><rect x="2" y="2" width="28" height="25" rx="6" fill="' + hex + '"/><path d="M5 6H8V13L11 6H14.5L10.3 14.5L14.5 23H11L8 16V23H5Z" fill="' + ink +
+      '"/><path d="M21 6H27V9H21V13H24L27 16V20L24 23H18V20H24V16H21L18 13V9Z" fill="' + ink + '"/></svg>';
+  }
+  window.ksKeycap = keycap;
   function setPalette(id, dir) {
     var cur = palIndex(state.palette), next = palIndex(id);
     var delta = ((next - cur) % 5 + 5) % 5;
     if (dir === -1 && delta) delta -= 5;
-    state.turns += delta; state.palette = id; apply(true);
+    state.turns += delta; state.palette = id; apply('palette');
     say(PALETTES[next].name + ' palette');
   }
   function stepPalette(d) { setPalette(PALETTES[(palIndex(state.palette) + d + 5) % 5].id, d); }
-  function toggleTheme() { state.theme = state.theme === 'dark' ? 'light' : 'dark'; apply(true); say(state.theme === 'dark' ? 'Dark mode' : 'Light mode'); }
+  function setTheme(theme) {
+    state.theme = theme; apply('theme');
+    say(state.theme === 'dark' ? 'Dark mode' : 'Light mode');
+  }
+  function toggleTheme() { setTheme(state.theme === 'dark' ? 'light' : 'dark'); }
   $$('.swatch').forEach(function (s) { s.addEventListener('click', function () { setPalette(s.getAttribute('data-p')); }); });
-  $$('.mode button').forEach(function (b) { b.addEventListener('click', function () { if (state.theme !== b.getAttribute('data-t')) toggleTheme(); }); });
+  $$('.mode button').forEach(function (b) { b.addEventListener('click', function () { setTheme(b.getAttribute('data-t')); }); });
   dial.addEventListener('click', function () { stepPalette(1); });
   dial.addEventListener('keydown', function (e) {
     var k = e.key;
@@ -241,7 +253,7 @@
   });
 
   /* ---------- Boot ---------- */
-  apply(false); markNav();
+  apply(); markNav();
   $('#era-out').textContent = KSR.eraFor(D, state.year).company;
   era.setAttribute('aria-valuetext', KSR.eraLabel(D, state.year));
   (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { scheduleAudit(150, !reduced.matches); });

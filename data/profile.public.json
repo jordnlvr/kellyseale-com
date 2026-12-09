@@ -4,11 +4,14 @@
   "site": {
     "url": "https://kellyseale.com/",
     "title": "Kelly Seale · AI Systems Architect & Software Engineer",
-    "description": "Kelly Seale builds AI agent systems, connects them to the tools people already use, and builds checks for the changes they make. AI Systems Architect & Software Engineer at Mendix (Siemens). Writing software since 1994.",
-    "heroLine1": "AI systems built",
-    "heroLine2": "with proof that ships.",
-    "workNote": "I build AI agent systems, connect them to the tools people already use, and build checks for the changes they make.",
-    "contactLine": "If you're building agent tools or testing how they behave in production, I'd like to compare notes."
+    "description": "Writing software since 1994. Right now: AI agent systems, the tools that connect them to real work, and the checks that decide what ships. Kelly Seale, AI Systems Architect & Software Engineer at Mendix (Siemens).",
+    "heroLine1": "Writing software since 1994.",
+    "heroLine2": "Right now, AI agent systems.",
+    "lede": "I build agent harnesses, the tools that connect models to real work, and the checks that decide what merges.",
+    "workNote": "One product I co-built at work, and five open-source tools I build and maintain on my own time.",
+    "contactLine": "Building agent harnesses, verification gates, or hard AI infrastructure? Always glad to trade notes.",
+    "footNote": "Open-source tools are personal MIT projects, built on my own time.",
+    "selfCheckNote": "A lightweight check suite, running in your tab. CI gates every deploy with the full ui-gate in Playwright Chromium."
   },
   "person": {
     "name": "Kelly Seale",
@@ -50,36 +53,15 @@
   },
   "projects": [
     {
-      "name": "pr-proof-gate",
-      "license": "MIT",
-      "registry": "npm",
-      "package": "@jordnlvr/pr-proof-gate",
-      "install": "npm i -D @jordnlvr/pr-proof-gate",
-      "repo": "https://github.com/jordnlvr/pr-proof-gate",
-      "link": {
-        "label": "GitHub",
-        "url": "https://github.com/jordnlvr/pr-proof-gate"
-      },
-      "stack": "TypeScript, GitHub Actions, npm",
-      "summary": "Checks that required build, test, and review evidence belongs to the pull request commit being merged.",
-      "flow": [
-        "Pull request commit",
-        "Build, test, review evidence",
-        "Merge decision"
-      ],
-      "checks": [
-        "Build evidence",
-        "Test evidence",
-        "Review evidence on the same commit"
-      ]
-    },
-    {
+      "id": "ui-gate",
       "name": "ui-gate",
       "license": "MIT",
       "registry": "npm",
       "package": "ui-gate",
       "install": "npx ui-gate http://localhost:3000",
       "repo": "https://github.com/jordnlvr/ui-gate",
+      "releaseRef": "v0.2.1",
+      "releasedOn": "2026-12-08",
       "link": {
         "label": "GitHub",
         "url": "https://github.com/jordnlvr/ui-gate"
@@ -99,12 +81,135 @@
       ]
     },
     {
+      "id": "pr-proof-gate",
+      "name": "pr-proof-gate",
+      "license": "MIT",
+      "registry": "npm",
+      "package": "@jordnlvr/pr-proof-gate",
+      "install": "npm i -D @jordnlvr/pr-proof-gate",
+      "repo": "https://github.com/jordnlvr/pr-proof-gate",
+      "releaseRef": "v0.1.1",
+      "releasedOn": "2026-12-08",
+      "link": {
+        "label": "GitHub",
+        "url": "https://github.com/jordnlvr/pr-proof-gate"
+      },
+      "stack": "TypeScript, GitHub Actions, npm",
+      "summary": "Checks that required build, test, and review evidence belongs to the pull request commit being merged.",
+      "flow": [
+        "Pull request commit",
+        "Build, test, review evidence",
+        "Merge decision"
+      ],
+      "checks": [
+        "Build evidence",
+        "Test evidence",
+        "Review evidence on the same commit"
+      ]
+    },
+    {
+      "id": "cloudroom-plugins",
+      "name": "cloudroom-plugins",
+      "license": "MIT",
+      "registry": "GitHub",
+      "package": "jordnlvr/cloudroom-plugins",
+      "install": "room-cli plugin install git:https://github.com/jordnlvr/cloudroom-plugins.git@^0.4.0 --plugin thread-activity --tag-prefix thread-activity/",
+      "repo": "https://github.com/jordnlvr/cloudroom-plugins",
+      "releaseRef": "quick-macros/v0.1.0",
+      "releasedOn": "2026-12-09",
+      "plugins": [
+        "thread-activity",
+        "project-palette",
+        "project-autosort",
+        "dispatch",
+        "quick-macros"
+      ],
+      "link": {
+        "label": "GitHub",
+        "url": "https://github.com/jordnlvr/cloudroom-plugins"
+      },
+      "stack": "TypeScript, GitHub",
+      "summary": "Five plugins for Cloudroom, built for running many AI coding projects at once.",
+      "flow": [
+        "Agent threads and loops",
+        "Five Cloudroom plugins",
+        "Status, colors, sorting, alerts, macros"
+      ],
+      "checks": [
+        "Thread Activity",
+        "Project Palette",
+        "Project Autosort",
+        "Dispatch",
+        "Quick Macros"
+      ]
+    },
+    {
+      "id": "ai-quota",
+      "name": "ai-quota",
+      "license": "MIT",
+      "registry": "npm",
+      "package": "@jordnlvr/ai-quota",
+      "install": "npx --yes --package=@jordnlvr/ai-quota -- ai-quota --demo",
+      "repo": "https://github.com/jordnlvr/ai-quota",
+      "releaseRef": "v0.1.1",
+      "releasedOn": "2026-12-08",
+      "link": {
+        "label": "GitHub",
+        "url": "https://github.com/jordnlvr/ai-quota"
+      },
+      "stack": "TypeScript, Node.js, npm",
+      "summary": "Tracks 5-hour and 7-day subscription windows for Claude, Codex, and Gemini, and shows whether you will hit a limit before the window resets.",
+      "flow": [
+        "Local CLI session logs",
+        "Quota used against time elapsed",
+        "Slow down or switch providers"
+      ],
+      "checks": [
+        "5-hour and 7-day windows",
+        "Claude, Codex, and Gemini",
+        "Zero-key demo, no account"
+      ]
+    },
+    {
+      "id": "ship-or-theater",
+      "name": "ship-or-theater",
+      "license": "MIT",
+      "registry": "npm",
+      "package": "ship-or-theater",
+      "install": "npx ship-or-theater rubric",
+      "repo": "https://github.com/jordnlvr/ship-or-theater",
+      "releaseRef": "v1.0.3",
+      "releasedOn": "2026-12-08",
+      "liveUrl": "https://jordnlvr.github.io/ship-or-theater/",
+      "link": {
+        "label": "Live rubric",
+        "url": "https://jordnlvr.github.io/ship-or-theater/"
+      },
+      "stack": "TypeScript, CLI + MCP server, npm",
+      "summary": "Scores an AI product or model claim from 0 to 100 against a fixed public rubric, and says inconclusive when the evidence cannot support a number.",
+      "flow": [
+        "AI product or model claim",
+        "Six skeptics, a steelman, a judge",
+        "Ships, mixed, or theater"
+      ],
+      "checks": [
+        "Fixed public rubric",
+        "Inconclusive without evidence",
+        "Gallery of real runs"
+      ]
+    }
+  ],
+  "rigEvidence": [
+    {
+      "id": "agent-crew",
       "name": "agent-crew",
       "license": "MIT",
       "registry": "npm",
       "package": "@jordnlvr/agent-crew",
       "install": "npm i -g @jordnlvr/agent-crew",
       "repo": "https://github.com/jordnlvr/agent-crew",
+      "releaseRef": "v0.2.1",
+      "releasedOn": "2026-12-08",
       "link": {
         "label": "GitHub",
         "url": "https://github.com/jordnlvr/agent-crew"
@@ -122,12 +227,15 @@
       ]
     },
     {
+      "id": "agent-memory",
       "name": "agent-memory",
       "license": "MIT",
       "registry": "PyPI",
       "package": "jordnlvr-agent-memory",
       "install": "pip install jordnlvr-agent-memory",
       "repo": "https://github.com/jordnlvr/agent-memory",
+      "releaseRef": "v0.1.0",
+      "releasedOn": "2026-12-07",
       "link": {
         "label": "GitHub",
         "url": "https://github.com/jordnlvr/agent-memory"
@@ -143,139 +251,214 @@
         "Local SQLite storage",
         "A source quote for every fact"
       ]
-    },
-    {
-      "name": "ship-or-theater",
-      "license": "MIT",
-      "registry": "npm",
-      "package": "ship-or-theater",
-      "install": "npx ship-or-theater rubric",
-      "repo": "https://github.com/jordnlvr/ship-or-theater",
-      "link": {
-        "label": "Live rubric",
-        "url": "https://jordnlvr.github.io/ship-or-theater/"
-      },
-      "stack": "TypeScript, CLI + MCP server, npm",
-      "summary": "Grades AI product and model claims against a public rubric and flags missing evidence.",
-      "flow": [
-        "Product or model claim",
-        "Public rubric",
-        "Grade and missing evidence"
-      ],
-      "checks": [
-        "Public rubric",
-        "Missing evidence flagged"
-      ]
-    },
-    {
-      "name": "cloudroom-plugins",
-      "license": "MIT",
-      "registry": "GitHub",
-      "package": "jordnlvr/cloudroom-plugins",
-      "install": "git clone https://github.com/jordnlvr/cloudroom-plugins",
-      "repo": "https://github.com/jordnlvr/cloudroom-plugins",
-      "link": {
-        "label": "GitHub",
-        "url": "https://github.com/jordnlvr/cloudroom-plugins"
-      },
-      "stack": "TypeScript, GitHub",
-      "summary": "Adds live agent status, project colors, and sidebar sorting to Cloudroom.",
-      "flow": [
-        "Agent threads",
-        "Cloudroom plugins",
-        "Status, colors, sorting"
-      ],
-      "checks": [
-        "Live agent status",
-        "Project colors",
-        "Sidebar sorting"
-      ]
     }
   ],
   "lab": {
-    "title": "128 GB Local Lab",
+    "title": "Personal AI rig",
+    "label": "Personal engineering lab",
+    "sectionNote": "Built and run on my own time, separate from my work at Mendix (Siemens). Local models handle private, repeatable work. Hosted frontier models join for multi-model tasks.",
+    "device": "GMKtec EVO-X2",
+    "image": {
+      "src": "assets/rig-evo-x2.jpg",
+      "width": 1200,
+      "height": 675,
+      "alt": "GMKtec EVO-X2 128 GB unified-memory desktop AI workstation",
+      "caption": "Studio render of the GMKtec EVO-X2."
+    },
     "memory": "128 GB",
     "memoryType": "Unified memory",
     "chip": "AMD Ryzen AI Max+ 395",
     "platform": "Strix Halo",
     "runtime": "Ollama",
-    "evaluates": "Multi-file engineering tasks",
-    "summary": "I built a 128 GB AMD Strix Halo workstation for local inference with Ollama. I use real engineering tasks, including changes that span multiple files, to evaluate local and hosted frontier models.",
-    "deckSummary": "A self-built 128 GB AMD Strix Halo workstation for local inference with Ollama, used to evaluate local and hosted frontier models.",
+    "pairedWith": [
+      "Claude",
+      "Codex",
+      "Gemini"
+    ],
+    "benchmark": {
+      "measuredOn": "2026-12-09",
+      "runtime": "Ollama",
+      "quant": "Q4_K_M",
+      "numCtx": 4096,
+      "temperature": 0,
+      "models": [
+        {
+          "tag": "qwen3:30b-a3b-instruct-2507-q4_K_M",
+          "label": "Qwen3 30B-A3B",
+          "arch": "MoE, 30.5B total, 3.3B active",
+          "genTps": 73,
+          "promptTps": 128.4
+        },
+        {
+          "tag": "gemma3:27b",
+          "label": "Gemma 3 27B",
+          "arch": "Dense, 27B",
+          "genTps": 10.9,
+          "promptTps": 87.5
+        },
+        {
+          "tag": "qwen3-embedding:4b",
+          "label": "Qwen3 Embedding 4B",
+          "arch": "Embeddings, 4B",
+          "use": "Local retrieval"
+        }
+      ]
+    },
+    "deckSummary": "A GMKtec EVO-X2 with 128 GB of unified memory on AMD Strix Halo. Local models on Ollama, paired with hosted frontier models.",
     "flow": [
       "Real engineering task",
-      "Local models on Ollama, hosted models",
+      "Local models on Ollama, hosted frontier models",
       "Side-by-side result"
     ],
     "checks": [
-      "128 GB unified memory",
-      "Ollama for local inference",
-      "Changes that span multiple files"
+      "Qwen3 30B-A3B at 73.0 tok/s",
+      "Gemma 3 27B at 10.9 tok/s",
+      "128 GB unified memory"
     ],
-    "privacyNote": "Hosts, prompts, and traces stay private."
-  },
-  "principles": [
-    {
-      "title": "Check the commit that will ship.",
-      "body": "I tie build, test, and review evidence to the pull request's current commit."
-    },
-    {
-      "title": "Look at what users see.",
-      "body": "I check real browser output across screen sizes and color modes."
-    },
-    {
-      "title": "Keep state inspectable.",
-      "body": "I use SQLite for local agent memory and keep a source quote with each fact."
+    "privacyNote": "Hosts, prompts, and traces stay private.",
+    "trace": {
+      "title": "One task through the rig",
+      "note": "A synthetic example. Real hosts, prompts, and traces stay private.",
+      "steps": [
+        {
+          "title": "Isolated worktree dispatch",
+          "body": "The task runs in a disposable Git worktree, so a bad change never touches the main checkout.",
+          "tools": [
+            {
+              "name": "agent-crew",
+              "url": "https://github.com/jordnlvr/agent-crew"
+            }
+          ]
+        },
+        {
+          "title": "Quote-backed memory",
+          "body": "Prior lessons and constraints come back from local SQLite, each with the quote it was saved from.",
+          "tools": [
+            {
+              "name": "agent-memory",
+              "url": "https://github.com/jordnlvr/agent-memory"
+            }
+          ]
+        },
+        {
+          "title": "Cross-provider review",
+          "body": "A different model family reviews the diff and catches a dark-mode contrast regression and a stale commit SHA.",
+          "tools": []
+        },
+        {
+          "title": "Visual and commit-bound proof",
+          "body": "Headless Chromium checks desktop and mobile in light and dark, evidence must match the exact head commit, and the run stays inside provider windows.",
+          "tools": [
+            {
+              "name": "ui-gate",
+              "url": "https://github.com/jordnlvr/ui-gate"
+            },
+            {
+              "name": "pr-proof-gate",
+              "url": "https://github.com/jordnlvr/pr-proof-gate"
+            },
+            {
+              "name": "ai-quota",
+              "url": "https://github.com/jordnlvr/ai-quota"
+            }
+          ]
+        }
+      ]
     }
+  },
+  "about": [
+    "I started in 1994 on the help desk at Overhead Door, moved up to network administrator, and built early web sites for its traveling salespeople.",
+    "From 1999 to 2004 at Accenture, I managed 33 engineers in a global operations center. The apps team was backed up, so I taught myself Visual InterDev and SQL. When Code Red hit, the live global incident tracker on our command wall was mine, and it made me Lead Developer. Later came CIO, co-founder and CTO at BlueMatrix, Microsoft MVP for my Power Platform apps at Flexential, and Field CTO. I shipped real software in every role.",
+    "Over two years ago at Mendix (Siemens), I went deep on AI with my manager's backing, and it never stopped. I co-built Concord2 Terminal with Ricardo Perdigao, plus agent harnesses, MCP servers, and merge-time verification gates.",
+    "Some people play golf. Some build model trains or collect things. Ever since home computers landed in houses in the early ’90s, building software has been my creative outlet, even off the clock. It uses both sides of my brain, forces me to learn something new, and leaves a working result you can point to. That’s why I kept coming back to code no matter what title was on my door."
   ],
+  "resumePdf": {
+    "label": "One-page brief (PDF)",
+    "path": "/assets/resume/Kelly-Seale-Startup-Brief-1Page.pdf",
+    "sha256": "dd821aac272108a0597b1fccc7701f0bc43f3ef6f51c063a3c3ec5575e12c34e",
+    "maxBytes": 120000,
+    "pages": 1,
+    "pageAnchors": [
+      [
+        "Kelly Seale",
+        "AI Systems Architect & Software Engineer",
+        "SELECTED AI PROJECTS",
+        "Concord2 Terminal",
+        "SELECTED BUILDS",
+        "EXPERIENCE",
+        "EDUCATION"
+      ]
+    ],
+    "allowedLinks": [
+      "https://kellyseale.com/",
+      "mailto:kelly@kellyseale.com",
+      "https://github.com/jordnlvr",
+      "https://www.linkedin.com/in/kellyseale/",
+      "https://marketplace.mendix.com/link/component/201111",
+      "https://github.com/jordnlvr/pr-proof-gate",
+      "https://github.com/jordnlvr/ui-gate",
+      "https://github.com/jordnlvr/agent-crew",
+      "https://github.com/jordnlvr/agent-memory",
+      "https://jordnlvr.github.io/ship-or-theater/",
+      "https://github.com/jordnlvr/cloudroom-plugins"
+    ],
+    "allowedMetadata": {}
+  },
   "milestones": [
     {
       "start": 1994,
       "end": 1999,
       "company": "Overhead Door",
-      "text": "Built early web sales and marketing tools for traveling reps.",
+      "text": "Went from the help desk to network administrator, and built some of the company's first web sales tools for traveling reps.",
       "current": false
     },
     {
-      "start": 2001,
-      "end": 2001,
+      "start": 1999,
+      "end": 2004,
       "company": "Accenture",
-      "text": "Built the live incident tracker for the operations center's command wall during the Code Red outbreak.",
+      "text": "Managed 33 engineers in a global operations center, taught myself Visual InterDev and SQL, built the live Code Red incident tracker for the command wall, and became Lead Developer.",
       "current": false
     },
     {
       "start": 2004,
       "end": 2011,
       "company": "ThinkSpark / Implicit",
-      "text": "Built a Microsoft practice that grew to roughly $25M, and rebuilt an acquired payroll platform in .NET, WCF, and SQL.",
+      "text": "Grew a Microsoft practice from one developer to roughly $25M, and rebuilt an acquired payroll platform in .NET, WCF, and SQL.",
       "current": false
     },
     {
       "start": 2016,
       "end": 2019,
       "company": "BlueMatrix",
-      "text": "Co-founded a .NET and Azure delivery firm, built reusable delivery templates, and grew the practice to roughly $2.5M in three years.",
+      "text": "Co-founded a .NET and Azure delivery firm, built its reusable delivery templates, and grew it to roughly $2.5M in three years.",
       "current": false
     },
     {
       "start": 2019,
       "end": 2021,
       "company": "Flexential",
-      "text": "Built and published Power Apps and Power Automate tools and earned a Microsoft MVP for the work.",
+      "text": "Built 8 to 10 Power Apps and Power Automate apps while running solution architecture, and earned a Microsoft MVP for the work.",
+      "current": false
+    },
+    {
+      "start": 2021,
+      "end": 2021,
+      "company": "Vigilant",
+      "text": "Led the Microsoft solutions practice across Azure, Microsoft 365, and Dynamics.",
       "current": false
     },
     {
       "start": 2021,
       "end": 2025,
       "company": "Mendix",
-      "text": "Built an internal web app that gave a 28-person technical and customer success organization one place to view customer information.",
+      "text": "Founded the post-sales technical practice, and built the internal web app that gave the 28-person customer and technical success organization one view of customer data.",
       "current": false
     },
     {
       "start": 2025,
       "end": null,
       "company": "Mendix (Siemens)",
-      "text": "Build AI agent harnesses, Model Context Protocol servers, and verification tools as an AI Systems Architect & Software Engineer.",
+      "text": "Co-built Concord2 Terminal, and build agent harnesses, Model Context Protocol servers, and verification gates.",
       "current": true
     }
   ],
@@ -404,8 +587,8 @@
     {
       "from": 1999,
       "to": 1999,
-      "company": "Overhead Door",
-      "milestone": 0,
+      "company": "Accenture",
+      "milestone": 1,
       "roles": [
         "Manager Global Datacenter Operations",
         "Network Administrator"
@@ -413,27 +596,9 @@
     },
     {
       "from": 2000,
-      "to": 2000,
-      "company": "Accenture",
-      "milestone": null,
-      "roles": [
-        "Manager Global Datacenter Operations"
-      ]
-    },
-    {
-      "from": 2001,
-      "to": 2001,
-      "company": "Accenture",
-      "milestone": 1,
-      "roles": [
-        "Manager Global Datacenter Operations"
-      ]
-    },
-    {
-      "from": 2002,
       "to": 2003,
       "company": "Accenture",
-      "milestone": null,
+      "milestone": 1,
       "roles": [
         "Manager Global Datacenter Operations"
       ]
@@ -528,7 +693,7 @@
       "from": 2021,
       "to": 2021,
       "company": "Mendix",
-      "milestone": 5,
+      "milestone": 6,
       "roles": [
         "Director Technical Account Management",
         "Microsoft Practice Executive",
@@ -539,7 +704,7 @@
       "from": 2022,
       "to": 2024,
       "company": "Mendix",
-      "milestone": 5,
+      "milestone": 6,
       "roles": [
         "Director Technical Account Management",
         "Field CTO, Mendix Americas"
@@ -549,7 +714,7 @@
       "from": 2025,
       "to": 2025,
       "company": "Mendix (Siemens)",
-      "milestone": 6,
+      "milestone": 7,
       "roles": [
         "AI Systems Architect & Software Engineer",
         "Director Technical Account Management"
@@ -559,7 +724,7 @@
       "from": 2026,
       "to": 2026,
       "company": "Mendix (Siemens)",
-      "milestone": 6,
+      "milestone": 7,
       "roles": [
         "AI Systems Architect & Software Engineer"
       ]

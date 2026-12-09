@@ -13,6 +13,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const data = JSON.parse(readFileSync(path.join(ROOT, 'data', 'profile.public.json'), 'utf8'));
 const fonts = pathToFileURL(path.join(ROOT, 'src', 'assets', 'fonts')).href;
 const n = data.projects.length;
+// The KS keycap, byte for byte the shipped favicon.
+const mark = readFileSync(path.join(ROOT, 'src', 'favicon.svg'), 'utf8').trim();
 const from = data.eras[0].from, to = data.eras[data.eras.length - 1].to;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const noise = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E\")";
@@ -31,9 +33,9 @@ body { position: relative; background: #111111; color: #F3F1EC; font-family: S, 
 .word { position: absolute; left: 0; right: 0; bottom: -78px; text-align: center; font: 700 252px/1 S; letter-spacing: -0.055em; color: #F3D66B; opacity: .95; }
 .brand { position: absolute; left: 72px; top: 62px; display: flex; align-items: center; gap: 14px; font: 600 28px/1 S; letter-spacing: -0.01em; }
 .brand svg { width: 40px; height: 40px; }
-h1 { position: absolute; left: 72px; top: 156px; width: 640px; font: 600 76px/1.02 N; letter-spacing: -0.02em; }
+h1 { position: absolute; left: 72px; top: 184px; width: 700px; font: 600 54px/1.1 N; letter-spacing: -0.02em; }
 h1 em { display: block; font-style: italic; font-weight: 500; }
-.facts { position: absolute; left: 72px; top: 384px; display: flex; gap: 0; font: 500 23px/1.3 S; color: #C2BEB5; }
+.facts { position: absolute; left: 72px; top: 350px; display: flex; gap: 0; font: 500 21px/1.3 S; color: #C2BEB5; }
 .facts span + span::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #F3D66B; margin: 0 16px 4px; }
 .dev { position: absolute; right: 64px; top: 56px; width: 340px; height: 290px; border-radius: 22px; padding: 14px;
   background: ${noise}, linear-gradient(180deg, #1F1F1D, #151513); background-blend-mode: soft-light, normal;
@@ -57,9 +59,9 @@ h1 em { display: block; font-style: italic; font-weight: 500; }
 </style></head><body>
 <div class="grain"></div>
 <div class="word">kellyseale</div>
-<div class="brand"><svg viewBox="0 0 32 32"><path d="M4 5H11V8.5H7.5V23.5H11V27H4V5Z" fill="#F3F1EC"/><circle cx="20" cy="16" r="8.5" fill="#F3D66B"/><circle cx="17" cy="13" r="6.2" fill="#111111"/></svg>kellyseale.com</div>
-<h1>${esc(data.site.heroLine1)} <em>${esc(data.site.heroLine2)}</em></h1>
-<div class="facts"><span>${esc(data.employerProduct.name)}</span><span>${n} MIT AI tools</span><span>Writing software since ${data.person.sinceYear}</span></div>
+<div class="brand">${mark}kellyseale.com</div>
+<h1>${esc(data.site.heroLine1)} <em>${esc(data.site.heroLine2).replace(/^(.*?,)\s+(.+)$/, '$1 <span style="white-space:nowrap">$2</span>')}</em></h1>
+<div class="facts"><span>${esc(data.employerProduct.name)}</span><span>${n} open-source tools</span><span>${esc(data.lab.memory)} personal AI rig</span></div>
 <div class="dev"><div class="scr"><div class="scr-in"><div class="nav"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <div class="pan"><b>ui-gate</b><i style="width:92%"></i><i style="width:70%"></i><div class="cmd">npx ui-gate</div></div></div></div>
 <div class="deck"><div class="lcd">${from}–${String(to).slice(2)}</div><div class="fad"></div><div class="dial"></div></div></div>
@@ -68,7 +70,7 @@ h1 em { display: block; font-style: italic; font-weight: 500; }
 const dir = mkdtempSync(path.join(tmpdir(), 'ks-og-'));
 const file = path.join(dir, 'og.html');
 writeFileSync(file, html);
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
 try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
   await page.goto(pathToFileURL(file).href);
