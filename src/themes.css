@@ -1,0 +1,294 @@
+/* =====================================================================
+   themes.css  ·  Hardware Deck palette engine  ·  MIT
+   ---------------------------------------------------------------------
+   5 non-navy palettes x 2 modes, all tokens, no layout. Drop it into any
+   project:
+
+     <html data-palette="champagne" data-theme="dark">
+     <link rel="stylesheet" href="themes.css">
+
+   data-palette  champagne (default) | ember | safety | lime | mint
+   data-theme    dark (default) | light
+
+   60/30/10 rule
+     60  ground      --bg, --bg-2
+     30  surfaces    --surface, --chassis-hi/lo, --screen, --screen-nav, --well
+     10  accent      --accent (fills), --accent-text (text on grounds),
+                     --on-accent (text on accent fills), --wordmark (decor)
+
+   Text tokens
+     --ink (primary) · --ink-2 (secondary) · --ink-3 (tertiary)
+     --signal / --signal-text (fail state; never used as decoration)
+
+   Contrast (WCAG 2.2 AA, measured by scripts/verify-prod.mjs):
+     every text token (--ink, --ink-2, --ink-3, --accent-text,
+     --signal-text) passes 4.5:1 or better on every ground and surface
+     token in all 10 palette x mode combinations, and --on-accent passes
+     on --accent. No navy: grounds are neutral, warm or pine tints.
+
+   Light mode accent text is deepened where the bright accent would fail:
+     champagne #8A5F00 · ember #A84316 · safety #A83C00 · lime #4A6700
+     · mint #0B6B42.
+   --wordmark is decorative (a logotype) and is exempt from text contrast.
+   ===================================================================== */
+
+/* Fixed swatch colours (used by the palette dial and swatch pill). */
+:root {
+  --sw-champagne: #F3D66B;
+  --sw-ember: #FF7A45;
+  --sw-safety: #FF5F00;
+  --sw-lime: #D4F54A;
+  --sw-mint: #1FDC8A;
+  --lcd-bg: #0B0B0A;
+  --lcd-ink: #F4F2EC;
+  --lcd-dim: #A19D95;
+}
+
+/* ---------- Dark structure + 1. champagne (default) ---------- */
+:root,
+[data-palette="champagne"] {
+  color-scheme: dark;
+  --bg: #111111;
+  --bg-2: #161615;
+  --surface: #1A1A18;
+  --chassis-hi: #1F1F1D;
+  --chassis-lo: #151513;
+  --rim-hi: rgba(255, 255, 255, 0.09);
+  --rim-lo: rgba(0, 0, 0, 0.55);
+  --bezel: #070707;
+  --screen: #0E0E0D;
+  --screen-nav: #131312;
+  --well: #0C0C0B;
+  --knob-hi: #3A3A37;
+  --knob-lo: #161614;
+  --line: rgba(243, 241, 236, 0.09);
+  --line-strong: rgba(243, 241, 236, 0.18);
+  --ink: #F3F1EC;
+  --ink-2: #C2BEB5;
+  --ink-3: #96928A;
+  --accent: #F3D66B;
+  --on-accent: #111111;
+  --accent-text: #F3D66B;
+  --wordmark: #F3D66B;
+  --shadow: rgba(0, 0, 0, 0.6);
+  --noise: 0.07;
+  --signal: #FF6B5E;
+  --signal-text: #FF8A80;
+}
+
+/* ---------- Light structure + champagne light ---------- */
+[data-theme="light"],
+[data-palette="champagne"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #F4F1EA;
+  --bg-2: #EDE9E0;
+  --surface: #FFFFFF;
+  --chassis-hi: #FFFFFF;
+  --chassis-lo: #F1EEE7;
+  --rim-hi: rgba(255, 255, 255, 1);
+  --rim-lo: rgba(20, 19, 17, 0.14);
+  --bezel: #1A1917;
+  --screen: #FFFFFF;
+  --screen-nav: #F7F5F0;
+  --well: #ECE8E0;
+  --knob-hi: #FFFFFF;
+  --knob-lo: #DCD8D0;
+  --line: rgba(20, 19, 17, 0.1);
+  --line-strong: rgba(20, 19, 17, 0.2);
+  --ink: #141311;
+  --ink-2: #47433C;
+  --ink-3: #66615A;
+  --accent: #F3D66B;
+  --on-accent: #141311;
+  --accent-text: #8A5F00;
+  --wordmark: #EBC236;
+  --shadow: rgba(60, 50, 30, 0.22);
+  --noise: 0.05;
+  --signal: #C4321F;
+  --signal-text: #A8261A;
+}
+
+/* ---------- 2. ember (warm obsidian + burnt copper) ---------- */
+[data-palette="ember"] {
+  --bg: #0B0908;
+  --bg-2: #120F0D;
+  --surface: #171311;
+  --chassis-hi: #1C1715;
+  --chassis-lo: #130F0D;
+  --bezel: #050403;
+  --screen: #0B0908;
+  --screen-nav: #110E0C;
+  --well: #090706;
+  --knob-hi: #3B3330;
+  --knob-lo: #151110;
+  --line: rgba(243, 237, 232, 0.09);
+  --line-strong: rgba(243, 237, 232, 0.18);
+  --ink: #F3EDE8;
+  --ink-2: #C4BAB2;
+  --ink-3: #9A8F87;
+  --accent: #FF7A45;
+  --on-accent: #160A04;
+  --accent-text: #FF7A45;
+  --wordmark: #FF7A45;
+}
+[data-palette="ember"][data-theme="light"] {
+  --bg: #F8F4EE;
+  --bg-2: #F0EAE1;
+  --surface: #FFFFFF;
+  --chassis-hi: #FFFFFF;
+  --chassis-lo: #F3EEE6;
+  --bezel: #1B1512;
+  --screen: #FFFFFF;
+  --screen-nav: #FAF6F1;
+  --well: #EFE8DF;
+  --knob-hi: #FFFFFF;
+  --knob-lo: #DDD5CB;
+  --line: rgba(26, 20, 17, 0.1);
+  --line-strong: rgba(26, 20, 17, 0.2);
+  --ink: #1A1411;
+  --ink-2: #4D433C;
+  --ink-3: #6B6058;
+  --accent: #FF7A45;
+  --on-accent: #160A04;
+  --accent-text: #A84316;
+  --wordmark: #FF7A45;
+}
+
+/* ---------- 3. safety (carbon grey + safety orange) ---------- */
+[data-palette="safety"] {
+  --bg: #141517;
+  --bg-2: #18191C;
+  --surface: #1D1F22;
+  --chassis-hi: #222427;
+  --chassis-lo: #18191C;
+  --bezel: #08090A;
+  --screen: #101113;
+  --screen-nav: #151618;
+  --well: #0E0F10;
+  --knob-hi: #3C3F44;
+  --knob-lo: #17181B;
+  --line: rgba(242, 243, 245, 0.09);
+  --line-strong: rgba(242, 243, 245, 0.18);
+  --ink: #F2F3F5;
+  --ink-2: #BEC2C8;
+  --ink-3: #93989F;
+  --accent: #FF5F00;
+  --on-accent: #120800;
+  --accent-text: #FF6B14;
+  --wordmark: #FF5F00;
+}
+[data-palette="safety"][data-theme="light"] {
+  --bg: #ECEDEF;
+  --bg-2: #E4E6E9;
+  --surface: #FFFFFF;
+  --chassis-hi: #FFFFFF;
+  --chassis-lo: #F1F2F4;
+  --bezel: #17181A;
+  --screen: #FFFFFF;
+  --screen-nav: #F6F7F8;
+  --well: #E6E8EB;
+  --knob-hi: #FFFFFF;
+  --knob-lo: #D5D8DC;
+  --line: rgba(19, 20, 22, 0.1);
+  --line-strong: rgba(19, 20, 22, 0.2);
+  --ink: #131416;
+  --ink-2: #464A51;
+  --ink-3: #5D626A;
+  --accent: #FF5F00;
+  --on-accent: #120800;
+  /* Brief listed #C84600; measured 4.1:1 on #ECEDEF, so deepened to pass. */
+  --accent-text: #A83C00;
+  --wordmark: #FF5F00;
+}
+
+/* ---------- 4. lime (graphite + electric lime) ---------- */
+[data-palette="lime"] {
+  --bg: #0E0F11;
+  --bg-2: #131416;
+  --surface: #1A1C1F;
+  --chassis-hi: #1F2124;
+  --chassis-lo: #16171A;
+  --bezel: #060607;
+  --screen: #0B0C0D;
+  --screen-nav: #111214;
+  --well: #0A0B0C;
+  --knob-hi: #3A3D41;
+  --knob-lo: #151619;
+  --line: rgba(242, 243, 245, 0.09);
+  --line-strong: rgba(242, 243, 245, 0.18);
+  --ink: #F2F3F5;
+  --ink-2: #BEC2C8;
+  --ink-3: #93989F;
+  --accent: #D4F54A;
+  --on-accent: #111214;
+  --accent-text: #D4F54A;
+  --wordmark: #D4F54A;
+}
+[data-palette="lime"][data-theme="light"] {
+  --bg: #E5E8EB;
+  --bg-2: #DCE0E4;
+  --surface: #FFFFFF;
+  --chassis-hi: #FFFFFF;
+  --chassis-lo: #EEF0F2;
+  --bezel: #141517;
+  --screen: #FFFFFF;
+  --screen-nav: #F4F6F7;
+  --well: #E2E5E9;
+  --knob-hi: #FFFFFF;
+  --knob-lo: #CFD4D9;
+  --line: rgba(17, 18, 20, 0.1);
+  --line-strong: rgba(17, 18, 20, 0.2);
+  --ink: #111214;
+  --ink-2: #41464D;
+  --ink-3: #555A61;
+  --accent: #D4F54A;
+  --on-accent: #111214;
+  --accent-text: #4A6700;
+  --wordmark: #B8DE16;
+}
+
+/* ---------- 5. mint (pine-black + fresh mint) ---------- */
+[data-palette="mint"] {
+  --bg: #050B0D;
+  --bg-2: #081114;
+  --surface: #0D181B;
+  --chassis-hi: #111E21;
+  --chassis-lo: #0A1417;
+  --bezel: #020506;
+  --screen: #061012;
+  --screen-nav: #0A1518;
+  --well: #040A0B;
+  --knob-hi: #2A3A3C;
+  --knob-lo: #0C1618;
+  --line: rgba(237, 244, 241, 0.09);
+  --line-strong: rgba(237, 244, 241, 0.18);
+  --ink: #EDF4F1;
+  --ink-2: #B5C6BF;
+  --ink-3: #8A9C94;
+  --accent: #1FDC8A;
+  --on-accent: #03160D;
+  --accent-text: #1FDC8A;
+  --wordmark: #1FDC8A;
+}
+[data-palette="mint"][data-theme="light"] {
+  --bg: #F0F4F2;
+  --bg-2: #E6EDE9;
+  --surface: #FFFFFF;
+  --chassis-hi: #FFFFFF;
+  --chassis-lo: #EDF2EF;
+  --bezel: #0C1A13;
+  --screen: #FFFFFF;
+  --screen-nav: #F5F8F6;
+  --well: #E3EBE6;
+  --knob-hi: #FFFFFF;
+  --knob-lo: #D0DBD5;
+  --line: rgba(12, 26, 19, 0.1);
+  --line-strong: rgba(12, 26, 19, 0.2);
+  --ink: #0C1A13;
+  --ink-2: #3A4A42;
+  --ink-3: #54645C;
+  --accent: #1FDC8A;
+  --on-accent: #03160D;
+  --accent-text: #0B6B42;
+  --wordmark: #1FDC8A;
+}

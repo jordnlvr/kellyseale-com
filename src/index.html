@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en" data-palette="champagne" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{siteUrl}}">
+<meta name="author" content="{{name}}">
+<meta name="theme-color" content="#111111">
+<meta name="color-scheme" content="dark light">
+<meta property="og:type" content="profile">
+<meta property="og:site_name" content="kellyseale.com">
+<meta property="og:url" content="{{siteUrl}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:image" content="{{siteUrl}}assets/og-card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{ogAlt}}">
+<meta property="og:locale" content="en_US">
+<meta property="profile:first_name" content="Kelly">
+<meta property="profile:last_name" content="Seale">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{title}}">
+<meta name="twitter:description" content="{{description}}">
+<meta name="twitter:image" content="{{siteUrl}}assets/og-card.png">
+<meta name="twitter:image:alt" content="{{ogAlt}}">
+<link id="favicon" rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="preload" href="assets/fonts/public-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/newsreader-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  // Palette and mode before first paint (URL param, then saved choice, then champagne + dark). Also counts runtime errors for the self-check.
+  (function () {
+    var d = document.documentElement, p = null, t = null, n = 0;
+    try { var q = new URLSearchParams(location.search); p = q.get('palette'); t = q.get('theme'); } catch (e) { /* old browser */ }
+    try { p = p || localStorage.getItem('ks-palette'); t = t || localStorage.getItem('ks-theme'); } catch (e) { /* storage blocked */ }
+    if (/^(champagne|ember|safety|lime|mint)$/.test(p || '')) d.setAttribute('data-palette', p);
+    if (t === 'dark' || t === 'light') d.setAttribute('data-theme', t);
+    window.addEventListener('error', function () { n++; });
+    window.addEventListener('unhandledrejection', function () { n++; });
+    window.__ksErrors = function () { return n; };
+  })();
+</script>
+<link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="site.css">
+<script type="application/ld+json">{{jsonld}}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-gh" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.46-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.08.63-1.33-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.3 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></symbol>
+  <symbol id="i-in" viewBox="0 0 24 24"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.75h4V21H3V9.75Zm6.5 0h3.8v1.6h.06c.53-1 1.84-2.06 3.79-2.06 4.05 0 4.8 2.67 4.8 6.13V21h-4v-4.98c0-1.19-.02-2.72-1.66-2.72-1.66 0-1.91 1.3-1.91 2.63V21h-4V9.75Z"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 7 8.5-7"/></g></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></g></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></g></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path fill="currentColor" d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1Z"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m6-6-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M9 7h8v8"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-sq" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 10h16"/></g></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></g></symbol>
+  <symbol id="i-rerun" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></symbol>
+</svg>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#main" aria-label="kellyseale.com, back to top">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path class="m-br" d="M4 5H11V8.5H7.5V23.5H11V27H4V5Z"/><circle class="m-disc" cx="20" cy="16" r="8.5"/><circle cx="17" cy="13" r="6.2" fill="var(--bg)"/></svg>
+      <span>kellyseale.com</span>
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#work">Shipped work</a>
+      <a href="#lab">Local lab</a>
+      <a href="#builds">{{fromYear}}–{{toYear}}</a>{{writingNav}}
+      <a href="#contact">Contact</a>
+    </nav>
+    <div class="top-right">
+      <div class="pill swatches" role="group" aria-label="Colour palette">{{swatches}}</div>
+      <button class="icon-link m-cycle" type="button" data-act="palette" aria-label="Next colour palette"><span class="m-dot"></span></button>
+      <button class="icon-link m-cycle" type="button" data-act="theme" aria-label="Switch light or dark mode"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg></button>
+      <div class="pill mode" role="group" aria-label="Colour mode">
+        <button type="button" data-t="light" aria-pressed="false" aria-label="Light mode"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg></button>
+        <button type="button" data-t="dark" aria-pressed="true" aria-label="Dark mode"><svg class="ico" aria-hidden="true"><use href="#i-moon"/></svg></button>
+      </div>
+      <a class="icon-link" href="{{github}}" target="_blank" rel="noopener" aria-label="Kelly Seale on GitHub"><svg class="ico" aria-hidden="true"><use href="#i-gh"/></svg></a>
+    </div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap">
+    <div class="hero-copy">
+      <div class="hero-main">
+        <h1 id="hero-title">{{heroLine1}} <em>{{heroLine2}}</em></h1>
+        <p class="lede"><b>{{name}}</b> · {{headline}} at {{employer}}. Writing software since {{sinceYear}}.</p>
+      </div>
+      <div class="hero-aside">
+        <ul class="pillars">
+          <li>
+            <svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="none" stroke="currentColor" stroke-width="2"/><path d="M17 9.5 23.5 21h-13Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="17" cy="9.5" r="3.2" fill="currentColor"/><circle cx="10.5" cy="21" r="3.2" fill="currentColor"/><circle cx="23.5" cy="21" r="3.2" fill="currentColor"/></svg>
+            <b>Agent harnesses</b><span>{{productName}} &amp; multi-model crews</span>
+          </li>
+          <li>
+            <svg viewBox="0 0 34 34" aria-hidden="true"><rect x="4" y="5" width="4" height="25" rx="1" fill="currentColor"/><rect x="26" y="5" width="4" height="25" rx="1" fill="currentColor"/><rect x="4" y="9" width="26" height="4" rx="1" fill="currentColor"/><path d="m11.5 21 4 4 7.5-8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <b>Merge-time gates</b><span>ui-gate &amp; pr-proof-gate</span>
+          </li>
+          <li>
+            <svg viewBox="0 0 34 34" aria-hidden="true"><rect x="8" y="8" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="17" r="4.5" fill="currentColor"/><path d="M12 3v5M17 3v5M22 3v5M12 26v5M17 26v5M22 26v5M3 12h5M3 17h5M3 22h5M26 12h5M26 17h5M26 22h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <b>Local + frontier lab</b><span>{{labMemory}} AMD {{labPlatform}}</span>
+          </li>
+        </ul>
+        <div class="rule" aria-hidden="true"><svg viewBox="0 0 34 12"><path d="m2 1 5 5-5 5M13 1l5 5-5 5M24 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="reticle">
+          <div class="ret-box" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="12" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M3 18h30" stroke="currentColor" stroke-width="2.4"/><path d="M8 18a10 10 0 0 0 20 0Z" fill="currentColor"/></svg></div>
+          <div class="count"><b>{{shippedCount}}</b><span>shipped<br>systems</span></div>
+          <ul class="sys-list" aria-label="Shipped systems, open in the console">{{sysList}}</ul>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button class="tag-btn" type="button" id="explore">Explore systems</button>
+        <div class="cmd"><code translate="no">npx ui-gate</code><button class="copy" type="button" data-copy="npx ui-gate" aria-label="Copy npx ui-gate"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-done" aria-hidden="true"><use href="#i-check"/></svg></button></div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="device" id="device" role="region" aria-label="Systems console">
+        <div class="bezel">
+          <div class="screen">
+            <aside class="snav" aria-label="Systems">
+              <div class="snav-head"><i aria-hidden="true"></i>Systems</div>
+              <div class="snav-group">{{employer}}</div>
+              <ul id="snav-list">{{snavList}}</ul>
+              <div class="snav-foot">MIT tools are personal projects</div>
+            </aside>
+            <div class="panel" id="panel" aria-live="polite">{{panel}}</div>
+          </div>
+        </div>
+        <div class="deck">
+          <div class="lcd-col">
+            <div class="lcd" aria-hidden="true"><b id="lcd-year">{{toYear}}</b><span><i></i><span id="lcd-idx">1/{{systemCount}}</span></span></div>
+            <div class="grille" aria-hidden="true"></div>
+          </div>
+          <div class="fader">
+            <div class="fader-top"><label for="era">Builder eras</label><b id="era-out">{{currentEra}}</b></div>
+            <input id="era" type="range" min="{{fromYear}}" max="{{toYear}}" step="1" value="{{toYear}}" aria-valuetext="{{toYear}}">
+            <div class="ticks" aria-hidden="true">{{faderTicks}}</div>
+          </div>
+          <div class="btns">
+            <button class="hw" type="button" data-act="prev" aria-label="Previous system" title="Previous system"><svg class="ico" aria-hidden="true"><use href="#i-left"/></svg></button>
+            <button class="hw" type="button" data-act="next" aria-label="Next system" title="Next system"><svg class="ico" aria-hidden="true"><use href="#i-right"/></svg></button>
+            <button class="hw" type="button" data-act="theme" aria-label="Switch light or dark mode" title="Light or dark"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg></button>
+            <button class="hw" type="button" data-act="palette" aria-label="Next colour palette" title="Next palette"><span class="dot-ico"></span></button>
+          </div>
+          <div class="dial-wrap">
+            <div class="dial-pos" aria-hidden="true">{{dialDots}}</div>
+            <button class="dial" id="dial" type="button" role="slider" aria-label="Palette dial" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1" aria-valuetext="Champagne" title="Turn for the next palette"><span class="dial-knob"></span></button>
+          </div>
+        </div>
+      </div>
+      <div class="wordmark" data-word="kellyseale" aria-hidden="true"></div>
+    </div>
+  </div>
+</section>
+
+<section class="gate-band" id="self-check" aria-labelledby="gate-title">
+  <div class="wrap">
+    <div class="gate">
+      <div class="gate-title">
+        <h2 id="gate-title"><span class="led" id="gate-led" aria-hidden="true"></span>Live ui-gate self-check</h2>
+        <p>The checks ui-gate runs, run on this page in your browser.</p>
+      </div>
+      <div class="check" data-check="viewport"><span class="k"><span class="led" aria-hidden="true"></span>Viewport</span><span class="v">Checking…</span></div>
+      <div class="check" data-check="overflow"><span class="k"><span class="led" aria-hidden="true"></span>Overflow</span><span class="v">Checking…</span></div>
+      <div class="check" data-check="contrast"><span class="k"><span class="led" aria-hidden="true"></span>Active contrast</span><span class="v">Checking…</span></div>
+      <div class="check" data-check="taps"><span class="k"><span class="led" aria-hidden="true"></span>Tap targets</span><span class="v">Checking…</span></div>
+      <div class="check" data-check="errors"><span class="k"><span class="led" aria-hidden="true"></span>Runtime errors</span><span class="v">Checking…</span></div>
+      <div class="gate-act">
+        <button type="button" class="rerun" id="rerun"><svg class="ico" aria-hidden="true"><use href="#i-rerun"/></svg>Re-run check</button>
+        <span class="gate-when" id="gate-when" aria-live="polite">Runs when the page loads</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="work" aria-labelledby="work-title">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 class="sec" id="work-title">Shipped work</h2>
+      <p class="sec-note">{{workNote}}</p>
+    </div>
+    <p class="split-label">{{employer}}</p>
+    <article class="card concord">
+      <div>
+        <h3 translate="no">{{productName}}</h3>
+        <p>{{productIntro}}</p>
+        <p class="metric">{{productMetric}}</p>
+      </div>
+      <div class="concord-side">
+        <dl>
+          <dt>Built with</dt><dd>{{coBuilder}}</dd>
+          <dt>Works with</dt><dd>{{worksWith}}</dd>
+          <dt>AI agents</dt><dd translate="no">{{agents}}</dd>
+          <dt>Published</dt><dd>{{published}}</dd>
+        </dl>
+        <a class="btn-line" href="{{productUrl}}" target="_blank" rel="noopener">{{published}} <svg class="ico" aria-hidden="true"><use href="#i-ext"/></svg></a>
+      </div>
+    </article>
+
+    <p class="split-label">Personal open source <span>{{toolCountWord}} MIT-licensed tools</span></p>
+    <div class="tools">{{tools}}</div>
+  </div>
+</section>
+
+<section class="band" id="how" aria-labelledby="how-title">
+  <div class="wrap">
+    <div class="sec-head"><h2 class="sec" id="how-title">How I <em>work</em></h2></div>
+    <div class="principles">{{principles}}</div>
+  </div>
+</section>
+
+<section class="band" id="builds" aria-labelledby="builds-title">
+  <div class="wrap">
+    <div class="sec-head"><h2 class="sec" id="builds-title">Selected builds <em>since {{sinceYear}}</em></h2></div>
+    <div class="builds">
+      <div class="card">
+        <ol class="mile">{{milestones}}</ol>
+        <button class="roles-btn" id="roles-btn" type="button" aria-expanded="false" aria-controls="roles">All {{roleCount}} roles<svg class="ico" aria-hidden="true"><use href="#i-down"/></svg></button>
+        <ol class="roles" id="roles" hidden>{{roles}}</ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="lab" aria-labelledby="lab-title">
+  <div class="wrap">
+    <div class="sec-head"><h2 class="sec" id="lab-title">Personal AI <em>lab</em></h2></div>
+    <div class="card lab">
+      <p>{{labSummary}}</p>
+      <dl class="spec">
+        <div><dt>Memory</dt><dd>{{labMemory}}</dd></div>
+        <div><dt>Chip</dt><dd>{{labChip}}</dd></div>
+        <div><dt>Local inference</dt><dd>{{labRuntime}}</dd></div>
+        <div><dt>Tested on</dt><dd>{{labEvaluates}}</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+{{writing}}
+<section class="contact" id="contact" aria-labelledby="contact-title">
+  <div class="wrap">
+    <h2 class="sr-only" id="contact-title">Contact</h2>
+    <p>{{contactLine}}</p>
+    <div class="contact-links">
+      <a class="primary" href="mailto:{{email}}"><svg class="ico" aria-hidden="true"><use href="#i-mail"/></svg>{{email}}</a>
+      <a href="{{github}}" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-gh"/></svg>GitHub</a>
+      <a href="{{linkedin}}" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-in"/></svg>LinkedIn</a>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="wrap foot-wrap"><div class="foot"><span>{{name}} · Writing software since {{sinceYear}} · {{location}}</span><span>Open-source tools are personal MIT projects.</span></div></footer>
+<p class="sr-only" id="status" role="status"></p>
+
+<script type="application/json" id="ks-data">{{data}}</script>
+<script src="app.js" defer></script>
+</body>
+</html>

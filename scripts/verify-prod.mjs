@@ -1,0 +1,257 @@
+#!/usr/bin/env node
+// verify-prod: serves dist/ on loopback and checks the real page in Chromium.
+//   7 widths x 2 modes x 5 palettes: console errors, horizontal overflow, text contrast, clipped text,
+//   tap targets, self-hosted fonts loaded, third-party requests, and the live self-check strip's own verdict.
+//   Plus era view, deck interactions, persistence, transfer size and the review screenshots in dist-verify/.
+//
+//   node scripts/verify-prod.mjs
+import { createServer } from 'node:http';
+import { readFileSync, existsSync, mkdirSync, writeFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from './lib/playwright.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DIST = path.join(ROOT, 'dist');
+const OUT = path.join(ROOT, 'dist-verify');
+mkdirSync(OUT, { recursive: true });
+if (!existsSync(path.join(DIST, 'index.html'))) { console.error('verify-prod: dist/ is missing. Run node scripts/build.mjs first.'); process.exit(1); }
+
+// ---------- loopback static server ----------
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.xml': 'application/xml', '.txt': 'text/plain' };
+const server = createServer((req, res) => {
+  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (p.endsWith('/')) p += 'index.html';
+  const f = path.join(DIST, path.normalize(p).replace(/^([/\\])+/, ''));
+  if (!f.startsWith(DIST) || !existsSync(f) || statSync(f).isDirectory()) { res.writeHead(404); res.end('not found'); return; }
+  res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' });
+  res.end(readFileSync(f));
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const BASE = `http://127.0.0.1:${server.address().port}/`;
+
+const browser = await chromium.launch();
+const PALS = ['champagne', 'ember', 'safety', 'lime', 'mint'];
+const WIDTHS = [[1440, 900], [1366, 768], [1280, 800], [1024, 768], [768, 1024], [390, 844], [320, 640]];
+const issues = [];
+const thirdParty = new Set();
+
+async function open(width, height, q = '', opts = {}) {
+  const ctx = opts.ctx || await browser.newContext({ viewport: { width, height }, deviceScaleFactor: opts.dsf || 1, isMobile: width <= 430, hasTouch: width <= 430, reducedMotion: opts.motion ? 'no-preference' : 'reduce' });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('request', (r) => { const u = r.url(); if (!u.startsWith(BASE) && !u.startsWith('data:')) thirdParty.add(u); });
+  await page.goto(BASE + q, { waitUntil: 'networkidle' });
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => document.querySelectorAll('.reveal').forEach((e) => e.classList.add('in')));
+  await page.waitForTimeout(opts.motion ? 1200 : 350);
+  return { ctx, page, errors };
+}
+
+// In-page audit: every visible text node against its composited background, tap targets, clipping, overflow, fonts.
+const AUDIT = (minTap) => {
+  const parse = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return null; const p = m[1].split(/[\s,/]+/).filter(Boolean).map(parseFloat); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; };
+  const blend = (f, b) => { const a = f[3]; return [f[0] * a + b[0] * (1 - a), f[1] * a + b[1] * (1 - a), f[2] * a + b[2] * (1 - a), 1]; };
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const bgOf = (el) => { const layers = []; for (let n = el; n && n.nodeType === 1; n = n.parentElement) { const c = parse(getComputedStyle(n).backgroundColor); if (c && c[3] > 0) { layers.push(c); if (c[3] >= 1) break; } } let base = parse(getComputedStyle(document.body).backgroundColor) || [0, 0, 0, 1]; for (let i = layers.length - 1; i >= 0; i--) base = blend(layers[i], base); return base; };
+  const vis = (el) => { const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false; const s = getComputedStyle(el); return s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.05; };
+  let min = 99, fails = [], n = 0, tiny = [];
+  document.querySelectorAll('body *').forEach((el) => {
+    if (el.closest('.sr-only, [aria-hidden="true"], svg, script, style, .skip')) return;
+    let own = false; for (const c of el.childNodes) if (c.nodeType === 3 && c.textContent.trim()) { own = true; break; }
+    if (!own || !vis(el)) return;
+    const s = getComputedStyle(el); const fg = parse(s.color); if (!fg) return;
+    const bg = bgOf(el); const r = ratio(blend(fg, bg), bg); const size = parseFloat(s.fontSize), wt = +s.fontWeight;
+    if (size < 12.5) tiny.push(el.textContent.trim().slice(0, 30) + ' ' + size + 'px');
+    if (wt < 400) tiny.push('thin weight ' + wt + ': ' + el.textContent.trim().slice(0, 30));
+    const need = (size >= 24 || (size >= 18.66 && wt >= 700)) ? 3 : 4.5; n++; if (r < min) min = r;
+    if (r < need) fails.push({ text: el.textContent.trim().slice(0, 40), ratio: +r.toFixed(2) });
+  });
+  const ctrls = [...document.querySelectorAll('a[href], button, input, [role="slider"]')].filter((el) => vis(el) && !el.closest('.skip'));
+  const small = ctrls.filter((el) => { const r = el.getBoundingClientRect(); return r.width < minTap - 0.5 || r.height < minTap - 0.5; }).map((el) => (el.getAttribute('aria-label') || el.textContent.trim() || el.tagName).slice(0, 30));
+  const clipped = [...document.querySelectorAll('h1, h2, h3, p, dd, dt, li, button, a, .cmd code, .check .v, .lcd b, .fader-top b')]
+    .filter((e) => e.offsetParent && !e.closest('.snav ul, .sr-only') && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2) && getComputedStyle(e).overflow !== 'visible' && getComputedStyle(e).textOverflow !== 'ellipsis')
+    .map((e) => e.textContent.trim().slice(0, 40));
+  const ellipsed = [...document.querySelectorAll('.cmd code, .check .v, .fader-top b')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim());
+  const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+  const fontsOk = ['600 16px "Newsreader"', 'italic 500 16px "Newsreader"', '400 16px "Public Sans"', '600 16px "Public Sans"', '400 16px "JetBrains Mono"'].every((f) => document.fonts.check(f));
+  const loadedFaces = [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family} ${f.weight} ${f.style}`);
+  return { min: +min.toFixed(2), fails, n, taps: `${ctrls.length - small.length}/${ctrls.length}`, small, clipped, ellipsed, overflow, tiny, fontsOk, loadedFaces };
+};
+
+const out = { base: BASE, combos: 0, failing: 0, minContrast: 99, minWhere: '', taps: {}, consoleErrors: 0, maxOverflow: 0, strip: [], interactions: {}, transfer: {}, era: [] };
+
+// ---------- 1. matrix ----------
+for (const [w, h] of WIDTHS) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w <= 430, hasTouch: w <= 430, reducedMotion: 'reduce' });
+  for (const theme of ['dark', 'light']) {
+    for (const pal of PALS) {
+      const { page, errors } = await open(w, h, `?palette=${pal}&theme=${theme}`, { ctx });
+      const a = await page.evaluate(AUDIT, w <= 768 ? 44 : 24);
+      const strip = await page.evaluate(() => { const r = window.ksRunAudit(); return { overflow: r.overflow, contrastMin: r.contrastMin, fails: r.contrastFails.length, taps: r.taps.ok + '/' + r.taps.total, tapMin: r.taps.min, errors: r.errors, led: document.getElementById('gate-led').classList.contains('fail') ? 'fail' : 'pass' }; });
+      const tag = `${w} ${theme} ${pal}`;
+      out.combos++;
+      const bad = [];
+      if (errors.length) bad.push(`console: ${errors.join(' | ')}`);
+      if (a.overflow > 0) bad.push(`overflow ${a.overflow}px`);
+      if (a.fails.length) bad.push(`contrast ${JSON.stringify(a.fails.slice(0, 4))}`);
+      if (a.small.length) bad.push(`tap targets under ${w <= 768 ? 44 : 24}px: ${a.small.join(', ')}`);
+      if (a.clipped.length) bad.push(`clipped: ${a.clipped.join(' | ')}`);
+      if (a.ellipsed.length) bad.push(`truncated: ${a.ellipsed.join(' | ')}`);
+      if (a.tiny.length) bad.push(`small or thin text: ${a.tiny.slice(0, 4).join(' | ')}`);
+      if (!a.fontsOk) bad.push('self-hosted fonts not loaded');
+      if (strip.led !== 'pass') bad.push(`live strip says needs a look: ${JSON.stringify(strip)}`);
+      if (bad.length) { out.failing++; issues.push(`${tag}: ${bad.join('; ')}`); }
+      out.consoleErrors += errors.length;
+      out.maxOverflow = Math.max(out.maxOverflow, a.overflow);
+      if (a.min < out.minContrast) { out.minContrast = a.min; out.minWhere = tag; }
+      out.taps[w] = a.taps;
+      if (pal === 'champagne') out.strip.push(`${w} ${theme}: contrast ${strip.contrastMin}:1, taps ${strip.taps} (${strip.tapMin}px+), overflow ${strip.overflow}px, errors ${strip.errors}`);
+      if (w === 1440 && theme === 'dark' && pal === 'champagne') out.fontsLoaded = a.loadedFaces;
+      await page.close();
+    }
+  }
+  await ctx.close();
+}
+
+// ---------- 2. era view (fader) ----------
+for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
+  for (const theme of ['dark', 'light']) {
+    const { ctx, page, errors } = await open(w, h, `?palette=mint&theme=${theme}`);
+    for (const y of [1994, 2000, 2012, 2017, 2026]) {
+      await page.$eval('#era', (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, y);
+      const a = await page.evaluate(AUDIT, w <= 768 ? 44 : 24);
+      const txt = await page.$eval('#panel', (el) => el.innerText.replace(/\s+/g, ' ').slice(0, 90));
+      if (a.fails.length || a.overflow || a.clipped.length || errors.length) issues.push(`era ${w} ${theme} ${y}: ${JSON.stringify({ fails: a.fails, overflow: a.overflow, clipped: a.clipped, errors })}`);
+      if (w === 1440 && theme === 'dark') out.era.push(`${y}: ${txt}`);
+    }
+    await ctx.close();
+  }
+}
+
+// ---------- 3. interactions ----------
+{
+  const { ctx, page, errors } = await open(1440, 900, '', { motion: true });
+  const I = out.interactions;
+  const st = () => page.evaluate(() => window.ksDeck.state);
+  // Default boot: champagne + dark.
+  I.defaults = await page.evaluate(() => [document.documentElement.dataset.palette, document.documentElement.dataset.theme].join(' + '));
+  // Dial: 6 clicks walk the 5 palettes and keep turning forward.
+  const seen = [];
+  for (let i = 0; i < 6; i++) { await page.click('#dial'); seen.push((await st()).palette); }
+  I.dial = seen.join(' > ') + ` (knob ${(await st()).turns * 72}deg)`;
+  if (seen.join() !== 'ember,safety,lime,mint,champagne,ember') issues.push(`dial order wrong: ${seen}`);
+  await page.focus('#dial'); await page.keyboard.press('ArrowLeft'); I.dialKeyLeft = (await st()).palette;
+  await page.keyboard.press('End'); I.dialEnd = (await st()).palette;
+  await page.keyboard.press('Home'); I.dialHome = (await st()).palette;
+  if (I.dialKeyLeft !== 'champagne' || I.dialEnd !== 'mint' || I.dialHome !== 'champagne') issues.push(`dial keys wrong: ${I.dialKeyLeft} ${I.dialEnd} ${I.dialHome}`);
+  // The strip re-runs itself after a palette change.
+  const before = await page.$eval('#gate-when', (e) => e.textContent);
+  await page.click('.swatch[data-p="safety"]');
+  await page.waitForTimeout(1500);
+  const after = await page.$eval('#gate-when', (e) => e.textContent);
+  I.stripAfterPalette = after;
+  const auditPal = await page.evaluate(() => window.__ksAudit && window.__ksAudit.palette);
+  if (auditPal !== 'safety' || !/All 5 passed/.test(after)) issues.push(`strip did not re-run on palette change: ${before} -> ${after} (${auditPal})`);
+  // Theme toggle from the hardware button, strip re-runs in light mode.
+  await page.click('.hw[data-act="theme"]'); await page.waitForTimeout(1500);
+  I.themeButton = (await st()).theme;
+  I.stripAfterTheme = await page.evaluate(() => `${window.__ksAudit.theme} ${window.__ksAudit.contrastMin}:1`);
+  if (I.themeButton !== 'light' || !/^light/.test(I.stripAfterTheme)) issues.push(`theme toggle or strip re-run failed: ${I.themeButton} ${I.stripAfterTheme}`);
+  // Re-run button.
+  await page.click('#rerun'); await page.waitForTimeout(900);
+  I.rerun = await page.$eval('#gate-when', (e) => e.textContent);
+  // Persistence across reload.
+  await page.reload({ waitUntil: 'networkidle' });
+  I.persisted = await page.evaluate(() => [document.documentElement.dataset.palette, document.documentElement.dataset.theme].join(' + '));
+  if (I.persisted !== 'safety + light') issues.push(`persistence failed: ${I.persisted}`);
+  // Systems: arrow keys from the page, prev/next buttons, wraparound, hero list.
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+  I.arrowKeys = (await st()).sys;
+  await page.click('.hw[data-act="prev"]'); await page.click('.hw[data-act="prev"]'); await page.click('.hw[data-act="prev"]');
+  I.prevWrap = (await st()).sys;
+  if (I.arrowKeys !== 2 || I.prevWrap !== 7) issues.push(`system stepping wrong: keys ${I.arrowKeys}, wrap ${I.prevWrap}`);
+  await page.click('.sys-list button[data-sys="4"]'); I.heroPick = (await page.$eval('#panel h2', (e) => e.textContent));
+  // Concord2 panel: agents strip and Marketplace button fill the bottom.
+  await page.click('.snav button[data-sys="0"]');
+  I.concordWell = await page.$eval('#panel', (p) => { const w = p.querySelector('.p-well'); const pr = p.getBoundingClientRect(), wr = w.getBoundingClientRect(); return { agents: w.querySelector('ul').innerText.replace(/\s+/g, ' '), button: w.querySelector('.p-btn').textContent.trim(), gapBelowPx: Math.round(pr.bottom - wr.bottom) }; });
+  // Fader: keyboard Home/End and pointer.
+  await page.focus('#era'); await page.keyboard.press('Home'); I.faderHome = (await st()).year;
+  for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowRight');
+  I.fader7 = (await st()).year;
+  await page.keyboard.press('End'); I.faderEnd = (await st()).year;
+  if (I.faderHome !== 1994 || I.fader7 !== 2001 || I.faderEnd !== 2026) issues.push(`fader wrong: ${I.faderHome} ${I.fader7} ${I.faderEnd}`);
+  // Explore focuses the console.
+  await page.click('#explore'); I.exploreFocus = await page.evaluate(() => !!document.activeElement.closest('#device'));
+  // Copy.
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE.slice(0, -1) });
+  await page.click('.cta-row .copy'); await page.waitForTimeout(150);
+  I.copy = await page.$eval('#status', (e) => e.textContent);
+  // Roles toggle.
+  await page.click('#roles-btn'); I.rolesShown = await page.$$eval('#roles li', (l) => l.length);
+  // Skip link and keyboard order.
+  await page.goto(BASE, { waitUntil: 'networkidle' }); await page.keyboard.press('Tab');
+  I.firstTab = await page.evaluate(() => document.activeElement.textContent.trim());
+  if (errors.length) issues.push(`interaction console errors: ${errors.join(' | ')}`);
+  await ctx.close();
+}
+
+// ---------- 4. transfer size (first load, uncompressed bytes from the loopback server) ----------
+{
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  const sizes = [];
+  page.on('response', async (r) => { try { const b = await r.body(); sizes.push([r.url().replace(BASE, '/'), b.length]); } catch { /* redirects */ } });
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(500);
+  const total = sizes.reduce((n, s) => n + s[1], 0);
+  out.transfer = { requests: sizes.length, kb: +(total / 1024).toFixed(1), files: sizes.map(([u, b]) => `${u} ${(b / 1024).toFixed(1)}KB`) };
+  await ctx.close();
+}
+
+// ---------- 5. screenshots for review ----------
+async function shot(name, w, h, q, opts = {}) {
+  const { ctx, page } = await open(w, h, q, { dsf: opts.dsf || 1, motion: false });
+  if (opts.era) { await page.$eval('#era', (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, opts.era); }
+  if (opts.sys != null) await page.click(`.snav button[data-sys="${opts.sys}"]`);
+  await page.evaluate(() => window.ksRunAudit());
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: path.join(OUT, name), fullPage: !!opts.full });
+  await ctx.close();
+}
+await shot('prod-champagne-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark');
+await shot('prod-champagne-light-1440.png', 1440, 900, '?palette=champagne&theme=light');
+await shot('prod-safety-dark-1440.png', 1440, 900, '?palette=safety&theme=dark');
+await shot('prod-mobile-390.png', 390, 844, '?palette=champagne&theme=dark', { dsf: 2 });
+await shot('prod-dark-full.png', 1440, 900, '?palette=champagne&theme=dark', { full: true });
+await shot('extra-light-full.png', 1440, 900, '?palette=ember&theme=light', { full: true });
+await shot('extra-1280.png', 1280, 800, '?palette=lime&theme=dark');
+await shot('extra-1024.png', 1024, 768, '?palette=champagne&theme=dark', { full: true });
+await shot('extra-768.png', 768, 1024, '?palette=mint&theme=light', { full: true });
+await shot('extra-390-full.png', 390, 844, '?palette=champagne&theme=dark', { full: true });
+await shot('extra-320.png', 320, 640, '?palette=safety&theme=light', { full: true });
+await shot('extra-era-mint-1440.png', 1440, 900, '?palette=mint&theme=dark', { era: 2017 });
+await shot('extra-lab-lime-light-1440.png', 1440, 900, '?palette=lime&theme=light', { sys: 7 });
+
+await browser.close();
+server.close();
+
+out.thirdPartyRequests = [...thirdParty];
+out.issues = issues;
+writeFileSync(path.join(OUT, 'verify-result.json'), JSON.stringify(out, null, 1));
+console.log(`verify-prod: ${out.combos} combos (7 widths x 2 modes x 5 palettes), ${out.failing} failing`);
+console.log(`  console errors ${out.consoleErrors} · max overflow ${out.maxOverflow}px · lowest text contrast ${out.minContrast}:1 (${out.minWhere})`);
+console.log(`  tap targets ${Object.entries(out.taps).map(([w, t]) => `${w}:${t}`).join(' ')}`);
+console.log(`  third-party requests ${out.thirdPartyRequests.length} · first load ${out.transfer.kb} KB in ${out.transfer.requests} requests`);
+console.log(`  fonts loaded: ${(out.fontsLoaded || []).join(', ')}`);
+console.log(`  interactions ${JSON.stringify(out.interactions)}`);
+console.log(`  live strip ${out.strip.join(' | ')}`);
+if (issues.length || out.thirdPartyRequests.length) {
+  console.error(`verify-prod: FAIL (${issues.length} issues, ${out.thirdPartyRequests.length} third-party)\n- ${[...issues, ...out.thirdPartyRequests].join('\n- ')}`);
+  process.exit(1);
+}
+console.log('verify-prod: PASS');

@@ -1,0 +1,65 @@
+name: Build, gate, deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Pre-renders dist/ from data/profile.public.json, runs the Policy & Confidentiality Gate
+      # and the transfer budget. Any hit fails the job before anything is published.
+      - name: Build and policy gate
+        run: node scripts/build.mjs
+
+      # Desktop and mobile, light and dark, against the built files. Warnings fail too.
+      - name: Install ui-gate and Chromium
+        run: |
+          npm install --no-save --no-package-lock ui-gate@0.2.1
+          npx playwright install --with-deps chromium
+
+      - name: ui-gate (4 views, fail on warn)
+        run: npx ui-gate --serve dist --fail-on-warn --wait-ms 600 --out ui-gate-out
+
+      - name: Keep the ui-gate report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-gate-report
+          path: ui-gate-out
+          if-no-files-found: ignore
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: dist
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,15 @@
+{
+  "name": "kellyseale-com",
+  "private": true,
+  "description": "kellyseale.com: a static, self-hosted personal site built from an allowlisted JSON projection.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "sync": "node scripts/sync-facts.mjs",
+    "og": "node scripts/render-og.mjs",
+    "build": "node scripts/build.mjs",
+    "gate": "npx --yes ui-gate@0.2.1 --serve dist --fail-on-warn --wait-ms 600",
+    "verify": "node scripts/verify-prod.mjs"
+  }
+}

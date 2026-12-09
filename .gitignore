@@ -1,0 +1,21 @@
+# Private working material: never published
+research/
+concepts/
+dist-verify/
+brief-*.md
+HANDOFF.md
+.policy.local.json
+
+# Build output (GitHub Actions builds dist/ on every push)
+dist/
+ui-gate-out/
+
+# Tooling and OS noise
+node_modules/
+.playwright-cli/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.bak*
+.env
+.env.*
