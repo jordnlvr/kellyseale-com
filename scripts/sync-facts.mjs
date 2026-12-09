@@ -179,7 +179,7 @@ async function main() {
     const list = (v, n) => Array.isArray(v) && v.length === n && v.every(s);
     need(s(c.name) && s(c.deckMeta) && s(c.provenance) && s(c.summary) && s(c.highlight) && s(c.intro) && s(c.builderNote) && s(c.linkLabel),
       `${project.id} needs approved name, deck meta, provenance, summary, highlight, intro, builder note and link label`);
-    need(list(c.tags, 2) && list(c.forPlayers, 3) && list(c.forDirectors, 3), `${project.id} needs two tags and three player and three director points`);
+    need((list(c.tags, 1) || list(c.tags, 2)) && list(c.forPlayers, 3) && list(c.forDirectors, 3), `${project.id} needs one or two tags and three player and three director points`);
     need(Array.isArray(c.highlights) && c.highlights.length === 3 && c.highlights.every((h) => s(h?.title) && s(h?.body)), `${project.id} needs three highlights with a title and body`);
     const pf = c.proof;
     need(pf && /^assets\/proof-[a-z0-9-]+\.(jpg|jpeg|png|webp)$/.test(pf.src || '') && Number.isInteger(pf.width) && Number.isInteger(pf.height) && typeof pf.alt === 'string' && pf.alt.length >= 30,
@@ -227,6 +227,8 @@ async function main() {
       need(checks.length >= 2, `${project.id} needs at least two approved checks`);
       // Console screen copy: one short line, and an optional on-click screenshot under assets/console-*.jpg.
       if (c?.deckLine != null) need(typeof c.deckLine === 'string' && c.deckLine.length >= 20 && c.deckLine.length <= 90, `${project.id} deckLine must be 20 to 90 characters`);
+      // One readable proof point under the console screenshot, so nobody has to zoom into the image to get it.
+      if (c?.takeaway != null) need(typeof c.takeaway === 'string' && c.takeaway.length >= 20 && c.takeaway.length <= 90 && (c.consoleShot || c.proof), `${project.id} takeaway must be 20 to 90 characters and sit under a screenshot`);
       const cs = c?.consoleShot;
       if (cs) need(/^assets\/console-[a-z0-9-]+\.jpg$/.test(cs.src || '') && Number.isInteger(cs.width) && Number.isInteger(cs.height) && typeof cs.alt === 'string' && cs.alt.length >= 30, `${project.id} console screenshot needs an assets/console-*.jpg src, integer width and height, and descriptive alt text`);
       // Optional proof screenshot: a real report image under src/assets/proof-*, sized, with descriptive alt text.
@@ -251,6 +253,7 @@ async function main() {
         checks,
         ...(pf && { proof: { src: pf.src, width: pf.width, height: pf.height, alt: pf.alt } }),
         ...(c?.deckLine && { deckLine: c.deckLine }),
+        ...(c?.takeaway && { takeaway: c.takeaway }),
         ...(cs && { consoleShot: { src: cs.src, width: cs.width, height: cs.height, alt: cs.alt } }),
       };
     };

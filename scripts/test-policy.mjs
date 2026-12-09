@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { formatHits, scanText, unlistedPdfFiles } from './policy.mjs';
 import { verifyApprovedPdf } from './sync-facts.mjs';
-import { MEDIA_ALLOWLIST, resolveAsset, resolveApprovedPdf, resolveMedia } from './lib/asset-paths.mjs';
+import { CONTENT_RULES, MEDIA_ALLOWLIST, resolveAsset, resolveApprovedPdf, resolveMedia } from './lib/asset-paths.mjs';
 import { buildReceipt, verifyReceipt } from './lib/prepublish-receipt.mjs';
 import { concordAdoption, concordFigure, countFigure, figureProblems } from './lib/metric.mjs';
 import { validatePortfolioManifest } from './lib/portfolio-manifest.mjs';
@@ -191,7 +191,7 @@ test('unsafe, linked or unlisted asset paths are rejected before any write', () 
   const src = path.join(site, 'src');
   const dist = path.join(site, 'dist');
   mkdirSync(path.join(src, 'assets', 'resume'), { recursive: true });
-  writeFileSync(path.join(src, 'assets', 'rig.jpg'), 'jpg');
+  writeFileSync(path.join(src, 'assets', 'rig.jpg'), Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0xFF, 0xD9]));
   writeFileSync(path.join(src, 'assets', 'resume', 'brief.pdf'), '%PDF-');
   writeFileSync(path.join(src, 'assets', 'resume', 'extra.pdf'), '%PDF-');
   writeFileSync(path.join(site, 'outside.jpg'), 'private');
@@ -487,7 +487,7 @@ test('on-click media: only the allowlisted tour MP4 + VTT and assets/console-*.j
   const dist = path.join(site, 'dist');
   const a = (rel, bytes) => { const f = path.join(src, ...rel.split('/')); mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, bytes); };
   const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(32)]);
-  const jpg = Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.alloc(64)]);
+  const jpg = Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.alloc(64), Buffer.from([0xFF, 0xD9])]);
   a('assets/leaguemanage-tour.mp4', mp4);
   a('assets/leaguemanage-tour.vtt', 'WEBVTT\n\n1\n00:00:00.000 --> 00:00:01.000\nHello\n');
   a('assets/console-demo.jpg', jpg);
@@ -507,7 +507,7 @@ test('on-click media: only the allowlisted tour MP4 + VTT and assets/console-*.j
     ['assets/../escape.mp4', /not a safe relative POSIX path/], ['../escape.mp4', /not a safe relative POSIX path/], ['/assets/leaguemanage-tour.mp4', /not a safe relative POSIX path/],
     ['assets/leaguemanage-tour.mp4?x=1', /not a safe relative POSIX path/], ['assets\\leaguemanage-tour.vtt', /not a safe relative POSIX path/],
     ['assets/other-tour.mp4', /not on the explicit allowlist/], ['assets/fake.vtt', /not on the explicit allowlist/], ['assets/proof-x.jpg', /extension not allowed/],
-    ['assets/console-demo.png', /extension not allowed/], ['assets/console-fake.jpg', /content does not match/], ['assets/console-huge.jpg', /media over/],
+    ['assets/console-demo.png', /extension not allowed/], ['assets/console-fake.jpg', /content does not match/], ['assets/console-huge.jpg', /over the 81920-byte cap/],
     ['assets/console-missing.jpg', /source missing/], ['other/leaguemanage-tour.mp4', /outside assets\//], ['', /not a short string/], [null, /not a short string/],
   ];
   for (const [rel, why] of bad) assert.throws(() => resolveMedia(rel, opts), why, String(rel));
@@ -550,7 +550,7 @@ test('build.mjs rejects a traversal, unlisted or disguised tour video and a non-
   writeFileSync(path.join(disguised, 'src', 'assets', 'leaguemanage-tour.mp4'), 'not a video');
   const run = runBuild(disguised);
   assert.equal(run.status, 1);
-  assert.match(run.stderr, /unsafe asset path \(media content does not match its extension\)/);
+  assert.match(run.stderr, /unsafe asset path \(content does not match its extension\)/);
   assert.ok(run.untouched);
 });
 
@@ -570,14 +570,129 @@ test('the built page ships the tour and console screenshots as on-click files on
   assert.doesNotMatch(markup, /assets\/console-/, 'console screenshots are not in the initial DOM');
   assert.match(markup, /data-tour="assets\/leaguemanage-tour\.mp4" data-vtt="assets\/leaguemanage-tour\.vtt"/);
   assert.match(markup, new RegExp(`<a class="btn-line" href="${c.clubHub.url.replace(/[.]/g, '\\.')}" target="_blank" rel="noopener">Live Club Hub`));
-  assert.match(run.stdout, /first load \d+\.\d KB raw/);
-  const kb = +/first load (\d+\.\d) KB raw/.exec(run.stdout)[1];
-  assert.ok(kb <= 450, `first load ${kb} KB`);
+  assert.match(run.stdout, /cold load \d+\.\d KB raw \(\d+ files, 0 exclusions\)/);
+  const kb = +/cold load (\d+\.\d) KB raw/.exec(run.stdout)[1];
+  assert.ok(kb <= 512, `cold load ${kb} KB`);
+  // Shipped CSS and JS are the exact source bytes: no stripper, no minifier.
+  const srcOf = (f) => readFileSync(path.join(REPO, 'src', f));
+  for (const f of ['site.css', 'themes.css']) assert.ok(readFileSync(path.join(dir, 'dist', f)).equals(srcOf(f)), `${f} shipped modified`);
+  assert.ok(readFileSync(path.join(dir, 'dist', 'app.js')).equals(Buffer.concat([srcOf('render.js'), Buffer.from('\n'), srcOf('app.js')])), 'app.js shipped modified');
   const proof = JSON.parse(readFileSync(path.join(dir, 'dist', 'proof.json'), 'utf8'));
   assert.equal(proof.commercialProducts[0].clubHubUrl, 'https://league-manage-production.up.railway.app/');
   assert.deepEqual(proof.commercialProducts[0].tour, { video: '/assets/leaguemanage-tour.mp4', captions: '/assets/leaguemanage-tour.vtt', seconds: 44 });
   // The captions are policy-scanned like every other text file in dist/.
   assert.deepEqual(scanText(readFileSync(path.join(dir, 'dist', 'assets', 'leaguemanage-tour.vtt'), 'utf8')), []);
+});
+
+// ---------- v3.3: no silent mutation of shipped CSS/JS, and full pre-write content validation ----------
+test('CSS and JS ship byte-for-byte: comment-shaped template-literal lines, CSS data URLs and calc() tokens survive', () => {
+  const dir = siteCopy('no-strip');
+  const js = path.join(dir, 'src', 'app.js'), css = path.join(dir, 'src', 'site.css');
+  // The exact shapes the old regex stripper mangled: a multiline template literal with comment-like and indented lines,
+  // a quoted SVG data URL containing a CSS comment, and a calc() whose tokens a comment separates.
+  const jsProbe = '\nwindow.__ksProbe = `line one\n  // not a comment\n    /* nor this */\n  indented`;\n';
+  const cssProbe = '\n.ks-probe { background-image: url("data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\'>/*keep*/</svg>"); width: calc(1/**/px + 2px); }\n';
+  writeFileSync(js, readFileSync(js, 'utf8') + jsProbe);
+  writeFileSync(css, readFileSync(css, 'utf8') + cssProbe);
+  const run = runBuild(dir);
+  assert.equal(run.status, 0, run.stderr);
+  assert.ok(readFileSync(path.join(dir, 'dist', 'site.css')).equals(readFileSync(css)), 'site.css changed in dist/');
+  const built = readFileSync(path.join(dir, 'dist', 'app.js'), 'utf8');
+  assert.equal(built, readFileSync(path.join(dir, 'src', 'render.js'), 'utf8') + '\n' + readFileSync(js, 'utf8'));
+  assert.ok(built.includes(jsProbe) && readFileSync(path.join(dir, 'dist', 'site.css'), 'utf8').includes(cssProbe));
+  assert.match(run.stdout, /CSS\/JS shipped unmodified · node --check PASS/);
+});
+
+test('build.mjs fails on a JS syntax error in the shipped bundle and removes dist/', () => {
+  const dir = siteCopy('js-syntax');
+  // render.js is evaluated first by build.mjs, so break app.js only: valid enough to load as text, invalid to parse.
+  writeFileSync(path.join(dir, 'src', 'app.js'), readFileSync(path.join(dir, 'src', 'app.js'), 'utf8') + '\nconst = ;\n');
+  const run = runBuild(dir);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /dist\/app\.js fails node --check/);
+  assert.equal(existsSync(path.join(dir, 'dist')), false);
+});
+
+test('content rules: JPEG SOI+EOI, PNG signature, WOFF2, and a size cap checked from lstat before any read', () => {
+  const site = path.join(root, 'content-site');
+  const src = path.join(site, 'src'), dist = path.join(site, 'dist');
+  const put = (rel, bytes) => { const f = path.join(src, ...rel.split('/')); mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, bytes); };
+  const soi = Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), eoi = Buffer.from([0xFF, 0xD9]);
+  const png = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13]);
+  put('assets/proof-ok.jpg', Buffer.concat([soi, Buffer.alloc(32), eoi]));
+  put('assets/proof-magic.jpg', Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(32), eoi]));
+  put('assets/proof-truncated.jpg', Buffer.concat([soi, Buffer.alloc(32)]));
+  put('assets/proof-huge.jpg', Buffer.concat([soi, Buffer.alloc(200 * 1024), eoi]));
+  put('assets/og-ok.png', png);
+  put('assets/og-bad.png', Buffer.concat([soi, Buffer.alloc(8), eoi]));
+  put('assets/fonts/x.woff2', Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(60)]));
+  put('assets/fonts/y.woff2', Buffer.concat([Buffer.from('wOFF'), Buffer.alloc(60)]));
+  const img = { srcDir: src, distDir: dist, prefix: 'assets/', extensions: ['.jpg', '.png'] };
+  const fonts = { srcDir: src, distDir: dist, prefix: 'assets/fonts/', extensions: ['.woff2'] };
+  assert.equal(resolveAsset('assets/proof-ok.jpg', img).bytes.length, 38);
+  assert.equal(resolveAsset('assets/og-ok.png', img).bytes.length, png.length);
+  assert.equal(resolveAsset('assets/fonts/x.woff2', fonts).bytes.length, 64);
+  assert.throws(() => resolveAsset('assets/proof-magic.jpg', img), /unsafe asset path \(content does not match its extension\)/);
+  assert.throws(() => resolveAsset('assets/proof-truncated.jpg', img), /unsafe asset path \(content does not match its extension\)/);
+  assert.throws(() => resolveAsset('assets/proof-huge.jpg', img), /unsafe asset path \(over the 81920-byte cap\)/);
+  assert.throws(() => resolveAsset('assets/og-bad.png', img), /unsafe asset path \(content does not match its extension\)/);
+  assert.throws(() => resolveAsset('assets/fonts/y.woff2', fonts), /unsafe asset path \(content does not match its extension\)/);
+  assert.deepEqual(Object.keys(CONTENT_RULES).sort(), ['.jpeg', '.jpg', '.mp4', '.pdf', '.png', '.txt', '.vtt', '.webp', '.woff2']);
+  assert.equal(CONTENT_RULES['.mp4'].maxBytes, 4 * 1024 * 1024);
+  assert.equal(CONTENT_RULES['.vtt'].maxBytes, 64 * 1024);
+  assert.equal(CONTENT_RULES['.pdf'].maxBytes, 120000);
+  assert.equal(existsSync(dist), false);
+});
+
+test('build.mjs rejects a fake, truncated or oversized proof-*.jpg, a bad rig/portrait JPEG, OG PNG or font before dist/ is touched', () => {
+  const original = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
+  const proofRel = original.projects.find((p) => p.proof).proof.src;
+  const real = readFileSync(path.join(REPO, 'src', ...proofRel.split('/')));
+  const soi = real.subarray(0, 4), eoi = Buffer.from([0xFF, 0xD9]);
+  const cases = [
+    ['proof-fake', proofRel, Buffer.concat([Buffer.from('<html>not a jpeg</html>'), eoi]), /unsafe asset path \(content does not match its extension\)/],
+    ['proof-truncated', proofRel, real.subarray(0, real.length - 2), /unsafe asset path \(content does not match its extension\)/],
+    ['proof-oversized', proofRel, Buffer.concat([soi, Buffer.alloc(90 * 1024), eoi]), /unsafe asset path \(over the 81920-byte cap\)/],
+    ['commercial-fake', original.commercial[0].proof.src, Buffer.from('GIF89a....'), /unsafe asset path \(content does not match its extension\)/],
+    ['rig-fake', original.lab.image.src, Buffer.from('not a jpeg'), /unsafe asset path \(content does not match its extension\)/],
+    ['portrait-oversized', original.aboutPortrait.src, Buffer.concat([soi, Buffer.alloc(100 * 1024), eoi]), /unsafe asset path \(over the 81920-byte cap\)/],
+    ['og-fake', 'assets/og-card.png', Buffer.concat([soi, Buffer.alloc(16), eoi]), /unsafe asset path \(content does not match its extension\)/],
+    ['font-fake', 'assets/fonts/public-sans-latin-400-normal.woff2', Buffer.from('<svg/>'), /unsafe asset path \(content does not match its extension\)/],
+  ];
+  for (const [name, rel, bytes, expected] of cases) {
+    const dir = siteCopy(name);
+    writeFileSync(path.join(dir, 'src', ...rel.split('/')), bytes);
+    const run = runBuild(dir);
+    assert.equal(run.status, 1, name);
+    assert.match(run.stderr, expected, name);
+    assert.match(run.stderr, /stopped before writing anything/, name);
+    assert.ok(run.untouched, `${name}: dist/ was touched`);
+    assert.equal(existsSync(path.join(dir, 'dist', 'assets')), false, name);
+  }
+});
+
+test('a tampered source PDF with a re-issued receipt still fails full pre-write inspection before dist/ is touched', () => {
+  const original = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
+  const pdfRel = original.resumePdf.path.slice(1);
+  const realPdf = readFileSync(path.join(REPO, 'src', ...pdfRel.split('/')));
+  // The attacker controls both the PDF bytes and the digests, so only the content inspection can stop these.
+  const cases = [
+    ['pdf-swapped', makePdf({ lines: ['Kelly Seale', 'A different brief'] }), /missing PDF text anchor/],
+    ['pdf-hidden-link', makePdf({ lines: original.resumePdf.pageAnchors[0], link: 'https://example.com/private' }), /unapproved PDF link target/],
+    ['pdf-oversized', Buffer.concat([realPdf, Buffer.from('%' + 'x'.repeat(40000) + '\n')]), /unsafe asset path \(over the 120000-byte cap\)/],
+    ['pdf-signature', Buffer.concat([Buffer.from('<html>'), realPdf]), /unsafe asset path \(content does not match its extension\)/],
+  ];
+  for (const [name, bytes, expected] of cases) {
+    const dir = siteCopy(name);
+    writeFileSync(path.join(dir, 'src', ...pdfRel.split('/')), bytes);
+    reissue(dir, { ...original, resumePdf: { ...original.resumePdf, sha256: createHash('sha256').update(bytes).digest('hex') } });
+    assert.doesNotThrow(() => verifyReceipt(dir), `${name}: receipt should match the tampered bytes`);
+    const run = runBuild(dir);
+    assert.equal(run.status, 1, name);
+    assert.match(run.stderr, expected, name);
+    assert.match(run.stderr, /stopped before writing anything/, name);
+    assert.ok(run.untouched, `${name}: dist/ was touched`);
+  }
 });
 
 test.after(() => rmSync(root, { recursive: true, force: true }));

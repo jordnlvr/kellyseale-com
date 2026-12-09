@@ -174,6 +174,7 @@ h1 em { display: block; font-style: italic; font-weight: 500; }
 .p-cmd .cmd code { font-size: 13px; white-space: normal; line-height: 1.35; padding: 4px 0; }
 .p-cmd .cmd .tok, .tool .cmd .tok { white-space: nowrap; }
 .p-cmd .cmd .tok.long { white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 561px) { .p-cmd .cmd .tok.long { white-space: nowrap; overflow-wrap: normal; } }
 .p-acts { display: flex; flex-direction: column; gap: 6px; flex: none; }
 .p-acts .p-btn { justify-content: center; min-height: 40px; }
 .p-btn.alt { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong); }
@@ -313,7 +314,6 @@ h2.sec em { font-style: italic; font-weight: 500; }
 .lm-prov { margin: 6px 0 0; color: var(--ink-2); font-size: 15px; line-height: 1.5; text-wrap: pretty; }
 .lm-tags { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex: none; }
 .lm-tags li { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-strong); background-color: var(--well); font: 500 13px/1 var(--mono); color: var(--ink-2); white-space: nowrap; }
-.lm-tags li:first-child::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-text) 22%, transparent); }
 .lm-shot { display: block; margin-top: 24px; padding: 6px; border-radius: 12px; background: var(--bezel); box-shadow: inset 0 2px 5px rgba(0, 0, 0, .75), 0 1px 0 var(--rim-hi); }
 .lm-shot img { display: block; width: 100%; height: auto; border-radius: 7px; background: #0E0E0D; transition: opacity .2s ease; }
 .lm-shot:hover img { opacity: .94; }
@@ -740,15 +740,25 @@ h2.sec em { font-style: italic; font-weight: 500; }
 a.p-stage:hover .p-frame > img { opacity: .94; transform: scale(1.012); }
 a.p-stage:focus-visible { outline: none; }
 a.p-stage:focus-visible .p-frame { outline: 2px solid var(--accent); outline-offset: 2px; }
-.p-stage + .p-cmd, .p-stage + .p-well { margin-top: 0; padding-top: 12px; }
+.p-stage + .p-well, .p-fig + .p-cmd, .p-fig + .p-well { margin-top: 0; padding-top: 12px; }
+/* Screenshot + its one readable takeaway: a figure whose caption sits right under the frame, never over the image. */
+.p-fig { flex: 1 1 0; min-height: 0; margin: 12px 0 0; display: flex; flex-direction: column; align-items: center; gap: 9px; }
+.p-fig > .p-stage { margin: 0; align-self: stretch; }
+.p-cap { flex: none; display: block; max-width: 100%; margin: 0; padding: 0 4px; font-size: 13px; font-weight: 500; line-height: 1.4; color: var(--ink); text-align: center; text-wrap: balance; }
+.p-cap .dot { display: inline-block; width: 6px; height: 6px; margin: 0 9px 0 3px; vertical-align: .14em; border-radius: 50%; background: var(--accent-text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-text) 20%, transparent); }
 /* Command, then the repo (and live site): one row when it fits; otherwise the buttons take their own full-width row. */
-.p-stage ~ .p-cmd { flex-wrap: wrap; }
-.p-stage ~ .p-cmd .cmd, .p-stage ~ .p-cmd .p-plugins { flex: 999 1 240px; align-self: stretch; }
-.p-stage ~ .p-cmd .p-acts { flex: 1 0 auto; flex-direction: row; }
-.p-stage ~ .p-cmd .p-btn { flex: 1 0 auto; }
-.p-plugins { flex: 1; min-width: 0; margin: 0; min-height: 40px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 2px 0; padding: 5px 12px; border-radius: 6px;
-  border: 1px solid var(--line-strong); background: var(--well); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .35); font-size: 13px; line-height: 1.35; color: var(--ink); }
-.p-plugins i { font-style: normal; color: var(--ink-3); padding: 0 6px; }
+.p-fig ~ .p-cmd { flex-wrap: wrap; }
+.p-fig ~ .p-cmd .cmd, .p-fig ~ .p-cmd .p-plugins { flex: 999 1 240px; align-self: stretch; }
+.p-fig ~ .p-cmd .p-acts { flex: 1 0 auto; flex-direction: row; }
+.p-fig ~ .p-cmd .p-btn { flex: 1 0 auto; }
+@media (min-width: 769px) {
+  .p-fig ~ .p-cmd.is-long .cmd { flex-basis: 100%; }
+  .p-fig ~ .p-cmd.is-long .p-acts { flex: none; margin-left: auto; }
+}
+/* Plugin names and rig specs: separator-free chips in the same quiet hardware language as the tool cards. A wrap moves a whole chip. */
+.p-plugins, .p-chips { list-style: none; margin: 0; padding: 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 6px; }
+.p-plugins li, .p-chips li { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--well);
+  box-shadow: inset 0 1px 0 var(--rim-hi); font-size: 13px; line-height: 1; color: var(--ink); white-space: nowrap; }
 
 /* Voiced tour: poster + machined play button; the <video> replaces them only on click. */
 .p-frame.is-tour > img { object-fit: contain; object-position: center; }
@@ -774,14 +784,11 @@ a.p-stage:focus-visible .p-frame { outline: 2px solid var(--accent); outline-off
 .lm-shot-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .lm-shot:hover img { opacity: 1; }
 
-/* Personal AI rig: studio render with a dark spec strip along the bottom edge (stays dark in light mode, over the photo). */
-figure.p-stage { margin: 12px 0 0; }
+/* Personal AI rig: the studio render owns the stage; its spec bar is the figure caption below it, clear of the hardware. */
 .p-frame.is-rig > img { object-position: center 40%; }
-.p-strip { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 0; padding: 8px 12px;
-  background: rgba(12, 12, 11, .84); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-top: 1px solid rgba(255, 255, 255, .1);
-  color: #F4F1EA; font: 600 13px/1.35 var(--sans); font-variant-numeric: tabular-nums; }
-.p-strip span { white-space: nowrap; }
-.p-strip span:not(:last-child)::after { content: "·"; color: rgba(244, 241, 234, .55); padding: 0 8px; }
+.p-strip { flex: none; max-width: 100%; margin: 0; }
+.p-chips { justify-content: center; font-variant-numeric: tabular-nums; }
+.p-chips li:first-child { font-weight: 600; }
 .p-well.is-lab-acts > div { padding: 6px 14px 6px 6px; }
 .p-well.is-lab-acts .p-acts { flex: none; }
 .p-well.is-lab-acts .p-btn { flex: none; padding: 0 16px; }
@@ -798,14 +805,13 @@ button.btn-line { font: inherit; font-weight: 600; cursor: pointer; }
 .lm-copy .lm-acts { margin-top: 0; }
 
 @media (max-width: 768px) {
-  .p-stage { flex: none; }
-  .p-stage ~ .p-cmd .cmd, .p-stage ~ .p-cmd .p-plugins, .p-stage ~ .p-cmd .p-acts { flex: none; }
+  .p-stage, .p-fig { flex: none; }
+  .p-fig ~ .p-cmd .cmd, .p-fig ~ .p-cmd .p-plugins, .p-fig ~ .p-cmd .p-acts { flex: none; }
   .p-frame { width: 100%; height: auto; }
   .p-cmd { align-items: stretch; }
   .p-cmd .cmd { min-height: 48px; }
-  .p-plugins { font-size: 15px; padding: 8px 14px; }
+  .p-plugins li, .p-chips li { min-height: 32px; font-size: 14px; }
   .tour-play { min-height: 44px; font-size: 15px; }
-  .p-strip { font-size: 13px; padding: 7px 10px; }
   .p-well.is-lab-acts > div { padding: 10px; }
   .p-well.is-lab-acts .p-acts, .p-well.is-lab-acts .p-btn { flex: 1; }
   .p-well.is-lab-acts .lab-k { text-align: left; font-size: 14px; }
@@ -816,8 +822,6 @@ button.btn-line { font: inherit; font-weight: 600; cursor: pointer; }
   .p-well.is-acts .p-acts { flex-direction: column; }
   .lm-acts, .lm-links { flex-direction: column; align-items: stretch; width: 100%; }
   .lm-acts .btn-line { width: 100%; justify-content: center; }
-  /* Small phones: the spotlight overlay becomes a round play disc; the labelled button sits right below the copy. */
-  .lm-shot .tour-play { left: 12px; bottom: 12px; width: 48px; min-height: 48px; padding: 0; justify-content: center; }
-  .lm-shot .tour-play .i-play { width: 18px; height: 18px; margin-left: 2px; }
-  .lm-shot .tour-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* Small phones: the spotlight overlay stays the single labelled play control, sized for a thumb. */
+  .lm-shot .tour-play { left: 12px; bottom: 12px; min-height: 44px; padding: 0 14px; font-size: 14px; }
 }

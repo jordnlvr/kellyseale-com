@@ -144,7 +144,6 @@
       "liveUrl": "https://league-manage-production.up.railway.app/guide",
       "releaseRef": "live-production",
       "tags": [
-        "Live PWA",
         "Private repo"
       ],
       "deckMeta": "Live at Diadem Emerald Coast · Built for Pratt Pickleball",
@@ -232,7 +231,8 @@
         "height": 450,
         "alt": "ui-gate audit report in dark mode: a failing run with 0 of 4 views passed and 36 errors, findings listed beside the desktop screenshot"
       },
-      "deckLine": "Chromium checks for contrast, overflow, taps, and errors."
+      "deckLine": "Chromium checks for contrast, overflow, taps, and errors.",
+      "takeaway": "Defect fixture: planted contrast, overflow and error bugs."
     },
     {
       "id": "pr-proof-gate",
@@ -266,7 +266,8 @@
         "height": 450,
         "alt": "pr-proof-gate report: the same HEAD fails on a stale commit receipt, then passes once tests rerun on that exact commit"
       },
-      "deckLine": "Build, test, and review evidence tied to the exact commit."
+      "deckLine": "Build, test, and review evidence tied to the exact commit.",
+      "takeaway": "Left: amend FAILS on a stale SHA. Right: rerun PASSES on HEAD."
     },
     {
       "id": "cloudroom-plugins",
@@ -304,6 +305,7 @@
         "Quick Macros"
       ],
       "deckLine": "Five Cloudroom plugins for running many AI projects at once.",
+      "takeaway": "Quick Macros command deck, one of five Cloudroom plugins.",
       "consoleShot": {
         "src": "assets/console-cloudroom-plugins.jpg",
         "width": 800,
@@ -338,6 +340,7 @@
         "Zero-key demo, no account"
       ],
       "deckLine": "See a Claude, Codex, or Gemini limit coming before you hit it.",
+      "takeaway": "Demo data: 5h and 7d pace bars for Claude, Codex and Gemini.",
       "consoleShot": {
         "src": "assets/console-ai-quota.jpg",
         "width": 800,
@@ -373,6 +376,7 @@
         "Gallery of real runs"
       ],
       "deckLine": "Scores AI claims 0 to 100 on a fixed public rubric.",
+      "takeaway": "Real scorecard: 65.8 / 100, Mixed, on the fixed public rubric.",
       "consoleShot": {
         "src": "assets/console-ship-or-theater.jpg",
         "width": 800,

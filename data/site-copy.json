@@ -57,7 +57,7 @@
     {
       "id": "league-manage",
       "name": "LeagueManage",
-      "tags": ["Live PWA", "Private repo"],
+      "tags": ["Private repo"],
       "deckMeta": "Live at Diadem Emerald Coast · Built for Pratt Pickleball",
       "provenance": "Built for Pratt Pickleball · Live at Diadem Pickleball Complex, Emerald Coast, Panama City Beach",
       "summary": "Runs pickleball ladder league night from a phone, for the players on court and the director running the night.",
@@ -81,6 +81,7 @@
     {
       "id": "ui-gate",
       "deckLine": "Chromium checks for contrast, overflow, taps, and errors.",
+      "takeaway": "Defect fixture: planted contrast, overflow and error bugs.",
       "summary": "Uses Chromium to catch contrast, overflow, tap-target, and runtime problems across desktop and mobile in light and dark mode.",
       "flow": ["Your page", "Chromium: desktop and mobile, light and dark", "Problems found"],
       "checks": ["Contrast", "Horizontal overflow", "Tap targets", "Runtime errors"],
@@ -89,6 +90,7 @@
     {
       "id": "pr-proof-gate",
       "deckLine": "Build, test, and review evidence tied to the exact commit.",
+      "takeaway": "Left: amend FAILS on a stale SHA. Right: rerun PASSES on HEAD.",
       "summary": "Checks that required build, test, and review evidence belongs to the pull request commit being merged.",
       "flow": ["Pull request commit", "Build, test, review evidence", "Merge decision"],
       "checks": ["Build evidence", "Test evidence", "Review evidence on the same commit"],
@@ -97,6 +99,7 @@
     {
       "id": "cloudroom-plugins",
       "deckLine": "Five Cloudroom plugins for running many AI projects at once.",
+      "takeaway": "Quick Macros command deck, one of five Cloudroom plugins.",
       "consoleShot": { "src": "assets/console-cloudroom-plugins.jpg", "width": 800, "height": 450, "alt": "Quick Macros plugin in dark mode on synthetic Acme Platform threads: five ! macros (review, ship, plain, plan, fix) above a composer reading Before merging" },
       "summary": "Five plugins for Cloudroom, built for running many AI coding projects at once.",
       "flow": ["Agent threads and loops", "Five Cloudroom plugins", "Status, colors, sorting, alerts, macros"],
@@ -111,6 +114,7 @@
     {
       "id": "ai-quota",
       "deckLine": "See a Claude, Codex, or Gemini limit coming before you hit it.",
+      "takeaway": "Demo data: 5h and 7d pace bars for Claude, Codex and Gemini.",
       "consoleShot": { "src": "assets/console-ai-quota.jpg", "width": 800, "height": 450, "alt": "ai-quota dashboard in dark mode with demo data: three providers, six active windows, and Claude and Codex 5-hour and 7-day windows comparing quota used against time elapsed" },
       "stack": "TypeScript, Node.js, npm",
       "summary": "Tracks 5-hour and 7-day subscription windows for Claude, Codex, and Gemini, and shows whether you will hit a limit before the window resets.",
@@ -120,6 +124,7 @@
     {
       "id": "ship-or-theater",
       "deckLine": "Scores AI claims 0 to 100 on a fixed public rubric.",
+      "takeaway": "Real scorecard: 65.8 / 100, Mixed, on the fixed public rubric.",
       "consoleShot": { "src": "assets/console-ship-or-theater.jpg", "width": 800, "height": 450, "alt": "ship-or-theater site in dark mode: a real scorecard rating a public AlphaFold claim 65.8 out of 100, Mixed, with six weighted rubric scores" },
       "linkLabel": "Live rubric",
       "summary": "Scores an AI product or model claim from 0 to 100 against a fixed public rubric, and says inconclusive when the evidence cannot support a number.",

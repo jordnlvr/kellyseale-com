@@ -15,9 +15,12 @@ var KSR = (function () {
   var ext = function (href, inner, cls) {
     return '<a class="' + cls + '" href="' + esc(href) + '" target="_blank" rel="noopener">' + inner + '</a>';
   };
-  /* A command split into tokens so it wraps between words, never inside a short one. */
+  /* A command split into tokens so it wraps between words, never inside a short one. A bare "--" travels with the
+     argument after it, so a wrap never strands it at the end of a line. */
   var cmdCode = function (cmd) {
-    return '<code translate="no">' + String(cmd).split(' ').map(function (t) { return '<span class="tok' + (t.length > 26 ? ' long' : '') + '">' + esc(t) + '</span>'; }).join(' ') + '</code>';
+    var toks = [];
+    String(cmd).split(' ').forEach(function (t) { if (toks.length && toks[toks.length - 1] === '--') toks[toks.length - 1] += ' ' + t; else toks.push(t); });
+    return '<code translate="no">' + toks.map(function (t) { return '<span class="tok' + (t.length > 26 ? ' long' : '') + '">' + esc(t) + '</span>'; }).join(' ') + '</code>';
   };
 
   var checkList = function (items, cls) {
@@ -31,11 +34,16 @@ var KSR = (function () {
       (target ? ' data-target="' + esc(target) + '"' : '') + '>' + ico('i-play', 'i-play') + '<span class="tour-label">' + esc(t.label) + '</span><span class="sr-only">, with audio and captions</span>' +
       (pill ? '<span class="tour-pill" aria-hidden="true">' + esc(t.pill) + '</span>' : '') + '</button>';
   }
-  /* A framed product screenshot that opens the repo (or the live site) in a new tab. */
+  /* Quiet hardware chips: one flex item each, so a wrap never leaves a dangling separator. */
+  var chips = function (items, cls, label) {
+    return '<ul class="' + cls + '"' + (label ? ' aria-label="' + esc(label) + '"' : '') + '>' + items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+  };
+  /* A framed product screenshot that opens the repo (or the live site) in a new tab, with one readable takeaway below it. */
   function shotLink(s) {
     var href = s.live ? s.live.url : s.repo, where = s.live ? s.live.label : 'GitHub';
-    return '<a class="p-stage" href="' + esc(href) + '" target="_blank" rel="noopener"><span class="p-frame"><img src="' + esc(s.shot.src) + '" width="' + s.shot.width + '" height="' + s.shot.height +
+    var stage = '<a class="p-stage" href="' + esc(href) + '" target="_blank" rel="noopener"><span class="p-frame"><img src="' + esc(s.shot.src) + '" width="' + s.shot.width + '" height="' + s.shot.height +
       '" alt="' + esc(s.shot.alt) + '" decoding="async"></span><span class="sr-only"> (opens ' + esc(s.name) + ' ' + esc(where) + ')</span></a>';
+    return '<figure class="p-fig">' + stage + (s.takeaway ? '<figcaption class="p-cap"><span class="dot" aria-hidden="true"></span>' + esc(s.takeaway) + '</figcaption>' : '') + '</figure>';
   }
   var head = function (s, line) {
     return '<div class="p-meta"><span class="dot" aria-hidden="true"></span>' + esc(s.meta) + '</div>' +
@@ -59,13 +67,15 @@ var KSR = (function () {
       var acts = '<div class="p-acts">' + ext(s.repo, ico('i-gh') + 'GitHub' + ico('i-ext', 'i-out'), 'p-btn') +
         (s.live ? ext(s.live.url, esc(s.live.label) + ico('i-ext', 'i-out'), 'p-btn alt') : '') + '</div>';
       // A plugin collection's install line is long; its five plugin names say more in the same row.
-      var left = s.plugins ? '<p class="p-plugins" translate="no">' + s.checks.map(esc).join('<i aria-hidden="true">·</i>') + '</p>' :
+      var left = s.plugins ? '<ul class="p-plugins" translate="no" aria-label="Plugins">' + s.checks.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>' :
         '<div class="cmd">' + cmdCode(s.cmd) + copyBtn(s.cmd, 'command for ' + s.name) + '</div>';
-      return head(s, s.line) + (s.shot ? shotLink(s) : '') + '<div class="p-cmd">' + left + acts + '</div>';
+      // A long command takes the full row (two tidy lines at most); the repo button drops below it.
+      return head(s, s.line) + (s.shot ? shotLink(s) : '') + '<div class="p-cmd' + (!s.plugins && s.cmd.length > 44 ? ' is-long' : '') + '">' + left + acts + '</div>';
     }
     if (s.kind === 'lab') {
-      return head(s) + '<figure class="p-stage"><div class="p-frame is-rig"><img src="' + esc(s.image.src) + '" width="' + s.image.width + '" height="' + s.image.height + '" alt="' + esc(s.image.alt) + '" decoding="async">' +
-        '<figcaption class="p-strip">' + s.strip.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</figcaption></div></figure>' +
+      // The spec bar is the figure's own caption, below the render (never over the hardware), as separator-free chips.
+      return head(s) + '<figure class="p-fig is-rig"><div class="p-stage"><div class="p-frame is-rig"><img src="' + esc(s.image.src) + '" width="' + s.image.width + '" height="' + s.image.height + '" alt="' + esc(s.image.alt) + '" decoding="async"></div></div>' +
+        '<figcaption class="p-strip">' + chips(s.strip, 'p-chips') + '</figcaption></figure>' +
         '<div class="p-well is-acts is-lab-acts"><div><div class="p-acts"><a class="p-btn" href="#rig">Inspect benchmarks' + ico('i-down', 'i-out') + '</a></div>' +
         '<span class="lab-k">' + esc(s.note) + '</span></div></div>';
     }

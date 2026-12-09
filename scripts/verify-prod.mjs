@@ -47,8 +47,9 @@ const PALS = ['champagne', 'ember', 'safety', 'lime', 'mint'];
 const WIDTHS = [[1440, 900], [1366, 768], [1280, 800], [1024, 768], [768, 1024], [390, 844], [320, 640]];
 const issues = [];
 const thirdParty = new Set();
-// Same definition as build.mjs: everything that loads on first paint except the low-priority rig photo below the fold.
-const FIRST_LOAD_BUDGET_KB = 450;
+// Same definition as build.mjs: 100% of the bytes a fresh Chrome context fetches at 1440x900 before any interaction.
+// Zero exclusions (the rig photo counts). The tour MP4/VTT and console-*.jpg screenshots must be 0 bytes until clicked.
+const COLD_LOAD_BUDGET_KB = 512;
 const GUIDE = 'https://league-manage-production.up.railway.app/guide';
 const HUB = 'https://league-manage-production.up.railway.app/';
 
@@ -161,6 +162,21 @@ for (const [w, h] of WIDTHS) {
       return { name: p.querySelector('h2').textContent, below, wide, github: !!gh, mit: !!p.querySelector('.p-cmd') };
     });
     if (r.below || r.wide) bad.push(`${r.name}: ${r.below} below or right of the screen, ${r.wide} overflowing`);
+    // v3.3: one readable takeaway under each open-source screenshot, the rig spec bar as the figure's caption below the render,
+    // and no text separators anywhere a wrap could strand them.
+    const f = await page.evaluate(() => {
+      const p = document.getElementById('panel');
+      const fig = p.querySelector('figure'), cap = fig && fig.querySelector(':scope > figcaption'), img = fig && fig.querySelector('img');
+      const cs = cap && getComputedStyle(cap), cr = cap && cap.getBoundingClientRect(), ir = img && img.getBoundingClientRect();
+      const lines = cap && Math.round(cr.height / parseFloat(cs.lineHeight || '18'));
+      return { kind: p.querySelector('.p-cmd') ? 'mit' : (p.querySelector('.is-rig') ? 'lab' : 'other'), cap: cap && cap.textContent.trim(), size: cs && parseFloat(cs.fontSize), lines,
+        below: !!(cap && ir && cr.top >= ir.bottom - 0.5), middots: [...p.querySelectorAll('*')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && /^\s*·\s*$/.test(n.textContent))).length,
+        chips: [...p.querySelectorAll('.p-plugins li, .p-chips li')].map((e) => e.textContent.trim()) };
+    });
+    if ((f.kind === 'mit' || f.kind === 'lab') && (!f.cap || !f.below || f.size < 12.5)) bad.push(`${r.name}: figcaption missing, overlapping the image or under 12.5px: ${JSON.stringify(f)}`);
+    if (f.middots) bad.push(`${r.name}: ${f.middots} free-standing separator(s) can dangle at a wrap`);
+    if (w === 1440 && f.kind === 'mit' && f.lines > 1) bad.push(`${r.name}: takeaway wraps to ${f.lines} lines at 1440`);
+    (out.captions ||= {})[r.name] = f.cap;
     if (r.mit && !r.github) bad.push(`${r.name}: no GitHub button beside the command`);
   }
   if (bad.length || errors.length) issues.push(`console ${w}x${h}: ${[...bad, ...errors].join('; ')}`);
@@ -196,8 +212,11 @@ for (const [w, h] of WIDTHS) {
         after: (() => { let n = lmCard.previousElementSibling; while (n && !n.matches('article')) n = n.previousElementSibling; return n && n.className; })(),
         img: lmImg && { w: lmImg.naturalWidth, loading: lmImg.loading, alt: lmImg.alt.length, href: lmImg.closest('a').getAttribute('href') },
         guide: [...new Set([...lmCard.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')))].sort().join(' ') === ['https://league-manage-production.up.railway.app/', 'https://league-manage-production.up.railway.app/guide'].join(' '),
-        acts: [...lmCard.querySelectorAll('.lm-acts > *')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()),
+        acts: [...lmCard.querySelectorAll('.lm-acts a, .lm-acts button')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()),
+        tourButtons: lmCard.querySelectorAll('[data-tour]').length,
+        tags: [...lmCard.querySelectorAll('.lm-tags li')].map((e) => e.textContent.trim()),
         overlay: !!lmCard.querySelector('.lm-shot > .tour-play[data-tour]'),
+        overlayText: ((lmCard.querySelector('.lm-shot > .tour-play .tour-label') || {}).textContent || '') + ' | ' + ((lmCard.querySelector('.lm-shot > .tour-play .tour-pill') || {}).textContent || ''),
         noVideo: !document.querySelector('video, audio, source, track'),
         points: lmCard.querySelectorAll('.lm-points li').length,
         text: lmCard.textContent,
@@ -223,7 +242,10 @@ for (const [w, h] of WIDTHS) {
   if (JSON.stringify(c.groups) !== JSON.stringify(['Mendix (Siemens)', 'Commercial product', 'Personal open source', 'Personal lab'])) issues.push(`console groups wrong: ${JSON.stringify(c.groups)}`);
   if (!c.lm || c.lm.label !== 'Commercial product Live in production' || c.lm.after !== 'card concord' || c.lm.points !== 3 || !c.lm.guide) issues.push(`LeagueManage spotlight wrong: ${JSON.stringify(c.lm && { ...c.lm, text: undefined })}`);
   if (!c.lm?.img || !c.lm.img.w || c.lm.img.loading !== 'eager' || c.lm.img.alt < 30 || c.lm.img.href !== GUIDE) issues.push(`LeagueManage image wrong: ${JSON.stringify(c.lm?.img)}`);
-  if (c.lm && (!c.lm.overlay || !c.lm.noVideo || c.lm.acts.join(' | ') !== 'Watch 44s tour, with audio and captions | Live Club Hub Visual Field Guide')) issues.push(`LeagueManage spotlight actions wrong: ${JSON.stringify({ acts: c.lm.acts, overlay: c.lm.overlay, noVideo: c.lm.noVideo })}`);
+  // v3.3: the overlay on the hero image is the single tour trigger; the action row holds only the two public links; no repeated "Live" or "44s".
+  if (c.lm && (!c.lm.overlay || !c.lm.noVideo || c.lm.tourButtons !== 1 || c.lm.acts.join(' | ') !== 'Live Club Hub | Visual Field Guide' || c.lm.overlayText !== 'Watch 44s tour | Audio + CC'))
+    issues.push(`LeagueManage spotlight actions wrong: ${JSON.stringify({ acts: c.lm.acts, overlay: c.lm.overlay, overlayText: c.lm.overlayText, tourButtons: c.lm.tourButtons, noVideo: c.lm.noVideo })}`);
+  if (c.lm && JSON.stringify(c.lm.tags) !== '["Private repo"]') issues.push(`LeagueManage header pill should read only Private repo: ${JSON.stringify(c.lm.tags)}`);
   if (c.lm && /\u2014|\b(Canvas|OneSource|MarketHub|MoneyManager|LifeManager)\b|book a demo|pricing/i.test(c.lm.text)) issues.push('LeagueManage copy has an em dash, a private codename, or sales language');
   if (c.layer7 !== '#league-manage') issues.push(`Stack layer 07 should link to #league-manage, got ${c.layer7}`);
   if (!Array.isArray(c.ledgerCommercial) || c.ledgerCommercial.length !== 1 || c.ledgerCommercial[0].id !== 'league-manage' || c.ledgerCommercial[0].visibility !== 'live-commercial-private-repo' || c.ledgerCommercial[0].guideUrl !== GUIDE || c.ledgerCommercial[0].clubHubUrl !== HUB) issues.push(`proof.json commercialProducts wrong: ${JSON.stringify(c.ledgerCommercial)}`);
@@ -328,7 +350,7 @@ let lastDeckIndex;
   I.lmScreen = await page.$eval('#panel', (p) => ({ title: p.querySelector('h2').textContent, poster: (p.querySelector('.p-frame.is-tour img') || {}).getAttribute?.('src'), play: (p.querySelector('.tour-play .tour-label') || {}).textContent, pill: (p.querySelector('.tour-pill') || {}).textContent, video: !!p.querySelector('video'), guide: (p.querySelector('a.p-btn.alt') || {}).target }));
   await page.click('#panel a.p-btn[href="#league-manage"]'); await page.waitForTimeout(2200);
   I.lmExplore = await page.evaluate(() => ({ hash: location.hash, top: Math.round(document.getElementById('league-manage').getBoundingClientRect().top) }));
-  if (I.lmScreen.title !== 'LeagueManage' || I.lmScreen.poster !== 'assets/proof-leaguemanage.jpg' || I.lmScreen.play !== 'Watch 44s tour' || I.lmScreen.pill !== '44s · Audio + CC' || I.lmScreen.video || I.lmScreen.guide !== '_blank') issues.push(`LeagueManage console screen wrong: ${JSON.stringify(I.lmScreen)}`);
+  if (I.lmScreen.title !== 'LeagueManage' || I.lmScreen.poster !== 'assets/proof-leaguemanage.jpg' || I.lmScreen.play !== 'Watch 44s tour' || I.lmScreen.pill !== 'Audio + CC' || I.lmScreen.video || I.lmScreen.guide !== '_blank') issues.push(`LeagueManage console screen wrong: ${JSON.stringify(I.lmScreen)}`);
   if (I.lmExplore.hash !== '#league-manage' || Math.abs(I.lmExplore.top - 24) > 4) issues.push(`Explore LeagueManage did not land on the spotlight: ${JSON.stringify(I.lmExplore)}`);
   await page.evaluate(() => { history.replaceState(null, '', location.pathname); window.scrollTo(0, 0); });
   // Concord2 panel: agents strip and Marketplace button fill the bottom.
@@ -393,8 +415,8 @@ let lastDeckIndex;
     leaves[label] = await v.evaluate((x, was) => ({ wasPlaying: was, paused: x.paused, detached: !x.isConnected }), wasPlaying);
   }
   T.leaves = leaves;
-  // Spotlight: the labelled button below the copy plays the tour in place of the composite, with the same captions.
-  await page.click('#league-manage .lm-acts .is-tour');
+  // Spotlight: the labelled overlay on the hero image plays the tour in place of the composite, with the same captions.
+  await page.click('#league-manage .lm-shot .tour-play');
   await ready('#league-manage .lm-shot video'); await page.waitForTimeout(1200);
   T.spotlight = await state('#league-manage .lm-shot video');
   // One tour at a time: starting the console tour pauses the spotlight one.
@@ -427,10 +449,10 @@ let lastDeckIndex;
   page.on('response', async (r) => { try { const b = await r.body(); sizes.push([r.url().replace(BASE, '/'), b.length]); } catch { /* redirects */ } });
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.waitForTimeout(500);
+  // Every response body counts. No filter, no exclusion.
   const total = sizes.reduce((n, s) => n + s[1], 0);
-  const firstLoad = sizes.filter(([u]) => !/^\/assets\/rig-/.test(u)).reduce((n, s) => n + s[1], 0);
-  out.transfer = { requests: sizes.length, kb: +(total / 1024).toFixed(1), firstLoadKb: +(firstLoad / 1024).toFixed(1), files: sizes.map(([u, b]) => `${u} ${(b / 1024).toFixed(1)}KB`) };
-  if (firstLoad / 1024 > FIRST_LOAD_BUDGET_KB) issues.push(`first load ${out.transfer.firstLoadKb} KB exceeds the ${FIRST_LOAD_BUDGET_KB} KB budget`);
+  out.transfer = { requests: sizes.length, bytes: total, kb: +(total / 1024).toFixed(1), budgetKb: COLD_LOAD_BUDGET_KB, rigCounted: sizes.some(([u]) => /^\/assets\/rig-/.test(u)), files: sizes.map(([u, b]) => `${u} ${(b / 1024).toFixed(1)}KB`) };
+  if (total / 1024 > COLD_LOAD_BUDGET_KB) issues.push(`cold load ${out.transfer.kb} KB exceeds the ${COLD_LOAD_BUDGET_KB} KB budget`);
   // v3.2: the tour and console screenshots cost 0 bytes until clicked (network log and the page's own resource timing).
   const perf = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((u) => /\.(mp4|vtt)(\?|$)|\/assets\/console-/.test(u)));
   const early = sizes.filter(([u]) => /\.(mp4|vtt)$|^\/assets\/console-/.test(u)).map(([u]) => u);
@@ -478,16 +500,18 @@ await shot('extra-390-full.png', 390, 844, '?palette=champagne&theme=dark', { fu
 await shot('extra-320.png', 320, 640, '?palette=safety&theme=light', { full: true });
 await shot('extra-era-mint-1440.png', 1440, 900, '?palette=mint&theme=dark', { era: 2017 });
 await shot('extra-lab-lime-light-1440.png', 1440, 900, '?palette=lime&theme=light', { sys: lastDeckIndex });
-// v3.2 visual-first console screens and the spotlight tour button.
-await shot('console-v32-leaguemanage-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: 'LeagueManage' });
-await shot('console-v32-leaguemanage-light-1440.png', 1440, 900, '?palette=champagne&theme=light', { sys: 'LeagueManage' });
-await shot('console-v32-uigate-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: 'ui-gate' });
-await shot('console-v32-plugins-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: 'cloudroom-plugins' });
-await shot('console-v32-aiquota-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: 'ai-quota' });
-await shot('console-v32-ship-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: 'ship-or-theater' });
-await shot('console-v32-rig-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: lastDeckIndex });
-await shot('spotlight-v32-lm-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { el: '#league-manage' });
-await shot('console-v32-mobile-lm-390.png', 390, 844, '?palette=champagne&theme=dark', { sys: 'LeagueManage', el: '#device', dsf: 2 });
+// v3.3 console screens (takeaway captions, chip rows, single tour trigger) and the spotlight in both modes.
+await shot('console-v33-leaguemanage-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: 'LeagueManage' });
+await shot('console-v33-uigate-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: 'ui-gate' });
+await shot('console-v33-prgate-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: 'pr-proof-gate' });
+await shot('console-v33-plugins-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: 'cloudroom-plugins' });
+await shot('console-v33-aiquota-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: 'ai-quota' });
+await shot('console-v33-ship-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: 'ship-or-theater' });
+await shot('console-v33-rig-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { sys: lastDeckIndex });
+await shot('spotlight-v33-lm-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { el: '#league-manage' });
+await shot('spotlight-v33-lm-light-1440.png', 1440, 900, '?palette=champagne&theme=light', { el: '#league-manage' });
+await shot('console-v33-mobile-lm-390.png', 390, 844, '?palette=champagne&theme=dark', { sys: 'LeagueManage', el: '#device', dsf: 2 });
+await shot('spotlight-v33-lm-mobile-390.png', 390, 844, '?palette=champagne&theme=dark', { el: '#league-manage', dsf: 2 });
 
 await browser.close();
 server.close();
@@ -498,13 +522,14 @@ writeFileSync(path.join(OUT, 'verify-result.json'), JSON.stringify(out, null, 1)
 console.log(`verify-prod: ${out.combos} combos (7 widths x 2 modes x 5 palettes), ${out.failing} failing`);
 console.log(`  console errors ${out.consoleErrors} · max overflow ${out.maxOverflow}px · lowest text contrast ${out.minContrast}:1 (${out.minWhere})`);
 console.log(`  tap targets ${Object.entries(out.taps).map(([w, t]) => `${w}:${t}`).join(' ')}`);
-console.log(`  third-party requests ${out.thirdPartyRequests.length} · first load ${out.transfer.firstLoadKb} KB (budget ${FIRST_LOAD_BUDGET_KB} KB), ${out.transfer.kb} KB with the rig photo, in ${out.transfer.requests} requests`);
+console.log(`  third-party requests ${out.thirdPartyRequests.length} · cold load ${out.transfer.kb} KB (${out.transfer.bytes} bytes, 0 exclusions, rig photo ${out.transfer.rigCounted ? 'counted' : 'not requested'}) in ${out.transfer.requests} requests, budget ${COLD_LOAD_BUDGET_KB} KB · on-click media on load ${out.transfer.onClickMediaOnLoad}`);
 console.log(`  fonts loaded: ${(out.fontsLoaded || []).join(', ')}`);
 console.log(`  interactions ${JSON.stringify(out.interactions)}`);
 console.log(`  live strip ${out.strip.join(' | ')}`);
 console.log(`  console screens ${Object.entries(out.panels).map(([w, t]) => `${w}: ${t}`).join(' · ')}`);
 console.log(`  content ${JSON.stringify(out.content)}`);
 console.log(`  tour ${JSON.stringify(out.tour)}`);
+console.log(`  takeaways ${JSON.stringify(out.captions)}`);
 if (issues.length || out.thirdPartyRequests.length) {
   console.error(`verify-prod: FAIL (${issues.length} issues, ${out.thirdPartyRequests.length} third-party)\n- ${[...issues, ...out.thirdPartyRequests].join('\n- ')}`);
   process.exit(1);

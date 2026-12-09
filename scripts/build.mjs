@@ -3,9 +3,13 @@
 //
 //   node scripts/build.mjs
 //
-// Deterministic: same input, same bytes. Ends with the Policy & Confidentiality Gate and a transfer
-// budget check over everything in dist/. Any hit exits 1, so CI never deploys a bad artifact.
-import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync, copyFileSync, existsSync } from 'node:fs';
+// Deterministic: same input, same bytes. Ends with the Policy & Confidentiality Gate and a cold-load
+// budget check. Any hit exits 1, so CI never deploys a bad artifact.
+//
+// CSS and JS ship byte-for-byte as written in src/ (no minifier, no regex stripping): dist/app.js is render.js,
+// one newline, then app.js; themes.css and site.css are copied unchanged. `node --check` then runs on dist/app.js.
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +24,10 @@ const SRC = path.join(ROOT, 'src');
 const DIST = path.join(ROOT, 'dist');
 // The only PDF the site may ever publish. Anything else in the snapshot fails before dist/ is touched.
 const APPROVED_PDF_PATHS = ['/assets/resume/Kelly-Seale-Startup-Brief-1Page.pdf'];
-const BUDGET_KB = 450; // first-load bytes (HTML, CSS, JS, favicon, fonts, eager images), uncompressed
+// Cold load: 100% of the bytes Chrome fetches at 1440x900 before any interaction, uncompressed, zero exclusions
+// (HTML, CSS, JS, favicon, every font, every eager image including the rig photo). verify-prod.mjs enforces the same
+// number against real browser responses. The tour MP4/VTT and console-*.jpg screenshots must stay at 0 bytes until clicked.
+const BUDGET_KB = 512;
 const read = (p) => readFileSync(path.join(SRC, p), 'utf8');
 loadLocalPolicy();
 
@@ -47,21 +54,27 @@ try {
     media: [...projects.filter((p) => p.consoleShot).map((p) => p.consoleShot.src), ...commercial.filter((c) => c.video).flatMap((c) => [c.video.src, c.video.captions])]
       .map((rel) => resolveMedia(rel, { srcDir: SRC, distDir: DIST })),
     pdf: resumePdf ? resolveApprovedPdf(resumePdf.path, { srcDir: SRC, distDir: DIST, allowedSitePaths: APPROVED_PDF_PATHS }) : null,
+    // Self-hosted fonts and their licenses, and the social card: same containment, pre-read cap and signature checks.
+    fonts: readdirSync(path.join(SRC, 'assets', 'fonts')).sort().map((f) => resolveAsset(`assets/fonts/${f}`, { srcDir: SRC, distDir: DIST, prefix: 'assets/fonts/', extensions: ['.woff2', '.txt'] })),
+    og: existsSync(path.join(SRC, 'assets', 'og-card.png'))
+      ? resolveAsset('assets/og-card.png', { srcDir: SRC, distDir: DIST, prefix: 'assets/', extensions: ['.png'], allowlist: ['assets/og-card.png'] })
+      : (() => { throw new Error('src/assets/og-card.png is missing. Run node scripts/render-og.mjs.'); })(),
   };
+  // Full approved-PDF inspection on the SOURCE bytes before dist/ exists: byte cap, %PDF- signature, SHA-256 against
+  // the approval, page count and anchors, links, metadata, and both extractors (pypdf + PyMuPDF). Re-run on dist/ below.
+  if (assets.pdf) {
+    verifyApprovedPdf(assets.pdf.src, resumePdf);
+    if (!assets.pdf.bytes.equals(readFileSync(assets.pdf.src))) throw new Error('approved PDF changed during pre-write inspection');
+  }
 } catch (e) {
   console.error(`build: ${e.message}`);
   console.error('build: stopped before writing anything.');
   process.exit(1);
 }
 
-// Shipped CSS and JS drop comments and leading indentation (the sources keep both). No token changes: the slim JS is
-// what build.mjs itself runs to pre-render the page, and app.js must still compile, so a bad strip fails the build.
-const slimCss = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]+/gm, '').replace(/[ \t]+$/gm, '').replace(/\n{2,}/g, '\n');
-const slimJs = (s) => s.replace(/^[ \t]*\/\*(?:(?!\*\/)[\s\S])*\*\/[ \t]*$/gm, '').replace(/^[ \t]*\/\/.*$/gm, '').replace(/^[ \t]+/gm, '').replace(/[ \t]+$/gm, '').replace(/\n{2,}/g, '\n');
-// Shared renderer (the browser runs the same file).
-const renderSrc = slimJs(read('render.js'));
-const appSrc = slimJs(read('app.js'));
-try { new Function(appSrc); } catch (e) { console.error(`build: slimmed app.js does not compile: ${e.message}`); process.exit(1); }
+// Shared renderer: build.mjs pre-renders with the exact render.js bytes the browser runs.
+const renderSrc = read('render.js');
+const appSrc = read('app.js');
 const KSR = new Function(`${renderSrc}\nreturn KSR;`)();
 const { esc } = KSR;
 
@@ -79,7 +92,7 @@ const toYear = eras[eras.length - 1].to;
 function tourOf(c) {
   if (!c.video) return null;
   return { src: c.video.src, vtt: c.video.captions, poster: c.proof.src, w: c.proof.width, h: c.proof.height, alt: c.proof.alt,
-    label: `Watch ${c.video.seconds}s tour`, pill: `${c.video.seconds}s · Audio + CC`, title: `${c.name} product tour, ${c.video.seconds} seconds, with narration and English captions` };
+    label: `Watch ${c.video.seconds}s tour`, pill: 'Audio + CC', title: `${c.name} product tour, ${c.video.seconds} seconds, with narration and English captions` };
 }
 // The rig's spec strip: every figure comes from the verified lab facts (fastest measured generation run).
 function labStrip() {
@@ -90,11 +103,11 @@ function labStrip() {
 const systems = [
   { kind: 'employer', name: ep.name, meta: `${ep.affiliation} · co-built with ${ep.coBuilder}`, sum: ep.summary, flow: ep.flow, checks: ep.checks, agents: ep.agents, link: { label: ep.published, url: ep.url } },
   ...commercial.map((c) => ({ kind: 'commercial', id: c.id, name: c.name, meta: c.deckMeta, link: c.link, video: tourOf(c) })),
-  ...projects.map((p) => ({ kind: 'mit', name: p.name, meta: `Personal open source · ${p.registry}`, sum: p.summary, line: p.deckLine || p.summary, shot: p.consoleShot || p.proof || null, flow: p.flow, checks: p.checks, cmd: p.install, repo: p.repo, live: p.link.label !== 'GitHub' ? p.link : null, registry: p.registry, plugins: p.plugins || null, proof: p.proof || null })),
+  ...projects.map((p) => ({ kind: 'mit', name: p.name, meta: `Personal open source · ${p.registry}`, sum: p.summary, line: p.deckLine || p.summary, shot: p.consoleShot || p.proof || null, takeaway: p.takeaway || null, flow: p.flow, checks: p.checks, cmd: p.install, repo: p.repo, live: p.link.label !== 'GitHub' ? p.link : null, registry: p.registry, plugins: p.plugins || null, proof: p.proof || null })),
   { kind: 'lab', name: lab.title, meta: lab.deckMeta || lab.label, image: lab.image, strip: labStrip(), note: lab.privacyNote },
 ];
 // The browser only needs what panelSystem draws for each kind (smaller inline JSON, same first-load budget).
-const DECK_KEYS = { employer: ['flow', 'checks', 'agents', 'link', 'sum'], commercial: ['id', 'link', 'video'], mit: ['line', 'shot', 'cmd', 'repo', 'live', 'plugins', 'checks'], lab: ['image', 'strip', 'note'] };
+const DECK_KEYS = { employer: ['flow', 'checks', 'agents', 'link', 'sum'], commercial: ['id', 'link', 'video'], mit: ['line', 'shot', 'takeaway', 'cmd', 'repo', 'live', 'plugins', 'checks'], lab: ['image', 'strip', 'note'] };
 const deckView = (s) => Object.fromEntries(['kind', 'name', 'meta', ...DECK_KEYS[s.kind]].filter((k) => s[k] != null && !(s.kind === 'mit' && k === 'checks' && !s.plugins)).map((k) => [k, s[k]]));
 
 // ---------- HTML pieces ----------
@@ -125,7 +138,8 @@ const stackLayers = site.stack.layers.map((l, i) => {
   return `<li><span class="ly-n" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span><div class="ly-t"><h4>${esc(l.title)}</h4><p>${esc(l.body)}</p></div>` +
     `<div class="ly-x">${links || `<span class="ly-tag">${esc(l.tag)}</span>`}</div></li>`;
 }).join('');
-// Commercial spotlight: a full-width card under the employer product. Private source, so the only outbound link is the live public guide.
+// Commercial spotlight: a full-width card under the employer product. Private source, so the outbound links are the live public hub and guide.
+// The play overlay on the hero image is the single tour trigger; the action row holds only the two public links.
 const commercialHtml = commercial.map((c) => `
     <p class="split-label">Commercial product <span>Live in production</span></p>
     <article class="card lm" id="${esc(c.id)}">
@@ -140,7 +154,7 @@ const commercialHtml = commercial.map((c) => `
         <div class="lm-copy">
           <p>${esc(c.intro)}</p>
           <p class="lm-note">${esc(c.builderNote)}</p>
-          <div class="lm-acts">${c.video ? KSR.tourButton(tourOf(c), 'btn-line is-tour', '#' + c.id + ' .lm-shot') : ''}<span class="lm-links">${c.clubHub ? `<a class="btn-line" href="${esc(c.clubHub.url)}" target="_blank" rel="noopener">${esc(c.clubHub.label)} ${KSR.ico('i-ext')}</a>` : ''}<a class="btn-line" href="${esc(c.link.url)}" target="_blank" rel="noopener">${esc(c.link.label)} ${KSR.ico('i-ext')}</a></span></div>
+          <div class="lm-acts"><span class="lm-links">${c.clubHub ? `<a class="btn-line" href="${esc(c.clubHub.url)}" target="_blank" rel="noopener">${esc(c.clubHub.label)} ${KSR.ico('i-ext')}</a>` : ''}<a class="btn-line" href="${esc(c.link.url)}" target="_blank" rel="noopener">${esc(c.link.label)} ${KSR.ico('i-ext')}</a></span></div>
         </div>
         <ol class="lm-points">${c.highlights.map((h, i) => `<li><span class="n" aria-hidden="true">${i + 1}</span><div><h4>${esc(h.title)}</h4><p>${esc(h.body)}</p></div></li>`).join('')}</ol>
       </div>
@@ -214,8 +228,8 @@ rmSync(DIST, { recursive: true, force: true });
 mkdirSync(path.join(DIST, 'assets', 'fonts'), { recursive: true });
 const write = (p, s) => writeFileSync(path.join(DIST, p), s);
 write('index.html', html);
-write('themes.css', slimCss(read('themes.css')));
-write('site.css', slimCss(read('site.css')));
+write('themes.css', read('themes.css'));
+write('site.css', read('site.css'));
 write('app.js', `${renderSrc}\n${appSrc}`);
 write('favicon.svg', read('favicon.svg'));
 write('CNAME', 'kellyseale.com\n');
@@ -240,24 +254,19 @@ const claims = {
   ...(resumePdf && { approvedBriefPdf: { publicPath: resumePdf.path, sha256: resumePdf.sha256, pages: resumePdf.pages } }),
 };
 write('proof.json', JSON.stringify(claims, null, 2) + '\n');
-for (const f of readdirSync(path.join(SRC, 'assets', 'fonts'))) copyFileSync(path.join(SRC, 'assets', 'fonts', f), path.join(DIST, 'assets', 'fonts', f));
-const og = path.join(SRC, 'assets', 'og-card.png');
-if (!existsSync(og)) { console.error('build: src/assets/og-card.png is missing. Run node scripts/render-og.mjs.'); process.exit(1); }
-copyFileSync(og, path.join(DIST, 'assets', 'og-card.png'));
-mkdirSync(path.dirname(assets.rig.dest), { recursive: true });
-copyFileSync(assets.rig.src, assets.rig.dest);
-if (assets.portrait) copyFileSync(assets.portrait.src, assets.portrait.dest);
-for (const p of assets.proofs) copyFileSync(p.src, p.dest);
-for (const m of assets.media) copyFileSync(m.src, m.dest);
-// The one approved PDF: copied by exact path, then re-verified in dist/ (digest, pages, both extractors, links, metadata).
+// Every binary is written from the exact bytes the pre-write checks validated (never re-read from src/).
+const put = (a) => { mkdirSync(path.dirname(a.dest), { recursive: true }); writeFileSync(a.dest, a.bytes); };
+[...assets.fonts, assets.og, assets.rig, ...(assets.portrait ? [assets.portrait] : []), ...assets.proofs, ...assets.media].forEach(put);
+// The one approved PDF: written by exact path, then re-verified in dist/ as defense in depth (digest, pages, both extractors, links, metadata).
 const allowedPdfPaths = resumePdf ? [resumePdf.path] : [];
 const pdfProblems = [];
 if (assets.pdf) {
-  const out = assets.pdf.dest;
-  mkdirSync(path.dirname(out), { recursive: true });
-  copyFileSync(assets.pdf.src, out);
-  try { verifyApprovedPdf(out, resumePdf); } catch (e) { pdfProblems.push(`approved PDF failed verification: ${e.message}`); }
+  put(assets.pdf);
+  try { verifyApprovedPdf(assets.pdf.dest, resumePdf); } catch (e) { pdfProblems.push(`approved PDF failed verification in dist/: ${e.message}`); }
 }
+// Shipped JS sanity check: the exact dist/app.js bytes must parse.
+const syntax = spawnSync(process.execPath, ['--check', path.join(DIST, 'app.js')], { encoding: 'utf8', timeout: 30000, windowsHide: true });
+if (syntax.status !== 0) pdfProblems.push(`dist/app.js fails node --check: ${(syntax.stderr || syntax.error || '').toString().trim().split('\n')[0]}`);
 
 // ---------- Policy & Confidentiality Gate ----------
 const problems = [...pdfProblems];
@@ -298,16 +307,17 @@ try {
 const leftover = html.match(/\{\{\w+\}\}/g);
 if (leftover) problems.push(`unfilled placeholders: ${leftover.join(', ')}`);
 
-// ---------- transfer budget ----------
-// The About portrait and the proof screenshots (tool cards and commercial spotlight) load eagerly, so they count against the first-load budget.
-const firstLoad = ['index.html', 'themes.css', 'site.css', 'app.js', 'favicon.svg', ...(assets.portrait ? [assets.portrait.rel] : []), ...assets.proofs.map((p) => p.rel), ...readdirSync(path.join(DIST, 'assets', 'fonts')).filter((f) => f.endsWith('.woff2')).map((f) => `assets/fonts/${f}`)];
+// ---------- cold-load budget ----------
+// Everything the page fetches before interaction: no exclusions. The rig photo, About portrait and every proof
+// screenshot (tool cards and commercial spotlight) are in the HTML as plain <img>, so Chrome fetches them on load.
+const firstLoad = ['index.html', 'themes.css', 'site.css', 'app.js', 'favicon.svg', assets.rig.rel, ...(assets.portrait ? [assets.portrait.rel] : []), ...assets.proofs.map((p) => p.rel), ...assets.fonts.filter((f) => f.rel.endsWith('.woff2')).map((f) => f.rel)];
 let raw = 0, wire = 0;
 for (const f of firstLoad) {
   const buf = readFileSync(path.join(DIST, f));
   raw += buf.length;
   wire += /\.(woff2|jpe?g|png|webp)$/.test(f) ? buf.length : gzipSync(buf, { level: 9 }).length;
 }
-if (raw / 1024 > BUDGET_KB) problems.push(`first-load bytes ${(raw / 1024).toFixed(1)} KB exceed the ${BUDGET_KB} KB budget`);
+if (raw / 1024 > BUDGET_KB) problems.push(`cold-load bytes ${(raw / 1024).toFixed(1)} KB exceed the ${BUDGET_KB} KB budget`);
 
 if (problems.length) {
   console.error(`build: Policy & Confidentiality Gate FAILED (${problems.length})\n${problems.join('\n')}`);
@@ -320,4 +330,5 @@ console.log('build: prepublish receipt PASS · profile and PDF SHA-256 match the
 console.log(`build: policy gate PASS (0 hits) · Concord2 figure ${figure} in the hero console and Shipped Work only (max 2 in HTML) · zero third-party URLs`);
 console.log(`build: proof.json PASS · parses, 0 policy hits · ${commercial.length} commercial · ${projects.length} flagships · verifiedAt ${claims.verifiedAt}`);
 if (resumePdf) console.log(`build: approved PDF PASS · ${resumePdf.path} · sha256 ${resumePdf.sha256} · ${resumePdf.pages} page · both extractors · 0 unlisted PDFs`);
-console.log(`build: first load ${(raw / 1024).toFixed(1)} KB raw, about ${(wire / 1024).toFixed(1)} KB over the wire (gzip text; fonts and images as-is), budget ${BUDGET_KB} KB`);
+console.log(`build: assets PASS · ${[...assets.fonts, assets.og, assets.rig, ...(assets.portrait ? [assets.portrait] : []), ...assets.proofs, ...assets.media, ...(assets.pdf ? [assets.pdf] : [])].length} files size-capped before read and signature-checked before dist/ · CSS/JS shipped unmodified · node --check PASS`);
+console.log(`build: cold load ${(raw / 1024).toFixed(1)} KB raw (${firstLoad.length} files, 0 exclusions), about ${(wire / 1024).toFixed(1)} KB over the wire (gzip text; fonts and images as-is), budget ${BUDGET_KB} KB`);

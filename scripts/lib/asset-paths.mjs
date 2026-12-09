@@ -1,5 +1,7 @@
 // Snapshot asset paths are untrusted until proven safe. Every check runs before build.mjs touches dist/.
-import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+// Each file is size-checked from lstat before a single byte is read, then read once through an fd whose fstat must
+// match, then signature-checked. build.mjs writes exactly these validated bytes, so nothing unchecked reaches dist/.
+import { closeSync, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 
 // Relative POSIX only: no leading slash, no backslash, no "." or ".." segment, no query, fragment, colon or null byte.
@@ -8,6 +10,23 @@ const SAFE_RELATIVE = /^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0
 function contained(base, target) {
   return target.startsWith(base + path.sep);
 }
+
+const KB = 1024;
+const startsWith = (b, sig) => b.length >= sig.length && b.subarray(0, sig.length).equals(Buffer.from(sig));
+const utf8Text = (b) => { if (b.includes(0)) return false; try { new TextDecoder('utf-8', { fatal: true }).decode(b); return true; } catch { return false; } };
+/** Per-extension byte cap (checked before any read) and content signature (checked on the bytes that ship). */
+export const CONTENT_RULES = {
+  // JPEG: SOI marker FF D8 FF at the start and EOI marker FF D9 as the final two bytes.
+  '.jpg': { maxBytes: 80 * KB, sniff: (b) => startsWith(b, [0xFF, 0xD8, 0xFF]) && b[b.length - 2] === 0xFF && b[b.length - 1] === 0xD9 },
+  '.png': { maxBytes: 256 * KB, sniff: (b) => startsWith(b, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) },
+  '.webp': { maxBytes: 80 * KB, sniff: (b) => b.length > 12 && b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP' },
+  '.mp4': { maxBytes: 4 * KB * KB, sniff: (b) => b.length > 12 && b.subarray(4, 8).toString('latin1') === 'ftyp' },
+  '.vtt': { maxBytes: 64 * KB, sniff: (b) => utf8Text(b) && /^(\uFEFF)?WEBVTT(\s|$)/.test(b.subarray(0, 16).toString('utf8')) },
+  '.pdf': { maxBytes: 120000, sniff: (b) => startsWith(b, [0x25, 0x50, 0x44, 0x46, 0x2D]) },
+  '.woff2': { maxBytes: 64 * KB, sniff: (b) => b.length > 48 && b.subarray(0, 4).toString('latin1') === 'wOF2' },
+  '.txt': { maxBytes: 16 * KB, sniff: utf8Text },
+};
+CONTENT_RULES['.jpeg'] = CONTENT_RULES['.jpg'];
 
 /**
  * Resolve one snapshot asset to source and destination paths, or throw.
@@ -35,7 +54,20 @@ export function resolveAsset(rel, { srcDir, distDir, prefix, extensions, allowli
   let realSrc, realBase;
   try { realSrc = realpathSync.native(src); realBase = realpathSync.native(srcBase); } catch { fail('source unresolvable'); }
   if (!contained(realBase, realSrc) || path.relative(realBase, realSrc) !== path.relative(srcBase, src)) fail('source resolves through a link');
-  return { rel, src, dest };
+
+  const rule = CONTENT_RULES[path.posix.extname(rel).toLowerCase()];
+  if (!rule) fail('no content rule for this extension');
+  if (info.size > rule.maxBytes) fail(`over the ${rule.maxBytes}-byte cap`);
+  let bytes;
+  const fd = openSync(src, 'r');
+  try {
+    const st = fstatSync(fd);
+    if (!st.isFile() || st.size !== info.size) fail('source changed during checks');
+    bytes = readFileSync(fd);
+  } finally { closeSync(fd); }
+  if (bytes.length > rule.maxBytes) fail(`over the ${rule.maxBytes}-byte cap`);
+  if (!rule.sniff(bytes)) fail('content does not match its extension');
+  return { rel, src, dest, bytes };
 }
 
 /** Site path "/assets/resume/x.pdf" -> validated asset under the assets/resume/ allowlist. */
@@ -49,23 +81,13 @@ export function resolveApprovedPdf(sitePath, { srcDir, distDir, allowedSitePaths
 }
 
 // On-click media: the voiced tour and its captions by exact path, console screenshots only as assets/console-*.jpg.
-// None of these load with the page; each still passes the same containment checks, a size cap and a content sniff.
+// None of these load with the page; each passes the same containment, pre-read size cap and signature checks.
 export const MEDIA_ALLOWLIST = ['assets/leaguemanage-tour.mp4', 'assets/leaguemanage-tour.vtt'];
-const MEDIA_RULES = {
-  '.mp4': { maxBytes: 8 * 1024 * 1024, sniff: (b) => b.length > 12 && b.subarray(4, 8).toString('latin1') === 'ftyp' },
-  '.vtt': { maxBytes: 64 * 1024, sniff: (b) => /^(\uFEFF)?WEBVTT(\s|$)/.test(b.subarray(0, 16).toString('utf8')) },
-  '.jpg': { maxBytes: 80 * 1024, sniff: (b) => b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF },
-};
 
-/** One on-click media file -> validated { rel, src, dest }, or throw "unsafe asset path (...)". */
+/** One on-click media file -> validated { rel, src, dest, bytes }, or throw "unsafe asset path (...)". */
 export function resolveMedia(rel, { srcDir, distDir, allowlist = MEDIA_ALLOWLIST }) {
   const consoleShot = typeof rel === 'string' && rel.startsWith('assets/console-') && rel.endsWith('.jpg');
-  const asset = resolveAsset(rel, consoleShot
+  return resolveAsset(rel, consoleShot
     ? { srcDir, distDir, prefix: 'assets/console-', extensions: ['.jpg'] }
     : { srcDir, distDir, prefix: 'assets/', extensions: ['.mp4', '.vtt'], allowlist });
-  const rule = MEDIA_RULES[path.posix.extname(rel).toLowerCase()];
-  const bytes = readFileSync(asset.src);
-  if (bytes.length > rule.maxBytes) throw new Error(`unsafe asset path (media over ${rule.maxBytes} bytes)`);
-  if (!rule.sniff(bytes)) throw new Error('unsafe asset path (media content does not match its extension)');
-  return asset;
 }
