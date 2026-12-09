@@ -150,6 +150,7 @@
             <div class="lcd" aria-hidden="true"><b id="lcd-year">{{toYear}}</b><span><i></i><span id="lcd-idx">1/{{systemCount}}</span></span></div>
             <div class="grille" aria-hidden="true"></div>
           </div>
+          <div class="nameplate" aria-hidden="true"><span>{{nameplate}}</span></div>
           <div class="fader">
             <div class="fader-top"><label for="era">Builder eras</label><b id="era-out">{{currentEra}}</b></div>
             <input id="era" type="range" min="{{fromYear}}" max="{{toYear}}" step="1" value="{{toYear}}" aria-valuetext="{{toYear}}">
@@ -232,9 +233,9 @@
       <h3 id="shipped-title">Recently shipped</h3>
       <ol>{{shipped}}</ol>
     </div>
-    <div class="scope" role="group" aria-labelledby="scope-note">
-      <p class="scope-note" id="scope-note">{{scopeNote}}</p>
-      <ul class="scope-plates">{{scopeItems}}</ul>
+    <div class="stack" role="group" aria-labelledby="stack-title">
+      <div class="stack-head"><h3 id="stack-title">{{stackTitle}}</h3><p>{{stackNote}}</p></div>
+      <ol class="stack-layers">{{stackLayers}}</ol>
     </div>
   </div>
 </section>
@@ -298,7 +299,7 @@
   </div>
 </section>
 </main>
-<footer class="wrap foot-wrap"><div class="foot"><span>{{name}} · {{location}}</span><span>{{footNote}}</span></div></footer>
+<footer class="wrap foot-wrap"><div class="foot"><span>{{name}} · {{location}}</span><span>{{footNote}}</span><a class="foot-proof" href="proof.json" type="application/json">Every claim verified · <code translate="no">proof.json</code></a></div></footer>
 <p class="sr-only" id="status" role="status"></p>
 
 <script type="application/json" id="ks-data">{{data}}</script>

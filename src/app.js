@@ -17,6 +17,9 @@
 
   /* ---------- Screen ---------- */
   var panel = $('#panel');
+  // The adoption line lives only in the pre-rendered Concord2 screen (build.mjs caps the figure per file), so reuse it on re-render.
+  var adopt = $('.p-adopt', panel);
+  if (adopt) SYSTEMS[0].adoption = adopt.textContent;
   var navBtns = function () { return $$('.snav button[data-sys]'); };
   function markNav() {
     navBtns().concat($$('.sys-list button')).forEach(function (b) {

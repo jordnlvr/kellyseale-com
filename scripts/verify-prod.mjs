@@ -18,7 +18,7 @@ mkdirSync(OUT, { recursive: true });
 if (!existsSync(path.join(DIST, 'index.html'))) { console.error('verify-prod: dist/ is missing. Run node scripts/build.mjs first.'); process.exit(1); }
 
 // ---------- loopback static server ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.pdf': 'application/pdf', '.woff2': 'font/woff2', '.xml': 'application/xml', '.txt': 'text/plain' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.pdf': 'application/pdf', '.woff2': 'font/woff2', '.json': 'application/json', '.xml': 'application/xml', '.txt': 'text/plain' };
 const server = createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (p.endsWith('/')) p += 'index.html';
@@ -152,7 +152,14 @@ for (const [w, h] of WIDTHS) {
     img.loading = 'eager'; await img.decode().catch(() => {});
     const portrait = document.querySelector('.about-portrait img');
     if (portrait) await portrait.decode().catch(() => {});
+    const proofs = [...document.querySelectorAll('.tool-proof img')];
+    await Promise.all(proofs.map((p) => p.decode().catch(() => {})));
+    const ledger = await fetch('proof.json').then(async (r) => ({ status: r.status, ok: !!(await r.json().catch(() => null))?.flagships })).catch(() => null);
     return {
+      proofs: proofs.map((p) => ({ w: p.naturalWidth, loading: p.loading, alt: p.alt.length, repo: p.closest('a').getAttribute('href'), card: p.closest('.tool').querySelector('h3 > span').textContent })),
+      layers: names('.stack-layers h4'), nameplate: (document.querySelector('.nameplate') || {}).textContent || '', adopt: (document.querySelector('#panel .p-adopt') || {}).textContent || '',
+      adoptAfterRerender: (() => { const adopt0 = (document.querySelector('#panel .p-adopt') || {}).textContent; document.querySelector('.hw[data-act="next"]').click(); document.querySelector('.hw[data-act="prev"]').click(); return (document.querySelector('#panel .p-adopt') || {}).textContent === adopt0; })(),
+      ledger, footProof: !!document.querySelector('.foot a.foot-proof[href="proof.json"]'),
       console: names('.snav button[data-sys]'), tools: names('.tool h3 > span'), shipped: names('.shipped .n'),
       count: document.querySelector('.count b').textContent, howIWork: !!document.getElementById('how'),
       pdf: pdf && { href: pdf.getAttribute('href'), status: res.status, type: res.headers.get('content-type'), inNav: !!document.querySelector('.nav a[href$=".pdf"]') },
@@ -167,6 +174,12 @@ for (const [w, h] of WIDTHS) {
   if (c.howIWork) issues.push('How I work section is back');
   if (!c.pdf || c.pdf.status !== 200 || c.pdf.type !== 'application/pdf' || c.pdf.inNav) issues.push(`one-page brief link wrong: ${JSON.stringify(c.pdf)}`);
   if (!c.rigImage) issues.push('rig image did not load');
+  if (c.proofs.length !== 2 || !c.proofs.every((p) => p.w && p.loading === 'eager' && p.alt >= 30 && p.repo.endsWith('/' + p.card))) issues.push(`proof screenshots wrong: ${JSON.stringify(c.proofs)}`);
+  if (c.layers.length !== 8) issues.push(`Stack I own needs 8 layers, found ${c.layers.length}`);
+  if (!/^KELLY SEALE · AI SYSTEMS$/.test(c.nameplate.trim())) issues.push(`bezel nameplate wrong: ${c.nameplate}`);
+  if (!/^[\d,]+\+ Marketplace downloads \(Mendix, [A-Z][a-z]{2} \d{4}\)$/.test(c.adopt.trim())) issues.push(`hero adoption line wrong: ${c.adopt}`);
+  if (!c.adoptAfterRerender) issues.push('hero adoption line is lost when the console re-renders Concord2');
+  if (!c.ledger || c.ledger.status !== 200 || !c.ledger.ok || !c.footProof) issues.push(`proof.json ledger or footer link wrong: ${JSON.stringify(c.ledger)}`);
   if (!c.portrait || !c.portrait.w || c.portrait.alt !== 'Kelly Seale' || c.portrait.loading !== 'eager' || c.portrait.shown < 100 || c.portrait.shown > 120) issues.push(`About portrait wrong: ${JSON.stringify(c.portrait)}`);
   await ctx.close();
 }

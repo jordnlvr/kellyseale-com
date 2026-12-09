@@ -153,6 +153,10 @@ h1 em { display: block; font-style: italic; font-weight: 500; }
 .p-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .p-link .ico { width: 13px; height: 13px; }
 .p-sum { font-size: 14px; line-height: 1.55; color: var(--ink-2); margin: 8px 0 0; max-width: 520px; }
+/* Concord2 adoption: one compact line under the summary, figure derived from the resume metric at build time. */
+.p-adopt { display: inline-flex; align-self: flex-start; align-items: center; gap: 8px; margin: 8px 0 0; padding: 3px 11px 3px 9px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--well); font-size: 13px; line-height: 1.35; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.p-adopt .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); flex: none; }
+.p-adopt + .p-cards { margin-top: 12px; }
 .p-cards { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 10px; margin-top: 16px; }
 .p-card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: color-mix(in srgb, var(--screen-nav) 60%, var(--screen)); }
 .p-card h3 { font: 600 13px/1.3 var(--sans); margin: 0 0 10px; color: var(--ink); }
@@ -200,7 +204,16 @@ h1 em { display: block; font-style: italic; font-weight: 500; }
 .ruler-lab { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-3); margin-top: 6px; }
 
 /* ---------- Hardware deck ---------- */
-.deck { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 26px; padding: 18px 8px 20px; }
+.deck { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "lcd fader btns dial" "plate plate btns dial"; align-items: center; gap: 12px 26px; padding: 18px 8px 16px; }
+.lcd-col { grid-area: lcd; }
+.fader { grid-area: fader; }
+.btns { grid-area: btns; }
+.dial-wrap { grid-area: dial; }
+/* Engraved silkscreen on the chassis: recessed type (shade above, highlight below) and a machined groove running to the buttons. */
+.nameplate { grid-area: plate; display: flex; align-items: center; gap: 14px; min-width: 0; font: 500 13px/1 var(--mono); letter-spacing: .2em; color: var(--ink-3); white-space: nowrap; text-shadow: 0 -1px 0 rgba(0, 0, 0, .7), 0 1px 0 var(--rim-hi); }
+.nameplate::after { content: ""; flex: 1; min-width: 12px; height: 3px; border-radius: 2px; background: var(--well); box-shadow: inset 0 1px 1px rgba(0, 0, 0, .55), 0 1px 0 var(--rim-hi); }
+[data-theme="light"] .nameplate { text-shadow: 0 1px 0 rgba(255, 255, 255, .9), 0 -1px 0 rgba(0, 0, 0, .14); }
+[data-theme="light"] .nameplate::after { box-shadow: inset 0 1px 1px rgba(0, 0, 0, .16), 0 1px 0 rgba(255, 255, 255, .9); }
 .lcd-col { display: flex; flex-direction: column; gap: 10px; }
 .lcd {
   width: 118px; height: 44px; border-radius: 7px; background: var(--lcd-bg); color: var(--lcd-ink);
@@ -295,7 +308,12 @@ h2.sec em { font-style: italic; font-weight: 500; }
 
 .tools { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
 .tools > .tool { grid-column: span 2; }
-.tools > .tool:nth-child(4):nth-last-child(2), .tools > .tool:nth-child(5):last-child { grid-column: span 3; }
+.tools > .tool.has-proof { grid-column: span 3; }
+/* Real report screenshots, framed like the console screen and linked to the repo. */
+.tool-proof { display: block; padding: 6px; border-radius: 10px; background: var(--bezel); box-shadow: inset 0 2px 5px rgba(0, 0, 0, .75), 0 1px 0 var(--rim-hi); margin-bottom: 4px; }
+.tool-proof img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; border-radius: 5px; transition: transform .35s var(--ease), opacity .2s ease; }
+.tool-proof:hover img { opacity: .92; }
+.tool-proof:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .tool-plugins { list-style: none; margin: -2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .tool-plugins li { font-size: 13px; line-height: 1; padding: 6px 9px; border-radius: 999px; background: var(--well); border: 1px solid var(--line); color: var(--ink-2); }
 .shipped { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: center; margin-top: 16px; padding: 14px 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-2); }
@@ -307,22 +325,36 @@ h2.sec em { font-style: italic; font-weight: 500; }
 .shipped .n { font-weight: 600; }
 .shipped code { font: 400 13px/1 var(--mono); color: var(--ink-2); }
 /* Scope nameplate: static machined plates in a fixed 4 + 3 rack (7 never leaves an orphan row), no motion. */
-.scope { margin-top: 16px; padding: 20px 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: inset 0 1px 0 var(--rim-hi); display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 16px 40px; align-items: center; }
-.scope-note { margin: 0; color: var(--ink-2); font-size: 15px; line-height: 1.55; text-wrap: pretty; }
-.scope-plates { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, max-content); gap: 8px; }
-.scope-plates li { position: relative; display: flex; align-items: center; min-height: 34px; padding: 7px 14px 7px 25px; border-radius: 5px; background: var(--well); border: 1px solid var(--line-strong); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .28), 0 1px 0 var(--rim-hi); font: 500 13px/1.3 var(--mono); letter-spacing: .01em; color: var(--ink-2); text-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
-[data-theme="light"] .scope-plates li { box-shadow: inset 0 1px 2px rgba(0, 0, 0, .10), 0 1px 0 rgba(255, 255, 255, .7); text-shadow: 0 1px 0 rgba(255, 255, 255, .6); }
-.scope-plates li::before { content: ""; position: absolute; left: 11px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--ink-3); box-shadow: inset 0 1px 1px rgba(0, 0, 0, .45); }
-@media (max-width: 1279px) { .scope { grid-template-columns: minmax(0, 1fr); } }
+/* "Stack I own": eight machined layers on one plate, static and skimmable, metal at the top to enterprise apps at the bottom. */
+.stack { margin-top: 16px; padding: 22px 22px 20px; border: 1px solid var(--line-strong); border-radius: 14px; background-color: var(--surface); box-shadow: inset 0 1px 0 var(--rim-hi), inset 0 -2px 0 var(--rim-lo), 0 24px 40px -30px var(--shadow); }
+.stack-head { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 32px; align-items: baseline; padding: 0 4px; }
+.stack-head h3 { font: 600 22px/1.2 var(--serif); letter-spacing: -0.01em; margin: 0; }
+.stack-head p { margin: 0; color: var(--ink-2); font-size: 15px; line-height: 1.55; max-width: 72ch; text-wrap: pretty; }
+.stack-layers { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 5px; }
+.stack-layers li { position: relative; display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 0 18px; min-height: 58px; padding: 9px 12px 9px 0; border-radius: 7px; background-color: var(--well); border: 1px solid var(--line-strong); box-shadow: inset 0 1px 0 var(--rim-hi), 0 1px 0 rgba(0, 0, 0, .3); }
+.stack-layers li::before { content: ""; position: absolute; left: -1px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 2px 2px 0; background: var(--accent); }
+[data-theme="light"] .stack-layers li { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 1px 0 rgba(0, 0, 0, .06); }
+.ly-n { align-self: stretch; display: grid; place-items: center; font: 500 13px/1 var(--mono); letter-spacing: .04em; color: var(--ink-3); border-right: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.ly-t { display: grid; grid-template-columns: minmax(170px, 15rem) minmax(0, 1fr); gap: 2px 22px; align-items: baseline; min-width: 0; }
+.ly-t h4 { font: 600 15px/1.35 var(--sans); margin: 0; color: var(--ink); }
+.ly-t p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
+.ly-x { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.ly-link { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-strong); background-color: var(--surface); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.ly-link .ico { width: 12px; height: 12px; color: var(--ink-3); }
+.ly-link:hover { border-color: var(--accent); }
+.ly-link:hover .ico { color: var(--accent-text); }
+.ly-tag { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px dashed var(--line-strong); font: 500 13px/1 var(--mono); color: var(--ink-3); white-space: nowrap; }
 @media (max-width: 1023px) {
-  .scope-plates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .scope-plates li:last-child { grid-column: 1 / -1; }
+  .stack-head { grid-template-columns: minmax(0, 1fr); }
+  .ly-t { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 560px) {
-  .scope { padding: 16px; }
-  .scope-note { font-size: 14.5px; }
-  .scope-plates { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .scope-plates li { min-height: 32px; }
+@media (max-width: 768px) {
+  .stack { padding: 18px 14px 14px; }
+  .stack-head { padding: 0 2px; }
+  .stack-layers li { grid-template-columns: 44px minmax(0, 1fr); gap: 10px 14px; padding: 12px 12px 12px 0; align-items: start; }
+  .ly-n { grid-row: span 2; align-self: stretch; }
+  .ly-x { justify-content: flex-start; }
+  .ly-link, .ly-tag { min-height: 44px; font-size: 14px; }
 }
 .tool { padding: 24px 24px 20px; display: flex; flex-direction: column; gap: 12px; }
 .tool h3 { font: 600 18px/1.25 var(--sans); margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -420,7 +452,10 @@ h2.sec em { font-style: italic; font-weight: 500; }
 .contact-links a:hover { border-color: var(--accent); }
 .contact-links a.quiet { border-color: transparent; padding: 0 10px; color: var(--ink-2); font-weight: 400; font-size: 15px; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
 .contact-links a.quiet:hover { color: var(--ink); text-decoration-color: var(--accent); }
-.foot { display: flex; justify-content: space-between; gap: 16px; padding: 22px 0 36px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 14px; }
+.foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 24px; padding: 22px 0 36px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 14px; }
+.foot-proof { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+.foot-proof code { font: 500 13px/1 var(--mono); }
+.foot-proof:hover { color: var(--ink); text-decoration-color: var(--accent); }
 
 /* ---------- Live ui-gate self-check strip (Option F, on Hardware Deck tokens) ---------- */
 .gate-band { padding: 8px 0 0; }
@@ -492,7 +527,7 @@ h2.sec em { font-style: italic; font-weight: 500; }
   .sec-head, .contact .wrap:not(.foot-wrap) { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .contact-links { justify-content: flex-start; }
   .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tools > .tool, .tools > .tool:nth-child(4):nth-last-child(2) { grid-column: auto; }
+  .tools > .tool, .tools > .tool.has-proof { grid-column: auto; }
   .tools > .tool:nth-child(5):last-child { grid-column: 1 / -1; }
   .trace-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .trace-steps li:nth-child(2)::after { display: none; }
@@ -561,13 +596,15 @@ h2.sec em { font-style: italic; font-weight: 500; }
   .p-cards { grid-template-columns: minmax(0, 1fr); }
   .flow div, .checks li, .p-well ul, .p-well .lab-k { font-size: 15px; }
   .p-well > div { flex-direction: column; align-items: stretch; padding: 10px 10px 10px 14px; }
+  .p-adopt { border-radius: 10px; align-items: flex-start; padding: 6px 12px 6px 10px; font-size: 14px; }
+  .p-adopt .dot { margin-top: .5em; }
   .p-btn { min-height: 44px; justify-content: center; font-size: 14px; }
   .tlink { min-height: 44px; }
   .p-card h3 { font-size: 14px; }
   .era-years { font-size: 38px; }
   .ruler { margin-top: 18px; }
 
-  .deck { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "lcd btns dial" "fader fader fader"; gap: 16px 14px; padding: 16px; border-top: 1px solid var(--line); }
+  .deck { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "lcd btns dial" "fader fader fader" "plate plate plate"; gap: 16px 14px; padding: 16px; border-top: 1px solid var(--line); }
   .lcd-col { grid-area: lcd; }
   .grille { display: none; }
   .btns { grid-area: btns; grid-template-columns: repeat(4, 44px); gap: 8px; justify-content: center; }
@@ -612,13 +649,14 @@ h2.sec em { font-style: italic; font-weight: 500; }
   .contact { margin-top: 80px; }
   .contact-links a { flex: 1 1 auto; justify-content: center; }
   .contact p { font-size: 22px; }
-  .foot { flex-direction: column; gap: 4px; }
+  .foot { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .foot-proof { min-height: 44px; }
 }
 @media (max-width: 560px) {
   .tools { grid-template-columns: minmax(0, 1fr); }
   .lcd { width: 96px; padding: 0 8px; }
   .lcd b { font-size: 16px; }
-  .deck { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "lcd dial" "btns btns" "fader fader"; }
+  .deck { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "lcd dial" "btns btns" "fader fader" "plate plate"; }
   .btns { justify-content: stretch; grid-template-columns: repeat(4, minmax(44px, 1fr)); }
   .btns .hw { width: 100%; border-radius: 22px; }
 }
@@ -627,6 +665,7 @@ h2.sec em { font-style: italic; font-weight: 500; }
   .brand span { display: none; }
   .tool .cmd .tok { white-space: normal; }
   .cmd code { font-size: 13px; }
+  .nameplate { letter-spacing: .12em; }
 }
 @media (max-width: 1279px) {
   .gate { grid-template-columns: repeat(5, minmax(0, 1fr)) auto; }

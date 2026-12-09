@@ -40,6 +40,7 @@ var KSR = (function () {
     return '<div class="p-meta"><span class="dot" aria-hidden="true"></span>' + esc(s.meta) + '</div>' +
       '<div class="p-title"><h2 translate="no">' + esc(s.name) + '</h2></div>' +
       '<p class="p-sum">' + esc(s.sum) + '</p>' +
+      (s.adoption ? '<p class="p-adopt"><span class="dot" aria-hidden="true"></span>' + esc(s.adoption) + '</p>' : '') +
       '<div class="p-cards"><div class="p-card"><h3>How it works</h3><div class="flow">' +
       s.flow.map(function (f, i) { return '<div><b aria-hidden="true">' + (i + 1) + '</b>' + esc(f) + '</div>'; }).join('') +
       '</div></div><div class="p-card"><h3>What it covers</h3><ul class="checks' + (s.plugins ? ' chips' : '') + '">' +
@@ -83,7 +84,10 @@ var KSR = (function () {
     var links = ext(s.repo, ico('i-gh') + 'GitHub' + ico('i-ext', 'i-out'), 'tlink') +
       (s.live ? ext(s.live.url, esc(s.live.label) + ico('i-ext', 'i-out'), 'tlink') : '');
     var plugins = s.plugins ? '<ul class="tool-plugins" aria-label="Plugins">' + s.checks.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>' : '';
-    return '<article class="card tool"><h3><span translate="no">' + esc(s.name) + '</span><small>' + esc(s.registry) + '</small></h3><p>' + esc(s.sum) + '</p>' + plugins +
+    // A real report screenshot, framed and linked to the repo. Eager, so a gate never flags a lazy image.
+    var proof = s.proof ? '<a class="tool-proof" href="' + esc(s.repo) + '" target="_blank" rel="noopener">' +
+      '<img src="' + esc(s.proof.src) + '" width="' + s.proof.width + '" height="' + s.proof.height + '" alt="' + esc(s.proof.alt) + '" loading="eager" decoding="async"><span class="sr-only"> (opens ' + esc(s.name) + ' on GitHub)</span></a>' : '';
+    return '<article class="card tool' + (s.proof ? ' has-proof' : '') + '">' + proof + '<h3><span translate="no">' + esc(s.name) + '</span><small>' + esc(s.registry) + '</small></h3><p>' + esc(s.sum) + '</p>' + plugins +
       '<div class="cmd">' + cmdCode(s.cmd) + copyBtn(s.cmd, 'command for ' + s.name) + '</div><div class="tool-links">' + links + '</div></article>';
   }
   function milestoneRow(m) {

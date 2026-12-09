@@ -10,16 +10,86 @@
     "lede": "I build agent harnesses, the tools that connect models to real work, and the checks that decide what merges.",
     "workNote": "One product I co-built at work, and five open-source tools I build and maintain on my own time.",
     "contactLine": "Building agent harnesses, verification gates, or hard AI infrastructure? Always glad to trade notes.",
-    "scopeNote": "Beyond the public repos. The six systems above are the standalone pieces opened up from a much larger private body of daily engineering work.",
-    "scopeItems": [
-      "Agent harnesses",
-      "Verification gates",
-      "IDE extensions",
-      "Design systems",
-      "MCP & API integrations",
-      "Automation loops",
-      "Enterprise & Mendix apps"
-    ],
+    "stack": {
+      "title": "Stack I own",
+      "note": "Eight layers, from the metal to the enterprise app. The public repos above are standalone pieces of a much larger private body of daily engineering work.",
+      "layers": [
+        {
+          "title": "Local & cloud AI rigs",
+          "body": "Run 128 GB unified-memory local inference and burst parallel jobs to secondary nodes, cloud sandboxes, and on-demand GPUs.",
+          "links": [
+            {
+              "label": "AI rig",
+              "url": "#lab"
+            }
+          ]
+        },
+        {
+          "title": "Models & routing",
+          "body": "Benchmark dense, MoE, and frontier models side-by-side on multi-file engineering tasks.",
+          "links": [
+            {
+              "label": "Benchmarks",
+              "url": "#lab"
+            }
+          ]
+        },
+        {
+          "title": "Agent harnesses",
+          "body": "Dispatch isolated Git worktrees with mandatory cross-provider review, so no model grades its own code.",
+          "links": [
+            {
+              "label": "agent-crew",
+              "url": "https://github.com/jordnlvr/agent-crew"
+            }
+          ]
+        },
+        {
+          "title": "MCP & API integrations",
+          "body": "Connect coding agents to live enterprise IDEs, package registries, and production APIs.",
+          "links": [
+            {
+              "label": "Concord2",
+              "url": "https://marketplace.mendix.com/link/component/201111"
+            }
+          ]
+        },
+        {
+          "title": "Verification gates",
+          "body": "Gate merges on commit-bound receipts and headless desktop and mobile, light and dark visual QA.",
+          "links": [
+            {
+              "label": "pr-proof-gate",
+              "url": "https://github.com/jordnlvr/pr-proof-gate"
+            },
+            {
+              "label": "ui-gate",
+              "url": "https://github.com/jordnlvr/ui-gate"
+            }
+          ]
+        },
+        {
+          "title": "IDE extensions & workflows",
+          "body": "Build full-trust TypeScript workspace plugins for live fleet telemetry, theming, sorting, dispatch, and macros.",
+          "links": [
+            {
+              "label": "cloudroom-plugins",
+              "url": "https://github.com/jordnlvr/cloudroom-plugins"
+            }
+          ]
+        },
+        {
+          "title": "Design systems & web UI",
+          "body": "Ship multi-palette light and dark token engines, tactile interfaces, and commercial installable PWAs.",
+          "tag": "private"
+        },
+        {
+          "title": "Enterprise & Mendix apps",
+          "body": "Architect and deliver production business applications, internal customer platforms, and Mendix solutions.",
+          "tag": "employer & private"
+        }
+      ]
+    },
     "footNote": "Open-source tools are personal MIT projects, built on my own time.",
     "selfCheckNote": "A lightweight check suite, running in your tab. CI gates every deploy with the full ui-gate in Playwright Chromium."
   },
@@ -88,7 +158,13 @@
         "Horizontal overflow",
         "Tap targets",
         "Runtime errors"
-      ]
+      ],
+      "proof": {
+        "src": "assets/proof-ui-gate.jpg",
+        "width": 720,
+        "height": 450,
+        "alt": "ui-gate audit report in dark mode: a failing run with 0 of 4 views passed and 36 errors, findings listed beside the desktop screenshot"
+      }
     },
     {
       "id": "pr-proof-gate",
@@ -115,7 +191,13 @@
         "Build evidence",
         "Test evidence",
         "Review evidence on the same commit"
-      ]
+      ],
+      "proof": {
+        "src": "assets/proof-pr-gate.jpg",
+        "width": 720,
+        "height": 450,
+        "alt": "pr-proof-gate report: the same HEAD fails on a stale commit receipt, then passes once tests rerun on that exact commit"
+      }
     },
     {
       "id": "cloudroom-plugins",

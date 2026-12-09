@@ -10,7 +10,7 @@ import { formatHits, scanText, unlistedPdfFiles } from './policy.mjs';
 import { verifyApprovedPdf } from './sync-facts.mjs';
 import { resolveAsset, resolveApprovedPdf } from './lib/asset-paths.mjs';
 import { buildReceipt, verifyReceipt } from './lib/prepublish-receipt.mjs';
-import { concordFigure, countFigure } from './lib/metric.mjs';
+import { concordAdoption, concordFigure, countFigure, figureProblems } from './lib/metric.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -301,22 +301,48 @@ test('the Concord2 figure is read from the metric sentence, never hardcoded', ()
   assert.equal(concordFigure('Mendix reported more than 12,000 Marketplace downloads as of May 2027.'), '12,000');
   assert.throws(() => concordFigure('Mendix reported many Marketplace downloads.'), /no "more than N Marketplace downloads" figure/);
   assert.equal(countFigure('6,500 and 6,500+ but not 16,500, 6,5001 or 6,500,000', '6,500'), 2);
+  assert.equal(concordAdoption('Mendix reported more than 6,500 Marketplace downloads as of December 2026.'), '6,500+ Marketplace downloads (Mendix, Dec 2026)');
+  assert.equal(concordAdoption('Mendix reported more than 12,000 Marketplace downloads as of May 2027.'), '12,000+ Marketplace downloads (Mendix, May 2027)');
+  assert.throws(() => concordAdoption('Mendix reported more than 6,500 Marketplace downloads.'), /as of Month YYYY/);
 });
 
-test('build.mjs follows a bumped Concord2 figure and still allows it exactly once', () => {
+test('the Concord2 figure is capped per file: at most twice in HTML, once in proof.json, nowhere else', () => {
+  assert.deepEqual(figureProblems('6,500', { 'index.html': 2, 'proof.json': 1, 'app.js': 0 }), []);
+  assert.deepEqual(figureProblems('6,500', { 'index.html': 1, 'proof.json': 1 }), []);
+  assert.match(figureProblems('6,500', { 'index.html': 3, 'proof.json': 1 }).join('\n'), /appears 3 times in index\.html; allowed at most 2/);
+  assert.match(figureProblems('6,500', { 'index.html': 2, 'proof.json': 1, 'app.js': 1 }).join('\n'), /appears 1 times in app\.js; allowed at most 0/);
+  assert.match(figureProblems('6,500', { 'index.html': 0, 'proof.json': 1 }).join('\n'), /appears 0 times in index\.html; needs at least 1/);
+  assert.match(figureProblems('6,500', { 'index.html': 2, 'proof.json': 2 }).join('\n'), /appears 2 times in proof\.json; allowed at most 1/);
+});
+
+test('build.mjs follows a bumped Concord2 figure: hero console + Shipped Work in HTML, once in proof.json, a third HTML mention fails', () => {
   const original = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
   const metric = original.employerProduct.metric.replace(/more than [\d,]+/, 'more than 7,100');
   const bumped = siteCopy('metric-bumped');
   reissue(bumped, { ...original, employerProduct: { ...original.employerProduct, metric } });
   let run = runBuild(bumped);
   assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout, /Concord2 figure 7,100 once/);
+  assert.match(run.stdout, /Concord2 figure 7,100 in the hero console and Shipped Work only/);
+  const html = readFileSync(path.join(bumped, 'dist', 'index.html'), 'utf8');
+  assert.equal(countFigure(html, '7,100'), 2);
+  assert.match(html, /<p class="p-adopt">[^]*?7,100\+ Marketplace downloads \(Mendix, Dec 2026\)<\/p>/);
+  assert.equal(countFigure(/<script type="application\/json" id="ks-data">([^]*?)<\/script>/.exec(html)[1], '7,100'), 0, 'deck JSON must not repeat the figure');
+  assert.equal(countFigure(readFileSync(path.join(bumped, 'dist', 'proof.json'), 'utf8'), '7,100'), 1);
+  assert.equal(countFigure(readFileSync(path.join(bumped, 'dist', 'app.js'), 'utf8'), '7,100'), 0);
 
   const twice = siteCopy('metric-twice');
   reissue(twice, { ...original, employerProduct: { ...original.employerProduct, metric }, site: { ...original.site, lede: original.site.lede + ' 7,100 downloads.' } });
   run = runBuild(twice);
   assert.equal(run.status, 1);
-  assert.match(run.stderr, /figure 7,100 appears 2 times across dist/);
+  assert.match(run.stderr, /figure 7,100 appears 3 times in index\.html; allowed at most 2/);
+  assert.equal(existsSync(path.join(twice, 'dist', 'index.html')), false, 'a blocked build must remove dist/');
+
+  const undated = siteCopy('metric-undated');
+  reissue(undated, { ...original, employerProduct: { ...original.employerProduct, metric: 'Mendix reported more than 7,100 Marketplace downloads.' } });
+  run = runBuild(undated);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /as of Month YYYY/);
+  assert.ok(run.untouched);
 });
 
 test('build.mjs rejects a traversal About portrait path before writing anything', () => {
@@ -327,6 +353,54 @@ test('build.mjs rejects a traversal About portrait path before writing anything'
   assert.equal(run.status, 1);
   assert.match(run.stderr, /unsafe asset path \(not a safe relative POSIX path\)/);
   assert.ok(run.untouched);
+});
+
+test('dist/proof.json is a parseable public claims ledger with zero policy hits', () => {
+  const original = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
+  const dir = siteCopy('proof-ledger');
+  const run = runBuild(dir);
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /proof\.json PASS/);
+  const text = readFileSync(path.join(dir, 'dist', 'proof.json'), 'utf8');
+  assert.deepEqual(scanText(text, { allowedPdfPaths: [original.resumePdf.path] }), []);
+  const proof = JSON.parse(text);
+  const receipt = JSON.parse(readFileSync(path.join(REPO, 'data', 'prepublish-receipt.json'), 'utf8'));
+  assert.deepEqual(Object.keys(proof), ['site', 'verifiedAt', 'prepublishReceipt', 'ciWorkflow', 'employerProduct', 'flagships', 'rigBenchmark', 'approvedBriefPdf']);
+  assert.match(proof.verifiedAt, /^\d{4}-\d{2}-\d{2}$/);
+  assert.deepEqual(proof.prepublishReceipt, { profileSha256: receipt.profileSha256, pdfSha256: receipt.pdfSha256, policyHits: 0 });
+  assert.equal(proof.ciWorkflow, 'https://github.com/jordnlvr/kellyseale-com/actions/workflows/deploy.yml');
+  assert.equal(proof.employerProduct.metric, original.employerProduct.metric);
+  assert.deepEqual(proof.flagships.map((p) => p.name), original.projects.map((p) => p.name));
+  assert.ok(proof.flagships.every((p) => /^https:\/\/github\.com\/jordnlvr\//.test(p.repo) && p.releaseRef && /^\d{4}-\d{2}-\d{2}$/.test(p.releasedOn)));
+  assert.ok(proof.rigBenchmark.runs.length >= 1 && proof.rigBenchmark.runs.every((r) => r.generateTps > 0 && r.promptTps > 0));
+  assert.deepEqual(proof.approvedBriefPdf, { publicPath: original.resumePdf.path, sha256: original.resumePdf.sha256, pages: original.resumePdf.pages });
+  assert.match(readFileSync(path.join(dir, 'dist', 'index.html'), 'utf8'), /<a class="foot-proof" href="proof\.json"/);
+});
+
+test('proof screenshots are copied only after the same containment checks, eager, and outside assets/proof-* fails', () => {
+  const original = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
+  const withProof = (src) => ({ ...original, projects: original.projects.map((p, i) => (i === 0 ? { ...p, proof: { ...p.proof, src } } : p)) });
+  const traversal = siteCopy('proof-traversal');
+  writeFileSync(path.join(traversal, 'escape.jpg'), 'private');
+  reissue(traversal, withProof('assets/../../escape.jpg'));
+  let run = runBuild(traversal);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /unsafe asset path \(not a safe relative POSIX path\)/);
+  assert.ok(run.untouched);
+  const outside = siteCopy('proof-outside');
+  reissue(outside, withProof('assets/rig-evo-x2.jpg'));
+  run = runBuild(outside);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /unsafe asset path \(outside assets\/proof-\)/);
+  assert.ok(run.untouched);
+  const ok = siteCopy('proof-ok');
+  run = runBuild(ok);
+  assert.equal(run.status, 0, run.stderr);
+  const html = readFileSync(path.join(ok, 'dist', 'index.html'), 'utf8');
+  for (const p of original.projects.filter((x) => x.proof)) {
+    assert.ok(existsSync(path.join(ok, 'dist', ...p.proof.src.split('/'))), p.proof.src);
+    assert.match(html, new RegExp(`<img src="${p.proof.src}" width="\\d+" height="\\d+" alt="[^"]{30,}" loading="eager"`));
+  }
 });
 
 test.after(() => rmSync(root, { recursive: true, force: true }));
