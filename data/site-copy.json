@@ -33,7 +33,7 @@
   },
   "about": [
     "I started in 1994 on the help desk at Overhead Door, moved up to network administrator, and built early web sites for its traveling salespeople.",
-    "From 1999 to 2004 at Accenture, I managed 33 engineers in a global operations center. The apps team was backed up, so I taught myself Visual InterDev and SQL. When Code Red hit, the live global incident tracker on our command wall was mine, and it made me Lead Developer. Later came CIO, co-founder and CTO at BlueMatrix, Microsoft MVP for my Power Platform apps at Flexential, and Field CTO. I shipped real software in every role.",
+    "From 1999 to 2004 at Accenture, I managed 33 engineers in a global operations center. The apps team was backed up, so I taught myself .NET, Visual InterDev, and SQL. When Code Red hit, the live global incident tracker on our command wall was mine, and it made me Lead Developer. Later came CIO, co-founder and CTO at BlueMatrix, Microsoft MVP for my Power Platform apps at Flexential, and Field CTO. I shipped real software in every role.",
     "Over two years ago at Mendix (Siemens), I went deep on AI with my manager's backing, and it never stopped. I co-built Concord2 Terminal with Ricardo Perdigao, plus agent harnesses, MCP servers, and merge-time verification gates.",
     "Some people play golf. Some build model trains or collect things. Ever since home computers landed in houses in the early ’90s, building software has been my creative outlet, even off the clock. It uses both sides of my brain, forces me to learn something new, and leaves a working result you can point to. That’s why I kept coming back to code no matter what title was on my door."
   ],
@@ -189,7 +189,7 @@
   "resumePdf": {
     "label": "One-page brief (PDF)",
     "path": "/assets/resume/Kelly-Seale-Startup-Brief-1Page.pdf",
-    "sha256": "30ce4ebbf0a1607748f307f5dd3b1c10260ed1011b797495ecf97837cab058d8",
+    "sha256": "9a68461ccc9593de44566000dafe0570763fc70ed805db8b732d6dac39c3e1bc",
     "maxBytes": 120000,
     "pages": 1,
     "pageAnchors": [["Kelly Seale", "AI Systems Architect & Software Engineer", "SELECTED AI PROJECTS", "Concord2 Terminal", "SELECTED BUILDS", "EXPERIENCE", "EDUCATION"]],
@@ -210,7 +210,7 @@
   },
   "milestones": [
     { "start": 1994, "end": 1999, "company": "Overhead Door", "roleTitle": "Network Administrator", "text": "Went from the help desk to network administrator, and built some of the company's first web sales tools for traveling reps." },
-    { "start": 1999, "end": 2004, "company": "Accenture", "roleTitle": "Manager Global Datacenter Operations", "text": "Managed 33 engineers in a global operations center, taught myself Visual InterDev and SQL, built the live Code Red incident tracker for the command wall, and became Lead Developer." },
+    { "start": 1999, "end": 2004, "company": "Accenture", "roleTitle": "Manager Global Datacenter Operations", "text": "Managed 33 engineers in a global operations center, taught myself .NET, Visual InterDev, and SQL, built the live Code Red incident tracker for the command wall, and became Lead Developer." },
     { "start": 2004, "end": 2011, "company": "ThinkSpark / Implicit", "roleTitle": "Chief Information Officer", "text": "Grew a Microsoft practice from one developer to roughly $25M, and rebuilt an acquired payroll platform in .NET, WCF, and SQL." },
     { "start": 2016, "end": 2019, "company": "BlueMatrix", "roleTitle": "Co-Founder, CTO & Lead Architect", "text": "Co-founded a .NET and Azure delivery firm, built its reusable delivery templates, and grew it to roughly $2.5M in three years." },
     { "start": 2019, "end": 2021, "company": "Flexential", "roleTitle": "Director Solution Architecture", "text": "Built 8 to 10 Power Apps and Power Automate apps while running solution architecture, and earned a Microsoft MVP for the work." },
