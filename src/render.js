@@ -81,7 +81,7 @@ var KSR = (function () {
     // Concord2: the same visual-first stage as LeagueManage. The adoption line sits right above the 16:9 demo poster, and the
     // bottom well keeps one action (the agents it works with + the Marketplace link). The MP4 and captions load only on Play.
     return head(s) + (s.adoption ? '<p class="p-adopt"><span class="dot" aria-hidden="true"></span>' + esc(s.adoption) + '</p>' : '') +
-      (s.video ? tourStage(s.video) : '') +
+      (s.video ? tourStage(s.video) : (s.sum ? '<p class="p-sum">' + esc(s.sum) + '</p>' : '')) +
       '<div class="p-well"><div><div class="well-l"><span class="lab-k">Works with</span><ul translate="no">' +
       s.agents.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul></div>' +
       ext(s.link.url, esc(s.link.label) + ico('i-ext'), 'p-btn') + '</div></div>';

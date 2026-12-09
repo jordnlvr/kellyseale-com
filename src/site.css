@@ -168,9 +168,8 @@ h1 em { display: block; font-style: italic; font-weight: 500; }
 .p-well { margin-top: auto; padding-top: 14px; }
 .p-well > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 6px 6px 6px 14px; border: 1px solid var(--line-strong); background: var(--well); border-radius: 6px; box-shadow: inset 0 1px 3px rgba(0,0,0,.35); }
 .p-well .lab-k { font-size: 13px; color: var(--ink-3); flex: none; }
-.p-well ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 0; min-width: 0; font-size: 13px; color: var(--ink); }
+.p-well ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; font-size: 13px; color: var(--ink); }
 .p-well li { white-space: nowrap; }
-.p-well li:not(:last-child)::after { content: "·"; color: var(--ink-3); padding: 0 5px; }
 .p-well .well-l { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .p-well.is-lab > div { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 8px 14px; }
 .p-btn { display: inline-flex; align-items: center; gap: 7px; flex: none; min-height: 36px; padding: 0 12px; border-radius: 5px; background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 600; text-decoration: none; transition: transform .2s var(--ease); }
@@ -809,13 +808,13 @@ button.btn-line { font: inherit; font-weight: 600; cursor: pointer; }
   .p-well.is-lab-acts .lab-k { text-align: left; font-size: 14px; }
 }
 @media (max-width: 560px) {
-  .tour-pill { display: none; }
-  .tour-play { padding-right: 14px; }
+  .tour-play { left: 8px; bottom: 8px; min-height: 44px; padding: 0 5px 0 10px; gap: 5px; font-size: 13px; }
+  .tour-pill { min-height: 24px; margin-left: 1px; padding: 0 7px; font-size: 12.5px; }
   .p-well.is-acts .p-acts { flex-direction: column; }
   .lm-acts, .lm-links { flex-direction: column; align-items: stretch; width: 100%; }
   .lm-acts .btn-line { width: 100%; justify-content: center; }
   .concord-acts { flex-direction: column; align-items: stretch; }
   .concord-acts .btn-line { width: 100%; justify-content: center; }
-  /* Small phones: the spotlight overlay stays the single labelled play control, sized for a thumb. */
-  .lm-shot .tour-play { left: 12px; bottom: 12px; min-height: 44px; padding: 0 14px; font-size: 14px; }
+  /* Small phones: keep the audio + captions pill visible right inside the thumb-sized play control. */
+  .lm-shot .tour-play { left: 10px; bottom: 10px; min-height: 44px; padding: 0 6px 0 12px; font-size: 13px; gap: 6px; }
 }

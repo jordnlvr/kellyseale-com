@@ -126,13 +126,13 @@ function labStrip() {
 }
 // Deck systems: the employer product, live commercial products, every public MIT project (adding one to the data adds it here and to the grid), then the lab.
 const systems = [
-  { kind: 'employer', name: ep.name, meta: `${ep.affiliation} · co-built with ${ep.coBuilder}`, agents: ep.agents, link: { label: ep.published, url: ep.url }, video: demoOf(ep) },
+  { kind: 'employer', name: ep.name, meta: `${ep.affiliation} · co-built with ${ep.coBuilder}`, agents: ep.agents, link: { label: ep.published, url: ep.url }, video: demoOf(ep), ...(!ep.video && { sum: ep.summary }) },
   ...commercial.map((c) => ({ kind: 'commercial', id: c.id, name: c.name, meta: c.deckMeta, link: c.link, video: tourOf(c) })),
   ...projects.map((p) => ({ kind: 'mit', name: p.name, meta: `Personal open source · ${p.registry}`, sum: p.summary, line: p.deckLine || p.summary, shot: p.consoleShot || p.proof || null, takeaway: p.takeaway || null, flow: p.flow, checks: p.checks, cmd: p.install, repo: p.repo, live: p.link.label !== 'GitHub' ? p.link : null, registry: p.registry, plugins: p.plugins || null, proof: p.proof || null })),
   { kind: 'lab', name: lab.title, meta: lab.deckMeta || lab.label, image: lab.image, strip: labStrip(), note: lab.privacyNote },
 ];
 // The browser only needs what panelSystem draws for each kind (smaller inline JSON, same first-load budget).
-const DECK_KEYS = { employer: ['agents', 'link', 'video'], commercial: ['id', 'link', 'video'], mit: ['line', 'shot', 'takeaway', 'cmd', 'repo', 'live', 'plugins', 'checks'], lab: ['image', 'strip', 'note'] };
+const DECK_KEYS = { employer: ['agents', 'link', 'video', 'sum'], commercial: ['id', 'link', 'video'], mit: ['line', 'shot', 'takeaway', 'cmd', 'repo', 'live', 'plugins', 'checks'], lab: ['image', 'strip', 'note'] };
 const deckView = (s) => Object.fromEntries(['kind', 'name', 'meta', ...DECK_KEYS[s.kind]].filter((k) => s[k] != null && !(s.kind === 'mit' && k === 'checks' && !s.plugins)).map((k) => [k, s[k]]));
 
 // ---------- HTML pieces ----------
