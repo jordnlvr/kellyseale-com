@@ -307,35 +307,36 @@ test('the Concord2 figure is read from the metric sentence, never hardcoded', ()
   assert.throws(() => concordAdoption('Mendix reported more than 6,500 Marketplace downloads.'), /as of Month YYYY/);
 });
 
-test('the Concord2 figure is capped per file: at most twice in HTML, once in proof.json, nowhere else', () => {
-  assert.deepEqual(figureProblems('6,500', { 'index.html': 2, 'proof.json': 1, 'app.js': 0 }), []);
+test('the Concord2 figure is capped per file: at most three times in HTML, once in proof.json, nowhere else', () => {
+  assert.deepEqual(figureProblems('6,500', { 'index.html': 3, 'proof.json': 1, 'app.js': 0 }), []);
   assert.deepEqual(figureProblems('6,500', { 'index.html': 1, 'proof.json': 1 }), []);
-  assert.match(figureProblems('6,500', { 'index.html': 3, 'proof.json': 1 }).join('\n'), /appears 3 times in index\.html; allowed at most 2/);
+  assert.match(figureProblems('6,500', { 'index.html': 4, 'proof.json': 1 }).join('\n'), /appears 4 times in index\.html; allowed at most 3/);
   assert.match(figureProblems('6,500', { 'index.html': 2, 'proof.json': 1, 'app.js': 1 }).join('\n'), /appears 1 times in app\.js; allowed at most 0/);
   assert.match(figureProblems('6,500', { 'index.html': 0, 'proof.json': 1 }).join('\n'), /appears 0 times in index\.html; needs at least 1/);
   assert.match(figureProblems('6,500', { 'index.html': 2, 'proof.json': 2 }).join('\n'), /appears 2 times in proof\.json; allowed at most 1/);
 });
 
-test('build.mjs follows a bumped Concord2 figure: hero console + Shipped Work in HTML, once in proof.json, a third HTML mention fails', () => {
+test('build.mjs follows a bumped Concord2 figure: hero meter + hero console + work card in HTML, once in proof.json, a fourth HTML mention fails', () => {
   const original = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
   const metric = original.employerProduct.metric.replace(/more than [\d,]+/, 'more than 7,100');
   const bumped = siteCopy('metric-bumped');
   reissue(bumped, { ...original, employerProduct: { ...original.employerProduct, metric } });
   let run = runBuild(bumped);
   assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout, /Concord2 figure 7,100 in the hero console and Shipped Work only/);
+  assert.match(run.stdout, /Concord2 figure 7,100 in the hero meter, the hero console and the work card only/);
   const html = readFileSync(path.join(bumped, 'dist', 'index.html'), 'utf8');
-  assert.equal(countFigure(html, '7,100'), 2);
+  assert.equal(countFigure(html, '7,100'), 3);
+  assert.match(html, /<a class="meter" href="#concord2"><b>7,100\+<\/b><span class="m-lbl">Concord2 downloads<\/span><span class="m-note">Mendix reported, December 2026\.<\/span>/);
   assert.match(html, /<p class="p-adopt">[^]*?7,100\+ Marketplace downloads \(Mendix, Dec 2026\)<\/p>/);
   assert.equal(countFigure(/<script type="application\/json" id="ks-data">([^]*?)<\/script>/.exec(html)[1], '7,100'), 0, 'deck JSON must not repeat the figure');
   assert.equal(countFigure(readFileSync(path.join(bumped, 'dist', 'proof.json'), 'utf8'), '7,100'), 1);
   assert.equal(countFigure(readFileSync(path.join(bumped, 'dist', 'app.js'), 'utf8'), '7,100'), 0);
 
   const twice = siteCopy('metric-twice');
-  reissue(twice, { ...original, employerProduct: { ...original.employerProduct, metric }, site: { ...original.site, lede: original.site.lede + ' 7,100 downloads.' } });
+  reissue(twice, { ...original, employerProduct: { ...original.employerProduct, metric }, site: { ...original.site, thesis: original.site.thesis + ' 7,100 downloads.' } });
   run = runBuild(twice);
   assert.equal(run.status, 1);
-  assert.match(run.stderr, /figure 7,100 appears 3 times in index\.html; allowed at most 2/);
+  assert.match(run.stderr, /figure 7,100 appears 4 times in index\.html; allowed at most 3/);
   assert.equal(existsSync(path.join(twice, 'dist', 'index.html')), false, 'a blocked build must remove dist/');
 
   const undated = siteCopy('metric-undated');
@@ -682,7 +683,7 @@ test('the built page ships the tours and non-default console screenshots as on-c
   assert.deepEqual(ksData.systems[0].video, { src: 'assets/concord2-tour.mp4', vtt: 'assets/concord2-tour.vtt', poster: 'assets/console-concord2-poster.jpg', w: 960, h: 540,
     alt: 'Opening frame of the Concord2 Terminal demo: one request, a whole feature (data model, pages, logic, security).', seconds: 131, label: 'Watch 2m demo', pill: 'Audio + CC',
     title: 'Concord2 Terminal demo, 131 seconds, with narration and English captions' });
-  assert.deepEqual(Object.keys(ksData.systems[0]).sort(), ['agents', 'kind', 'link', 'meta', 'name', 'video'], 'the console JSON carries only what the visual-first screen draws');
+  assert.deepEqual(Object.keys(ksData.systems[0]).sort(), ['agents', 'badge', 'credit', 'kind', 'link', 'meta', 'name', 'video'], 'the console JSON carries only what the visual-first screen draws');
   for (const rel of ['assets/concord2-tour.mp4', 'assets/concord2-tour.vtt', 'assets/console-concord2-poster.jpg']) {
     assert.ok(readFileSync(path.join(dir, 'dist', ...rel.split('/'))).equals(readFileSync(path.join(REPO, 'src', ...rel.split('/')))), `${rel} shipped byte-for-byte`);
   }

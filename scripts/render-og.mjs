@@ -33,8 +33,7 @@ body { position: relative; background: #111111; color: #F3F1EC; font-family: S, 
 .word { position: absolute; left: 0; right: 0; bottom: -78px; text-align: center; font: 700 252px/1 S; letter-spacing: -0.055em; color: #F3D66B; opacity: .95; }
 .brand { position: absolute; left: 72px; top: 62px; display: flex; align-items: center; gap: 14px; font: 600 28px/1 S; letter-spacing: -0.01em; }
 .brand svg { width: 40px; height: 40px; }
-h1 { position: absolute; left: 72px; top: 184px; width: 700px; font: 600 54px/1.1 N; letter-spacing: -0.02em; }
-h1 em { display: block; font-style: italic; font-weight: 500; }
+h1 { position: absolute; left: 72px; top: 184px; width: 700px; font: 600 44px/1.15 N; letter-spacing: -0.02em; }
 .facts { position: absolute; left: 72px; top: 350px; display: flex; gap: 0; font: 500 21px/1.3 S; color: #C2BEB5; }
 .facts span + span::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #F3D66B; margin: 0 16px 4px; }
 .dev { position: absolute; right: 64px; top: 56px; width: 340px; height: 290px; border-radius: 22px; padding: 14px;
@@ -60,7 +59,7 @@ h1 em { display: block; font-style: italic; font-weight: 500; }
 <div class="grain"></div>
 <div class="word">kellyseale</div>
 <div class="brand">${mark}kellyseale.com</div>
-<h1>${esc(data.site.heroLine1)} <em>${esc(data.site.heroLine2).replace(/^(.*)\s+(\S+\s+\S+)$/, '$1 <span style="white-space:nowrap">$2</span>')}</em></h1>
+<h1>${esc((/^[^.]*\./.exec(data.site.thesis) || [data.site.thesis])[0].trim())}</h1>
 <div class="facts"><span>${esc(data.employerProduct.name)}</span><span>${n} open-source tools</span><span>${esc(data.lab.memory)} personal AI rig</span></div>
 <div class="dev"><div class="scr"><div class="scr-in"><div class="nav"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <div class="pan"><b>ui-gate</b><i style="width:92%"></i><i style="width:70%"></i><div class="cmd">npx ui-gate</div></div></div></div>
@@ -74,9 +73,25 @@ const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_C
 try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
   await page.goto(pathToFileURL(file).href);
-  await page.evaluate(() => document.fonts.ready);
-  const ok = await page.evaluate(() => ['600 20px N', 'italic 500 20px N', '500 20px S', '700 20px S', '500 20px M'].every((f) => document.fonts.check(f)));
-  if (!ok) throw new Error('OG card fonts did not load');
+  const faces = ['600 20px N', 'italic 500 20px N', '500 20px S', '700 20px S', '500 20px M'];
+  const loaded = await page.evaluate(async (faces) => {
+    await Promise.all(faces.map((f) => document.fonts.load(f)));
+    await document.fonts.ready;
+    return faces.map((f) => `${f}=${document.fonts.check(f)}`);
+  }, faces);
+  if (loaded.some((row) => row.endsWith('=false'))) throw new Error(`OG card fonts did not load: ${loaded.join(' | ')}`);
+  const fit = await page.evaluate(() => {
+    const h1 = document.querySelector('h1');
+    const facts = document.querySelector('.facts');
+    const hb = h1.getBoundingClientRect();
+    const fb = facts.getBoundingClientRect();
+    return { text: h1.textContent, bottom: hb.bottom, factsTop: fb.top, right: hb.right };
+  });
+  if (/Engineering the next era of software/.test(fit.text)) throw new Error('OG headline still uses the retired line');
+  if (fit.bottom > fit.factsTop - 8 || fit.right > 1180) {
+    throw new Error(`OG headline does not fit: bottom ${Math.round(fit.bottom)}, facts ${Math.round(fit.factsTop)}, right ${Math.round(fit.right)}`);
+  }
+  console.log(`render-og: headline fits (bottom ${Math.round(fit.bottom)}, facts ${Math.round(fit.factsTop)})`);
   const out = path.join(ROOT, 'src', 'assets', 'og-card.png');
   await page.screenshot({ path: out, type: 'png' });
   console.log(`render-og: wrote src/assets/og-card.png (1200x630)`);

@@ -46,9 +46,15 @@ var KSR = (function () {
       '" alt="' + esc(s.shot.alt) + '" decoding="async"></span><span class="sr-only"> (opens ' + esc(s.name) + ' ' + esc(where) + ')</span></a>';
     return '<figure class="p-fig">' + stage + (s.takeaway ? '<figcaption class="p-cap"><span class="dot" aria-hidden="true"></span>' + esc(s.takeaway) + '</figcaption>' : '') + '</figure>';
   }
+  /* Maturity badge: the component renders exactly these four words and nothing else. */
+  var BADGES = ['Production', 'Open Source', 'Desktop / Kit', 'Lab'];
+  var badge = function (word) {
+    if (BADGES.indexOf(word) === -1) throw new Error('unknown maturity badge: ' + word);
+    return '<span class="badge">' + esc(word) + '</span>';
+  };
   var head = function (s, line) {
     return '<div class="p-meta"><span class="dot" aria-hidden="true"></span>' + esc(s.meta) + '</div>' +
-      '<div class="p-title"><h2 translate="no">' + esc(s.name) + '</h2></div>' + (line ? '<p class="p-line">' + esc(line) + '</p>' : '');
+      '<div class="p-title"><h2 translate="no">' + esc(s.name) + '</h2>' + (s.badge ? badge(s.badge) : '') + '</div>' + (line ? '<p class="p-line">' + esc(line) + '</p>' : '');
   };
 
   /* One console screen. Every screen is visual-first: a short header, one framed screenshot, video or studio render
@@ -81,6 +87,7 @@ var KSR = (function () {
     // Concord2: the same visual-first stage as LeagueManage. The adoption line sits right above the 16:9 demo poster, and the
     // bottom well keeps one action (the agents it works with + the Marketplace link). The MP4 and captions load only on Play.
     return head(s) + (s.adoption ? '<p class="p-adopt"><span class="dot" aria-hidden="true"></span>' + esc(s.adoption) + '</p>' : '') +
+      (s.credit ? '<p class="p-credit">' + esc(s.credit) + '</p>' : '') +
       (s.video ? tourStage(s.video) : (s.sum ? '<p class="p-sum">' + esc(s.sum) + '</p>' : '')) +
       '<div class="p-well"><div><div class="well-l"><span class="lab-k">Works with</span><ul translate="no">' +
       s.agents.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul></div>' +
@@ -126,7 +133,7 @@ var KSR = (function () {
     // A real report screenshot, framed and linked to the repo. Eager, so a gate never flags a lazy image.
     var proof = s.proof ? '<a class="tool-proof" href="' + esc(s.repo) + '" target="_blank" rel="noopener">' +
       '<img src="' + esc(s.proof.src) + '" width="' + s.proof.width + '" height="' + s.proof.height + '" alt="' + esc(s.proof.alt) + '" loading="eager" decoding="async"><span class="sr-only"> (opens ' + esc(s.name) + ' on GitHub)</span></a>' : '';
-    return '<article class="card tool' + (s.proof ? ' has-proof' : '') + '">' + proof + '<h3><span translate="no">' + esc(s.name) + '</span><small>' + esc(s.registry) + '</small></h3><p>' + esc(s.sum) + '</p>' + plugins +
+    return '<article class="card tool' + (s.proof ? ' has-proof' : '') + '">' + proof + '<h3><span translate="no">' + esc(s.name) + '</span><small>' + esc(s.registry) + '</small></h3>' + badge('Open Source') + '<p>' + esc(s.sum) + '</p>' + plugins +
       '<div class="cmd">' + cmdCode(s.cmd) + copyBtn(s.cmd, 'command for ' + s.name) + '</div><div class="tool-links">' + links + '</div></article>';
   }
   function milestoneRow(m) {
@@ -136,5 +143,5 @@ var KSR = (function () {
     return '<li><span class="y">' + range(r.startYear, r.endYear, 'present') + '</span><span>' + esc(r.title) + '</span><span class="c">' + esc(r.company) + '</span></li>';
   }
 
-  return { esc: esc, ico: ico, tourButton: tourButton, range: range, copyBtn: copyBtn, panelSystem: panelSystem, panelEra: panelEra, eraFor: eraFor, eraLabel: eraLabel, toolCard: toolCard, milestoneRow: milestoneRow, roleRow: roleRow };
+  return { esc: esc, ico: ico, badge: badge, tourButton: tourButton, range: range, copyBtn: copyBtn, panelSystem: panelSystem, panelEra: panelEra, eraFor: eraFor, eraLabel: eraLabel, toolCard: toolCard, milestoneRow: milestoneRow, roleRow: roleRow };
 })();

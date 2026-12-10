@@ -79,7 +79,7 @@
     mountVideo(host, { src: b.getAttribute('data-tour'), vtt: b.getAttribute('data-vtt'), poster: b.getAttribute('data-poster'), title: b.getAttribute('data-title') });
   });
 
-  /* ---------- Concord2 demo, Shipped Work card: a collapsed player that stays empty until clicked (the console uses the poster stage above) ---------- */
+  /* ---------- Concord2 demo, work card: a collapsed player that stays empty until clicked (the console uses the poster stage above) ---------- */
   var DEMO = SYSTEMS[0] && SYSTEMS[0].kind === 'employer' ? SYSTEMS[0].video : null;
   var cardBtn = $('[data-demo="card"]'), cardHost = $('#concord-demo');
   function closeCardDemo() {
@@ -192,6 +192,16 @@
     if (cur) cur.focus({ preventScroll: true });
   }
   $('#explore').addEventListener('click', function () { if (state.view !== 'sys') selectSys(state.sys); focusDevice(); });
+
+  // Short | Full bio: both states stay in the DOM and only the inactive one is hidden. The track is a mouse shortcut;
+  // the two labelled buttons are the keyboard path.
+  function setBio(v) {
+    $$('[data-bio]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-bio') === v)); });
+    $$('[data-bio-text]').forEach(function (t) { t.hidden = t.getAttribute('data-bio-text') !== v; });
+    $$('.switch').forEach(function (s) { s.setAttribute('data-state', v); });
+  }
+  $$('[data-bio]').forEach(function (b) { b.addEventListener('click', function () { setBio(b.getAttribute('data-bio')); }); });
+  $$('.switch .track').forEach(function (t) { t.addEventListener('click', function () { setBio(t.closest('.switch').getAttribute('data-state') === 'full' ? 'short' : 'full'); }); });
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest('.copy'); if (!b) return;
     var text = b.getAttribute('data-copy'), settled = false;

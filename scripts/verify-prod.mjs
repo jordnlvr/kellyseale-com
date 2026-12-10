@@ -181,7 +181,7 @@ for (const [w, h] of WIDTHS) {
       });
       const d = await frame();
       if (d.poster !== 'assets/console-concord2-poster.jpg' || Math.abs(d.ratio - 1.78) > 0.03 || d.h < 130 || !d.playInside || d.video || d.below ||
-        d.order !== 'p-meta > p-title > p-adopt > p-stage > p-well' || d.wellBtns.join('|') !== 'Mendix Marketplace') bad.push(`Concord2 poster screen: ${JSON.stringify(d)}`);
+        d.order !== 'p-meta > p-title > p-adopt > p-credit > p-stage > p-well' || d.wellBtns.join('|') !== 'Mendix Marketplace') bad.push(`Concord2 poster screen: ${JSON.stringify(d)}`);
       await page.click('#panel .tour-play');
       await page.waitForSelector('#panel video', { timeout: 5000 }).catch(() => {});
       const pd = await frame();
@@ -253,11 +253,11 @@ for (const [w, h] of WIDTHS) {
         text: lmCard.textContent,
       },
       layer7: [...document.querySelectorAll('.stack-layers li')][6]?.querySelector('a')?.getAttribute('href') || null,
-      sysList: names('.sys-list button'),
+      meters: names('.meters .meter b'), meterHrefs: [...document.querySelectorAll('.meters .meter')].map((a) => a.getAttribute('href')),
       ledgerCommercial: ledgerJson && ledgerJson.commercialProducts,
       ledger, footProof: !!document.querySelector('.foot a.foot-proof[href="proof.json"]'),
       console: names('.snav button[data-sys]'), groups: names('.snav .snav-group'), tools: names('.tool h3 > span'), shipped: names('.shipped .n'),
-      count: document.querySelector('.count b').textContent, howIWork: !!document.getElementById('how'),
+      howIWork: !!document.getElementById('how'),
       pdf: pdf && { href: pdf.getAttribute('href'), status: res.status, type: res.headers.get('content-type'), inNav: !!document.querySelector('.nav a[href$=".pdf"]') },
       rigImage: img.naturalWidth, portrait: portrait && { w: portrait.naturalWidth, alt: portrait.alt, loading: portrait.loading, shown: Math.round(portrait.parentElement.getBoundingClientRect().width) }, rigLinks: names('.trace-tools a'), nav: names('.nav a'),
     };
@@ -266,10 +266,11 @@ for (const [w, h] of WIDTHS) {
   const rig = ['agent-crew', 'agent-memory'];
   if (rig.some((r) => [...c.console, ...c.tools, ...c.shipped].includes(r))) issues.push(`rig evidence leaked into the shipped roster: ${JSON.stringify(c)}`);
   if (!rig.every((r) => c.rigLinks.includes(r))) issues.push('rig trace is missing agent-crew or agent-memory');
-  if (c.count !== String(c.console.length - 1)) issues.push(`shipped count ${c.count} does not match ${c.console.length - 1} shipped systems`);
+  // B1 faceplate: the hero carries three stat meters in place of the old shipped-systems count and hero list.
+  if (!/^30\+ years\|[\d,]+\+\|Production$/.test(c.meters.join('|')) || c.meterHrefs.join(' ') !== '#builds #concord2 #work') issues.push(`hero stat meters wrong: ${JSON.stringify({ meters: c.meters, hrefs: c.meterHrefs })}`);
   if (c.howIWork) issues.push('How I work section is back');
   // v3.1 commercial spotlight: LeagueManage sits right under Concord2 everywhere, links only to its public guide, and counts as a shipped system.
-  if (c.console[1] !== 'LeagueManage' || c.sysList[1] !== 'LeagueManage' || c.count !== '7') issues.push(`LeagueManage not second in the console and hero list, or count not 7: ${JSON.stringify({ console: c.console, sysList: c.sysList, count: c.count })}`);
+  if (c.console[1] !== 'LeagueManage' || c.console.length !== 8) issues.push(`LeagueManage not second in the console, or not 8 console systems: ${JSON.stringify({ console: c.console })}`);
   if (JSON.stringify(c.groups) !== JSON.stringify(['Mendix (Siemens)', 'Commercial product', 'Personal open source', 'Personal lab'])) issues.push(`console groups wrong: ${JSON.stringify(c.groups)}`);
   if (!c.lm || c.lm.label !== 'Commercial product Live in production' || c.lm.after !== 'card concord' || c.lm.points !== 3 || !c.lm.guide) issues.push(`LeagueManage spotlight wrong: ${JSON.stringify(c.lm && { ...c.lm, text: undefined })}`);
   if (!c.lm?.img || !c.lm.img.w || c.lm.img.loading !== 'eager' || c.lm.img.alt < 30 || c.lm.img.href !== GUIDE) issues.push(`LeagueManage image wrong: ${JSON.stringify(c.lm?.img)}`);
@@ -375,7 +376,6 @@ let lastDeckIndex;
   await page.click('.hw[data-act="prev"]'); await page.click('.hw[data-act="prev"]'); await page.click('.hw[data-act="prev"]');
   I.prevWrap = (await st()).sys;
   if (I.arrowKeys !== 2 % deckCount || I.prevWrap !== lastDeckIndex) issues.push(`system stepping wrong: ${deckCount} systems, keys ${I.arrowKeys}, wrap ${I.prevWrap}`);
-  await page.locator('.sys-list button').last().click(); I.heroPick = (await page.$eval('#panel h2', (e) => e.textContent));
   // LeagueManage screen: "Explore LeagueManage" scrolls to the on-page spotlight; the guide opens in a new tab.
   await page.click('.snav button[data-sys="1"]');
   I.lmScreen = await page.$eval('#panel', (p) => ({ title: p.querySelector('h2').textContent, poster: (p.querySelector('.p-frame.is-tour img') || {}).getAttribute?.('src'), play: (p.querySelector('.tour-play .tour-label') || {}).textContent, pill: (p.querySelector('.tour-pill') || {}).textContent, video: !!p.querySelector('video'), guide: (p.querySelector('a.p-btn.alt') || {}).target }));

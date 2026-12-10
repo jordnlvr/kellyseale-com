@@ -7,11 +7,20 @@
   "site": {
     "url": "https://kellyseale.com/",
     "title": "Kelly Seale · AI Systems Architect & Software Engineer",
-    "description": "Engineering the next era of software. Kelly Seale, AI Systems Architect & Software Engineer at Mendix (Siemens): Concord2 Terminal, autonomous AI systems, and production software.",
-    "heroLine1": "Engineering the next",
-    "heroLine2": "era of software.",
-    "lede": "I build agent harnesses, the tools that connect models to real work, and the checks that decide what merges.",
-    "workNote": "One product I co-built at work, one live commercial product, and five open-source tools I maintain on my own time.",
+    "description": "Kelly Seale, AI Systems Architect & Software Engineer at Mendix (Siemens): Concord2 Terminal, autonomous AI systems, and production software.",
+    "thesis": "AI is changing what one person can build, and that will change the software the world runs on. I want to be one of the people who takes it there: agents that do real work, products people depend on, and the systems around them. I have been building software since 1994. This is the change I want my hands on.",
+    "stats": [
+      { "value": "30+ years", "label": "shipping software", "href": "#builds" },
+      { "value": "{figure}+", "label": "Concord2 downloads", "note": "Mendix reported, {monthYear}.", "href": "#concord2" },
+      { "value": "Production", "label": "AI apps and merge gates", "href": "#work" }
+    ],
+    "bio": {
+      "short": "CIO, BlueMatrix co-founder and CTO, Microsoft MVP, and Field CTO. Never left the code.",
+      "full": "From 1999 to 2004 at Accenture, I managed 33 engineers in a global operations center. The apps team was backed up, so I taught myself and became certified in .NET and MS SQL. When Code Red hit, the live global incident tracker on our command wall was mine, and it made me Lead Developer. Later came CIO, co-founder and CTO at BlueMatrix, Microsoft MVP for my Power Platform apps at Flexential, and Field CTO. I shipped real software in every role.",
+      "aside": "The longer history stays in About."
+    },
+    "workTitle": "Selected recent work",
+    "workNote": "A small public slice of 30+ years building software. Most enterprise and client work stays private.",
     "contactLine": "Building agent harnesses, verification gates, or hard AI infrastructure? Always glad to trade notes.",
     "stack": {
       "title": "Stack I own",

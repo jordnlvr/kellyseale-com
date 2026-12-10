@@ -47,7 +47,7 @@ try {
   // Size-cap and signature-check the source PDF BEFORE verifyReceipt hashes it, so an oversized PDF is never read into memory.
   const pdf = resumePdf ? resolveApprovedPdf(resumePdf.path, { srcDir: SRC, distDir: DIST, allowedSitePaths: APPROVED_PDF_PATHS }) : null;
   receipt = verifyReceipt(ROOT, { pdfBytes: pdf?.bytes });
-  adoption = concordAdoption(ep.metric);
+  adoption = concordAdoption(ep.metric); // short console line; throws without a figure and a Month YYYY date
   assets = {
     rig: resolveAsset(lab.image?.src, { srcDir: SRC, distDir: DIST, prefix: 'assets/', extensions: ['.jpg', '.jpeg', '.png', '.webp'] }),
     portrait: aboutPortrait ? resolveAsset(aboutPortrait.src, { srcDir: SRC, distDir: DIST, prefix: 'assets/', extensions: ['.jpg', '.jpeg', '.png', '.webp'] }) : null,
@@ -126,14 +126,14 @@ function labStrip() {
 }
 // Deck systems: the employer product, live commercial products, every public MIT project (adding one to the data adds it here and to the grid), then the lab.
 const systems = [
-  { kind: 'employer', name: ep.name, meta: `${ep.affiliation} · co-built with ${ep.coBuilder}`, agents: ep.agents, link: { label: ep.published, url: ep.url }, video: demoOf(ep), ...(!ep.video && { sum: ep.summary }) },
-  ...commercial.map((c) => ({ kind: 'commercial', id: c.id, name: c.name, meta: c.deckMeta, link: c.link, video: tourOf(c) })),
-  ...projects.map((p) => ({ kind: 'mit', name: p.name, meta: `Personal open source · ${p.registry}`, sum: p.summary, line: p.deckLine || p.summary, shot: p.consoleShot || p.proof || null, takeaway: p.takeaway || null, flow: p.flow, checks: p.checks, cmd: p.install, repo: p.repo, live: p.link.label !== 'GitHub' ? p.link : null, registry: p.registry, plugins: p.plugins || null, proof: p.proof || null })),
-  { kind: 'lab', name: lab.title, meta: lab.deckMeta || lab.label, image: lab.image, strip: labStrip(), note: lab.privacyNote },
+  { kind: 'employer', name: ep.name, badge: 'Production', meta: ep.affiliation, credit: `Co-built with ${ep.coBuilder}.`, agents: ep.agents, link: { label: ep.published, url: ep.url }, video: demoOf(ep), ...(!ep.video && { sum: ep.summary }) },
+  ...commercial.map((c) => ({ kind: 'commercial', id: c.id, name: c.name, badge: 'Production', meta: c.deckMeta, link: c.link, video: tourOf(c) })),
+  ...projects.map((p) => ({ kind: 'mit', name: p.name, badge: 'Open Source', meta: `Personal open source · ${p.registry}`, sum: p.summary, line: p.deckLine || p.summary, shot: p.consoleShot || p.proof || null, takeaway: p.takeaway || null, flow: p.flow, checks: p.checks, cmd: p.install, repo: p.repo, live: p.link.label !== 'GitHub' ? p.link : null, registry: p.registry, plugins: p.plugins || null, proof: p.proof || null })),
+  { kind: 'lab', name: lab.title, badge: 'Lab', meta: lab.deckMeta || lab.label, image: lab.image, strip: labStrip(), note: lab.privacyNote },
 ];
 // The browser only needs what panelSystem draws for each kind (smaller inline JSON, same first-load budget).
-const DECK_KEYS = { employer: ['agents', 'link', 'video', 'sum'], commercial: ['id', 'link', 'video'], mit: ['line', 'shot', 'takeaway', 'cmd', 'repo', 'live', 'plugins', 'checks'], lab: ['image', 'strip', 'note'] };
-const deckView = (s) => Object.fromEntries(['kind', 'name', 'meta', ...DECK_KEYS[s.kind]].filter((k) => s[k] != null && !(s.kind === 'mit' && k === 'checks' && !s.plugins)).map((k) => [k, s[k]]));
+const DECK_KEYS = { employer: ['credit', 'agents', 'link', 'video', 'sum'], commercial: ['id', 'link', 'video'], mit: ['line', 'shot', 'takeaway', 'cmd', 'repo', 'live', 'plugins', 'checks'], lab: ['image', 'strip', 'note'] };
+const deckView = (s) => Object.fromEntries(['kind', 'name', 'badge', 'meta', ...DECK_KEYS[s.kind]].filter((k) => s[k] != null && !(s.kind === 'mit' && k === 'checks' && !s.plugins)).map((k) => [k, s[k]]));
 
 // ---------- HTML pieces ----------
 const GROUPS = { ...(commercial.length && { 1: commercial.length > 1 ? 'Commercial products' : 'Commercial product' }), [1 + commercial.length]: 'Personal open source', [systems.length - 1]: 'Personal lab' };
@@ -169,7 +169,7 @@ const commercialHtml = commercial.map((c) => `
     <p class="split-label">Commercial product <span>Live in production</span></p>
     <article class="card lm" id="${esc(c.id)}">
       <header class="lm-head">
-        <div><h3 translate="no">${esc(c.name)}</h3><p class="lm-prov">${esc(c.provenance)}</p></div>
+        <div><div class="h-row"><h3 translate="no">${esc(c.name)}</h3>${KSR.badge('Production')}</div><p class="lm-prov">${esc(c.provenance)}</p></div>
         <ul class="lm-tags" aria-label="About this product">${c.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
       </header>
       <div class="lm-shot tour-host">
@@ -195,6 +195,16 @@ const writingHtml = writing.length ? `
 </section>
 ` : '';
 
+// The OG card and its alt text carry the thesis's first sentence (up to and including the first period).
+const firstSentence = (t) => (/^[^.]*\./.exec(String(t)) || [String(t)])[0].trim();
+
+// ---------- Faceplate hero: thesis h1, three stat meters, Short/Full bio ----------
+// The download stat reuses the resume metric (figure and month), so bumping the resume moves the meter too.
+const metricMonth = /as of ([A-Z][a-z]+ \d{4})/.exec(ep.metric)?.[1] || '';
+if (!metricMonth) throw new Error('Concord2 metric has no "as of Month YYYY" date for the hero download stat');
+const fill = (s) => String(s).replace('{figure}', () => concordFigure(ep.metric)).replace('{monthYear}', () => metricMonth);
+const statsHtml = site.stats.map((st) => `<li><a class="meter" href="${esc(st.href)}"><b>${esc(fill(st.value))}</b><span class="m-lbl">${esc(st.label)}</span>${st.note ? `<span class="m-note">${esc(fill(st.note))}</span>` : ''}${KSR.ico('i-right', 'm-go')}</a></li>`).join('');
+
 // ---------- JSON-LD (Person + WebSite + each MIT project) ----------
 const personId = `${site.url}#person`;
 const jsonld = {
@@ -218,11 +228,10 @@ const appData = { from: fromYear, to: toYear, palettes: PALETTES, systems: syste
 
 const values = {
   title: esc(site.title), description: esc(site.description), siteUrl: esc(site.url),
-  ogAlt: esc(`kellyseale.com: ${site.heroLine1} ${site.heroLine2}`),
+  ogAlt: esc(`kellyseale.com: ${firstSentence(site.thesis)}`),
   name: esc(person.name), headline: esc(person.headline), employer: esc(person.affiliation.replace(/^At /, '')), location: esc(person.location),
   sinceYear: person.sinceYear, fromYear, toYear, github: esc(person.github), linkedin: esc(person.linkedin), email: esc(person.email),
-  // Keep the last two words of the second hero line together, so it never ends on an orphan word.
-  heroLine1: esc(site.heroLine1), heroLine2: esc(site.heroLine2).replace(/^(.*)\s+(\S+\s+\S+)$/, '$1 <span class="nw">$2</span>'), workNote: esc(site.workNote), contactLine: esc(site.contactLine),
+  thesis: esc(site.thesis), stats: statsHtml, badgeProduction: KSR.badge('Production'), badgeLab: KSR.badge('Lab'), bioShort: esc(site.bio.short), bioFull: esc(site.bio.full), bioAside: esc(site.bio.aside), workTitle: esc(site.workTitle), workNote: esc(site.workNote), contactLine: esc(site.contactLine),
   commercial: commercialHtml, productName: esc(ep.name), productIntro: esc(ep.intro), productMetric: esc(ep.metric), productUrl: esc(ep.url),
   productDemo: ep.video ? `<button type="button" class="btn-line is-tour" data-demo="card" aria-expanded="false" aria-controls="concord-demo">${KSR.ico('i-play', 'i-play')}<span class="demo-label">${esc(ep.video.label)}</span><span class="sr-only">, ${ep.video.seconds} seconds, with audio and captions</span></button>` : '',
   productDemoHost: ep.video ? '<div class="concord-demo tour-host" id="concord-demo" hidden></div>' : '',
@@ -232,7 +241,7 @@ const values = {
   labMemory: esc(lab.memory), labPlatform: esc(lab.platform), labChip: esc(lab.chip), labRuntime: esc(lab.runtime),
   shippedCount: systems.length - 1, systemCount: systems.length, toolCountWord: WORDS[projects.length] || projects.length,
   roleCount: roles.length, currentEra: esc(KSR.eraFor(appData, toYear).company),
-  lede: esc(site.lede), stackTitle: esc(site.stack.title), stackNote: esc(site.stack.note), stackLayers, nameplate: esc(`${person.name.toUpperCase()} · AI SYSTEMS`), footNote: esc(site.footNote), selfCheckNote: esc(site.selfCheckNote), about: aboutHtml, shipped: shippedHtml,
+  stackTitle: esc(site.stack.title), stackNote: esc(site.stack.note), stackLayers, nameplate: esc(`${person.name.toUpperCase()} · AI SYSTEMS`), footNote: esc(site.footNote), selfCheckNote: esc(site.selfCheckNote), about: aboutHtml, shipped: shippedHtml,
   labTitle: esc(lab.title), labLabel: esc(lab.label), labNote: esc(lab.sectionNote).replace('on-demand', '<span class="nw">on-demand</span>'), labDevice: esc(lab.device),
   labImg: esc(lab.image.src), labImgW: lab.image.width, labImgH: lab.image.height, labImgAlt: esc(lab.image.alt), labImgCaption: esc(lab.image.caption),
   benchDate: esc(fmtDate(lab.benchmark.measuredOn)), benchIso: esc(lab.benchmark.measuredOn), benchRuntime: esc(lab.benchmark.runtime), benchQuant: esc(lab.benchmark.quant), benchCtx: lab.benchmark.numCtx,
@@ -356,7 +365,7 @@ if (problems.length) {
 }
 console.log(`build: dist/ ready · ${files.length} files · ${systems.length} deck systems · ${commercial.length} commercial · ${projects.length} MIT tools`);
 console.log('build: prepublish receipt PASS · profile and PDF SHA-256 match the workstation zero-hit check');
-console.log(`build: policy gate PASS (0 hits) · Concord2 figure ${figure} in the hero console and Shipped Work only (max 2 in HTML) · zero third-party URLs`);
+console.log(`build: policy gate PASS (0 hits) · Concord2 figure ${figure} in the hero meter, the hero console and the work card only (max 3 in HTML) · zero third-party URLs`);
 console.log(`build: proof.json PASS · parses, 0 policy hits · ${commercial.length} commercial · ${projects.length} flagships · verifiedAt ${claims.verifiedAt}`);
 if (resumePdf) console.log(`build: approved PDF PASS · ${resumePdf.path} · sha256 ${resumePdf.sha256} · ${resumePdf.pages} page · both extractors · 0 unlisted PDFs`);
 console.log(`build: assets PASS · ${[...assets.fonts, assets.og, assets.rig, ...(assets.portrait ? [assets.portrait] : []), ...assets.proofs, ...assets.media, ...(assets.pdf ? [assets.pdf] : [])].length} files size-capped before read and signature-checked before dist/ · CSS/JS shipped unmodified · node --check PASS`);
