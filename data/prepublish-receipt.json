@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "snapshotYear": 2026,
-  "profileSha256": "b1e25278d382fb02e1f950431c35bab366353a45d6b84ca18da834324dd3bc7e",
-  "pdfSha256": "9a68461ccc9593de44566000dafe0570763fc70ed805db8b732d6dac39c3e1bc",
+  "profileSha256": "974a19e8141898f291329fb9fd0360d6ec0a2db58713be114f6c363360e963f1",
+  "pdfSha256": "d5a8374c9c992ba7f6f0da53f597654634a95b63ad4e9d575f1afc639bf1c228",
   "pdfPublicPath": "/assets/resume/Kelly-Seale-Startup-Brief-1Page.pdf",
   "policyChecks": {
     "privateTermsChecked": true,
