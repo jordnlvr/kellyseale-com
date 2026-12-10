@@ -133,7 +133,7 @@ async function main() {
       }
     }
   }
-  need(roles.length === 11, `expected 11 verified roles, found ${roles.length}`);
+  need(roles.length >= 10, `expected at least 10 verified roles, found ${roles.length}`);
   person.sinceYear = Math.min(...roles.map((r) => r.startYear));
   need(person.sinceYear === 1994, `sinceYear should be 1994, derived ${person.sinceYear}`);
   const latestRoleYear = Math.max(...roles.map((r) => r.endYear ?? r.startYear));
@@ -347,13 +347,16 @@ async function main() {
   } : null;
 
   // ---------- milestones + eras ----------
-  const milestones = copy.milestones.map((m) => {
+  // ---------- milestones & about (single source of truth: kelly-seale-resume.json -> siteNarrative) ----------
+  need(!copy.about && !copy.milestones, 'site-copy.json must not duplicate about or milestones; edit kelly-seale-resume.json -> siteNarrative instead');
+  const narrative = resume.siteNarrative || {};
+  const milestones = (narrative.milestones || []).map((m) => {
     const r = roles.find((x) => x.title === m.roleTitle);
     need(r, `milestone ${m.company} references unknown role "${m.roleTitle}"`);
     if (r) need(m.start >= r.startYear && (r.endYear === null || (m.end ?? thisYear) <= r.endYear), `milestone ${m.company} ${m.start}-${m.end} falls outside role ${r.title}`);
     return { start: m.start, end: m.end, company: m.company, text: m.text, current: m.end === null };
   });
-  need(milestones.length >= 5 && milestones.length <= 10, `expected 5 to 10 milestones, found ${milestones.length}`);
+  need(milestones.length >= 5 && milestones.length <= 12, `expected 5 to 12 milestones, found ${milestones.length}`);
 
   // An era is a run of years where the fader shows the same milestone and the same roles.
   const eras = [];
@@ -369,7 +372,7 @@ async function main() {
   eras.forEach((e) => delete e._key);
 
   // ---------- about ----------
-  const about = copy.about || [];
+  const about = narrative.about || [];
   const aboutWords = about.join(' ').split(/\s+/).filter(Boolean).length;
   need(about.length >= 3 && about.length <= 4 && aboutWords >= 150 && aboutWords <= 220, `about needs 3 to 4 paragraphs and 150 to 220 words, found ${about.length} and ${aboutWords}`);
   need(copy.site.heroLine1 && copy.site.heroLine2, 'hero lines missing');

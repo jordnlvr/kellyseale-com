@@ -451,7 +451,7 @@
     "label": "Personal engineering lab",
     "deckMeta": "Personal engineering lab · Local + burst compute",
     "deckScaleOut": "Cloud & GPU scale-out",
-    "sectionNote": "Built and run on my own time, separate from my work at Mendix (Siemens). Local silicon on the EVO-X2 handles private, repeatable work. Heavier parallel runs, clean-room builds, and larger models burst to secondary local machines, ephemeral cloud sandboxes, and on-demand GPUs.",
+    "sectionNote": "Built and run on my own time, separate from my work at Mendix (Siemens). The EVO-X2 handles private, repeatable local work. Heavier parallel runs, clean-room builds, and larger models burst to secondary local machines, ephemeral cloud sandboxes, and on-demand GPUs.",
     "device": "GMKtec EVO-X2",
     "image": {
       "src": "assets/rig-evo-x2.jpg",

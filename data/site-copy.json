@@ -31,12 +31,6 @@
     "selfCheckNote": "A lightweight check suite, running in your tab. CI gates every deploy with the full ui-gate in Playwright Chromium.",
     "affiliation": "At Mendix (Siemens)"
   },
-  "about": [
-    "I started in 1994 on the help desk at Overhead Door, moved up to network administrator, and built early web sites for its traveling salespeople.",
-    "From 1999 to 2004 at Accenture, I managed 33 engineers in a global operations center. The apps team was backed up, so I taught myself and became certified in .NET and MS SQL. When Code Red hit, the live global incident tracker on our command wall was mine, and it made me Lead Developer. Later came CIO, co-founder and CTO at BlueMatrix, Microsoft MVP for my Power Platform apps at Flexential, and Field CTO. I shipped real software in every role.",
-    "Over two years ago at Mendix (Siemens), I went deep on AI with my manager's backing, and it never stopped. I co-built Concord2 Terminal with Ricardo Perdigao, plus agent harnesses, MCP servers, and merge-time verification gates.",
-    "Some people play golf. Some build model trains or collect things. Ever since home computers landed in houses in the early ’90s, building software has been my creative outlet, even off the clock. It uses both sides of my brain, forces me to learn something new, and leaves a working result you can point to. That’s why I kept coming back to code no matter what title was on my door."
-  ],
   "aboutPortrait": { "src": "assets/kelly-portrait.jpg", "width": 280, "height": 280, "alt": "Kelly Seale" },
   "companyDisplay": {
     "Siemens Digital Industries Software": "Mendix (Siemens)",
@@ -150,7 +144,7 @@
     "label": "Personal engineering lab",
     "deckMeta": "Personal engineering lab · Local + burst compute",
     "deckScaleOut": "Cloud & GPU scale-out",
-    "sectionNote": "Built and run on my own time, separate from my work at Mendix (Siemens). Local silicon on the EVO-X2 handles private, repeatable work. Heavier parallel runs, clean-room builds, and larger models burst to secondary local machines, ephemeral cloud sandboxes, and on-demand GPUs.",
+    "sectionNote": "Built and run on my own time, separate from my work at Mendix (Siemens). The EVO-X2 handles private, repeatable local work. Heavier parallel runs, clean-room builds, and larger models burst to secondary local machines, ephemeral cloud sandboxes, and on-demand GPUs.",
     "device": "GMKtec EVO-X2",
     "image": "assets/rig-evo-x2.jpg",
     "imageWidth": 1200,
@@ -208,15 +202,5 @@
     ],
     "allowedMetadata": {}
   },
-  "milestones": [
-    { "start": 1994, "end": 1999, "company": "Overhead Door", "roleTitle": "Network Administrator", "text": "Went from the help desk to network administrator, and built some of the company's first web sales tools for traveling reps." },
-    { "start": 1999, "end": 2004, "company": "Accenture", "roleTitle": "Manager Global Datacenter Operations", "text": "Managed 33 engineers in a global operations center, taught myself and became certified in .NET and MS SQL, built the live Code Red incident tracker for the command wall, and became Lead Developer." },
-    { "start": 2004, "end": 2011, "company": "ThinkSpark / Implicit", "roleTitle": "Chief Information Officer", "text": "Grew a Microsoft practice from one developer to roughly $25M, and rebuilt an acquired payroll platform in .NET, WCF, and SQL." },
-    { "start": 2016, "end": 2019, "company": "BlueMatrix", "roleTitle": "Co-Founder, CTO & Lead Architect", "text": "Co-founded a .NET and Azure delivery firm, built its reusable delivery templates, and grew it to roughly $2.5M in three years." },
-    { "start": 2019, "end": 2021, "company": "Flexential", "roleTitle": "Director Solution Architecture", "text": "Built 8 to 10 Power Apps and Power Automate apps while running solution architecture, and earned a Microsoft MVP for the work." },
-    { "start": 2021, "end": 2021, "company": "Vigilant", "roleTitle": "Microsoft Practice Executive", "text": "Led the Microsoft solutions practice across Azure, Microsoft 365, and Dynamics." },
-    { "start": 2021, "end": 2025, "company": "Mendix", "roleTitle": "Director Technical Account Management", "text": "Founded the post-sales technical practice, and built the internal web app that gave the 28-person customer and technical success organization one view of customer data." },
-    { "start": 2025, "end": null, "company": "Mendix (Siemens)", "roleTitle": "AI Systems Architect & Software Engineer", "text": "Co-built Concord2 Terminal, and build agent harnesses, Model Context Protocol servers, and verification gates." }
-  ],
   "writing": []
 }
