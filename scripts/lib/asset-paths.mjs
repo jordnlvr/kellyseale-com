@@ -25,6 +25,13 @@ export const CONTENT_RULES = {
   '.pdf': { maxBytes: 120000, sniff: (b) => startsWith(b, [0x25, 0x50, 0x44, 0x46, 0x2D]) },
   '.woff2': { maxBytes: 64 * KB, sniff: (b) => b.length > 48 && b.subarray(0, 4).toString('latin1') === 'wOF2' },
   '.txt': { maxBytes: 16 * KB, sniff: utf8Text },
+  // Hosted kit showcases (/kits/<name>/): plain UTF-8 text, still policy-scanned in dist/ like every page.
+  '.html': { maxBytes: 128 * KB, sniff: utf8Text },
+  '.css': { maxBytes: 128 * KB, sniff: utf8Text },
+  '.js': { maxBytes: 128 * KB, sniff: utf8Text },
+  '.json': { maxBytes: 128 * KB, sniff: utf8Text },
+  '.md': { maxBytes: 128 * KB, sniff: utf8Text },
+  '.svg': { maxBytes: 16 * KB, sniff: utf8Text },
 };
 CONTENT_RULES['.jpeg'] = CONTENT_RULES['.jpg'];
 

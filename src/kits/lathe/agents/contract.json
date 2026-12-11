@@ -1,0 +1,301 @@
+{
+  "name": "Lathe",
+  "version": "0.1.0",
+  "install": {
+    "css": "dist/lathe.css",
+    "js": "dist/lathe.js",
+    "fonts": "fonts/ beside dist/",
+    "tailwind": "dist/tailwind.css"
+  },
+  "root": {
+    "element": "html",
+    "attributes": {
+      "data-world": [
+        "graphite",
+        "ember",
+        "harbor",
+        "moss",
+        "dune",
+        "plum",
+        "oxide",
+        "arctic"
+      ],
+      "data-accent": [
+        "electric",
+        "ember",
+        "cyan",
+        "lime",
+        "gold",
+        "rose",
+        "coral",
+        "violet",
+        "mint",
+        "safety"
+      ],
+      "data-theme": [
+        "dark",
+        "light",
+        "system"
+      ]
+    },
+    "bodyClass": "lt"
+  },
+  "worlds": [
+    {
+      "id": "graphite",
+      "name": "Graphite",
+      "defaultAccent": "electric",
+      "use": "Neutral steel. The safe default for dense apps."
+    },
+    {
+      "id": "ember",
+      "name": "Ember",
+      "defaultAccent": "ember",
+      "use": "Warm obsidian and plaster. Editorial sites."
+    },
+    {
+      "id": "harbor",
+      "name": "Harbor",
+      "defaultAccent": "cyan",
+      "use": "Cool deep water. Ops consoles and telemetry."
+    },
+    {
+      "id": "moss",
+      "name": "Moss",
+      "defaultAccent": "lime",
+      "use": "Forest ground. Field tools and dashboards."
+    },
+    {
+      "id": "dune",
+      "name": "Dune",
+      "defaultAccent": "gold",
+      "use": "Sand and brass. Finance and ledgers."
+    },
+    {
+      "id": "plum",
+      "name": "Plum",
+      "defaultAccent": "rose",
+      "use": "Dusk violet. Consumer and creative tools."
+    },
+    {
+      "id": "oxide",
+      "name": "Oxide",
+      "defaultAccent": "coral",
+      "use": "Weathered iron. Industrial and hardware."
+    },
+    {
+      "id": "arctic",
+      "name": "Arctic",
+      "defaultAccent": "violet",
+      "use": "Cold daylight. Documentation and AI copilots."
+    }
+  ],
+  "accents": [
+    {
+      "id": "electric",
+      "name": "Electric"
+    },
+    {
+      "id": "ember",
+      "name": "Ember"
+    },
+    {
+      "id": "cyan",
+      "name": "Cyan"
+    },
+    {
+      "id": "lime",
+      "name": "Lime"
+    },
+    {
+      "id": "gold",
+      "name": "Gold"
+    },
+    {
+      "id": "rose",
+      "name": "Rose"
+    },
+    {
+      "id": "coral",
+      "name": "Coral"
+    },
+    {
+      "id": "violet",
+      "name": "Violet"
+    },
+    {
+      "id": "mint",
+      "name": "Mint"
+    },
+    {
+      "id": "safety",
+      "name": "Safety"
+    }
+  ],
+  "tokens": [
+    "--bg",
+    "--well",
+    "--surface",
+    "--raised",
+    "--overlay",
+    "--line",
+    "--line-strong",
+    "--ink",
+    "--ink-muted",
+    "--ink-subtle",
+    "--accent",
+    "--on-accent",
+    "--accent-ink",
+    "--accent-hover",
+    "--accent-soft",
+    "--ok-fill",
+    "--ok-ink",
+    "--ok-soft",
+    "--warn-fill",
+    "--warn-ink",
+    "--warn-soft",
+    "--danger-fill",
+    "--danger-ink",
+    "--danger-soft",
+    "--info-fill",
+    "--info-ink",
+    "--info-soft"
+  ],
+  "layoutTokens": [
+    "--font-sans",
+    "--font-mono",
+    "--font-serif",
+    "--space-1",
+    "--space-2",
+    "--space-3",
+    "--space-4",
+    "--space-5",
+    "--space-6",
+    "--space-7",
+    "--space-8",
+    "--space-9",
+    "--radius-sm",
+    "--radius",
+    "--radius-lg",
+    "--radius-pill",
+    "--light-angle",
+    "--depth",
+    "--ease",
+    "--dur",
+    "--accent-soft",
+    "--focus"
+  ],
+  "classes": [
+    "lt-accent-word",
+    "lt-avatar",
+    "lt-badge",
+    "lt-badge--accent",
+    "lt-badge--danger",
+    "lt-badge--info",
+    "lt-badge--ok",
+    "lt-badge--plain",
+    "lt-badge--warn",
+    "lt-brand",
+    "lt-brand__mark",
+    "lt-btn",
+    "lt-btn--danger",
+    "lt-btn--ghost",
+    "lt-btn--icon",
+    "lt-btn--lg",
+    "lt-btn--primary",
+    "lt-btn--sm",
+    "lt-card",
+    "lt-card--flush",
+    "lt-card--interactive",
+    "lt-card--raised",
+    "lt-card__head",
+    "lt-card__title",
+    "lt-chart",
+    "lt-check",
+    "lt-cluster",
+    "lt-code",
+    "lt-container",
+    "lt-dialog",
+    "lt-dialog__body",
+    "lt-dialog__foot",
+    "lt-display",
+    "lt-divider",
+    "lt-empty",
+    "lt-empty__title",
+    "lt-eyebrow",
+    "lt-feature",
+    "lt-feature__icon",
+    "lt-field",
+    "lt-grid",
+    "lt-h1",
+    "lt-h2",
+    "lt-h3",
+    "lt-hero",
+    "lt-hint",
+    "lt-input",
+    "lt-kbd",
+    "lt-kpi",
+    "lt-kpi--focal",
+    "lt-kpi__delta",
+    "lt-kpi__label",
+    "lt-kpi__unit",
+    "lt-kpi__value",
+    "lt-label",
+    "lt-lede",
+    "lt-list",
+    "lt-main",
+    "lt-meter",
+    "lt-mono",
+    "lt-muted",
+    "lt-navlink",
+    "lt-navlink__count",
+    "lt-num",
+    "lt-prose",
+    "lt-section",
+    "lt-segmented",
+    "lt-select",
+    "lt-shell",
+    "lt-sidenav",
+    "lt-sidenav__head",
+    "lt-sidenav__label",
+    "lt-skip",
+    "lt-split",
+    "lt-sr",
+    "lt-stack",
+    "lt-subtle",
+    "lt-switch",
+    "lt-switcher",
+    "lt-table",
+    "lt-table--stack",
+    "lt-table-wrap",
+    "lt-tabs",
+    "lt-textarea",
+    "lt-toast",
+    "lt-toasts",
+    "lt-topbar",
+    "lt-topbar__end",
+    "lt-topbar__title",
+    "lt-well"
+  ],
+  "rules": [
+    "Color budget: about 60% ground (--bg), 30% machined surfaces (--surface, --raised), 10% accent.",
+    "One focal moment per screen: a single .lt-kpi--focal, one primary button per form, one hero.",
+    "Never write a hex, rgb() or named color in product CSS. Use the tokens; they are solved to WCAG targets.",
+    "Accent fills always pair with --on-accent. Links, focus rings and accent text use --accent-ink.",
+    "Status is never color alone: pair .lt-badge--ok/warn/danger/info with a word.",
+    "Light comes from --light-angle. Do not add drop shadows that point another way.",
+    "Text on surfaces: --ink for primary, --ink-muted for secondary, --ink-subtle only for meta and placeholders.",
+    "Numbers in tables and KPIs use tabular figures (.lt-num or .is-num on cells).",
+    "Labels in sentence case. Buttons name the outcome (\"Save changes\"), not \"Submit\".",
+    "Every view ships in dark and light. Check both before you call it done."
+  ],
+  "targets": {
+    "ink": 12,
+    "inkMuted": 7,
+    "inkSubtle": 4.5,
+    "lineStrong": 3,
+    "accentInk": 4.5,
+    "onAccent": 4.5,
+    "statusInk": 4.5
+  }
+}

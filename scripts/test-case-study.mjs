@@ -632,3 +632,64 @@ test('build writes /notes/<slug>/ and .md, lists them in llms.txt, mcp.json, the
   }
   assert.match(dist('llms.txt'), /\n## Field notes\n\n- \[/);
 });
+
+// ---------- C1: /work/lathe/ case study + the hosted Lathe kit showcase (/kits/lathe/) ----------
+const LATHE_ASSETS = new Set(['/assets/proof-lathe-console.jpg', '/assets/proof-lathe-worlds.jpg']);
+const lathe = () => JSON.parse(readFileSync(path.join(REPO, 'src', 'work', 'lathe.json'), 'utf8'));
+
+test('the shipped lathe spec validates, covers problem, architecture, real catches, agent rules and a runnable start, and links the hosted kit', () => {
+  const s = validateSpec(lathe(), { validAssets: LATHE_ASSETS });
+  assert.equal(s.slug, 'lathe');
+  assert.deepEqual(s.sections.map((x) => x.id), ['why-agents-drift', 'architecture', 'caught-failures', 'agent-pack', 'try-it']);
+  assert.deepEqual(s.links.map((l) => l.href), ['/kits/lathe/', '/kits/lathe/app.html', '/kits/lathe/agents/AGENTS.md']);
+  const blocks = s.sections.flatMap((x) => x.blocks);
+  assert.equal(blocks.filter((b) => b.type === 'evidence').length, 2);
+  assert.ok(blocks.some((b) => b.type === 'architecture'));
+  assert.ok(blocks.some((b) => b.type === 'callout'), 'says what the tests do not prove');
+  assert.throws(() => validateSpec(lathe(), { validAssets: new Set() }), /proof-lathe-.*\.jpg" is not a validated dist\/ asset/);
+});
+
+test('lathe: copy hygiene and zero glued inline runs', () => {
+  const html = renderCaseStudy(lathe(), { ...OPTS, validAssets: LATHE_ASSETS }).md;
+  assert.doesNotMatch(html, /\u2014/, 'no em dash');
+  assert.doesNotMatch(html, /\b(revolutionary|game-changing|cutting-edge|seamless)\b/i);
+  for (const sec of lathe().sections) for (const b of sec.blocks) {
+    const rows = b.type === 'p' ? [b.runs] : b.type === 'list' ? b.items : [];
+    for (const runs of rows) runs.forEach((r, i) => {
+      if (i === 0 || typeof r !== 'object' || typeof runs[i - 1] !== 'string') return;
+      assert.match(runs[i - 1], /[\s(\-"/]$/, `glued run before ${JSON.stringify(r)}`);
+    });
+  }
+});
+
+test('build hosts the Lathe kit under /kits/lathe/ byte-for-byte, ships the case study and its proofs, and lists it everywhere', () => {
+  const dir = siteCopy('lathe');
+  const r = build(dir);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const dist = (...p) => readFileSync(path.join(dir, 'dist', ...p), 'utf8');
+  const profile = JSON.parse(readFileSync(path.join(dir, 'data', 'profile.public.json'), 'utf8'));
+  const site = profile.site.url;
+  const expected = renderCaseStudy(lathe(), { ...OPTS, validAssets: LATHE_ASSETS, siteUrl: site, author: profile.person.name });
+  assert.equal(dist('work', 'lathe', 'index.html'), expected.html);
+  assert.equal(dist('work', 'lathe.md'), expected.md);
+  for (const f of ['index.html', 'app.html', 'dist/lathe.css', 'dist/lathe.js', 'agents/AGENTS.md', 'agents/contract.json', 'fonts/Geist-Variable.woff2']) {
+    assert.ok(readFileSync(path.join(dir, 'dist', 'kits', 'lathe', ...f.split('/'))).equals(readFileSync(path.join(REPO, 'src', 'kits', 'lathe', ...f.split('/')))), `kits/lathe/${f} ships unmodified`);
+  }
+  for (const p of LATHE_ASSETS) assert.ok(existsSync(path.join(dir, 'dist', ...p.slice(1).split('/'))), `${p} ships`);
+  assert.ok(dist('sitemap.xml').includes(`<url><loc>${site}work/lathe/</loc></url>`));
+  assert.ok(dist('llms.txt').includes(`(${site}work/lathe.md)`));
+  assert.ok(JSON.parse(dist('mcp.json')).resources.some((x) => x.uri === `${site}work/lathe.md`));
+  assert.ok(dist('cmdk.js').includes('"href":"/work/lathe/"'));
+  assert.match(r.stdout, /case study PASS · \/work\/lathe\//);
+});
+
+test('build refuses a kit file with an extension outside the kit allowlist, or an oversized kit font, before dist/ is touched', () => {
+  for (const [name, bytes, re] of [['kits/lathe/evil.exe', Buffer.from('MZ'), /extension not allowed/], ['kits/lathe/fonts/Geist-Variable.woff2', Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(100 * 1024)]), /over the 98304-byte cap/]]) {
+    const dir = siteCopy(`lathe-bad-${path.extname(name).slice(1)}`);
+    writeFileSync(path.join(dir, 'src', ...name.split('/')), bytes);
+    const r = build(dir);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr + r.stdout, re);
+    assert.equal(existsSync(path.join(dir, 'dist')), false);
+  }
+});

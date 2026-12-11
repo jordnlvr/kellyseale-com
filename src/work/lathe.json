@@ -1,0 +1,146 @@
+{
+  "slug": "lathe",
+  "anchor": "work",
+  "eyebrow": "Case study · Design system",
+  "title": "Lathe: a design system built to be handed to an agent",
+  "description": "An MIT design system whose palettes are solved to WCAG contrast targets rather than picked by eye, and whose rules ship as files a coding agent reads and a contract it can check its own output against: 8 worlds, 10 accents, dark and light, 2,024 contrast pairs asserted in the test suite.",
+  "datePublished": "2026-12-11",
+  "lead": [
+    ["Coding agents write UI quickly, and they drift just as quickly: a hex code here, a second accent there, a gray that reads fine in dark mode and fails in light. ", { "strong": "Lathe" }, " is the design system I built so an agent can work inside rules it can check, instead of rules that live in someone's head."],
+    ["It is distilled from the private design system I use across my own internal tools, rebuilt as a clean, public MIT kit: one stylesheet, a small runtime, a palette solver, and an agent pack. Below: the problem, how the palette is solved, two real failures the gates caught while I built it, and a live showcase you can open now."]
+  ],
+  "badges": ["Lathe 0.1.0", "MIT", "8 worlds x 10 accents x 2 modes", "2,024 contrast pairs tested", "No runtime dependencies"],
+  "links": [
+    { "label": "Open the live showcase", "href": "/kits/lathe/" },
+    { "label": "App demo", "href": "/kits/lathe/app.html" },
+    { "label": "Read AGENTS.md", "href": "/kits/lathe/agents/AGENTS.md" }
+  ],
+  "sections": [
+    {
+      "id": "why-agents-drift",
+      "title": "Why agents drift on design",
+      "blocks": [
+        { "type": "p", "runs": ["Give an agent a component library and a screenshot, and it will produce something close. Ask for ten more screens and the system starts to erode in small ways that unit tests never see:"] },
+        { "type": "list", "ordered": false, "items": [
+          [{ "strong": "Raw colors." }, " A one-off ", { "code": "#6b7280" }, " for a caption looks right on the screen the agent checked, then sits at 3:1 on a raised card in light mode."],
+          [{ "strong": "Invented classes." }, " The agent writes ", { "code": "btn-secondary-outline" }, " because it sounds plausible. Nothing styles it, so it renders as a browser default."],
+          [{ "strong": "Color spent everywhere." }, " Every card gets an accent border, every number turns blue, and nothing on the screen leads."]
+        ] },
+        { "type": "p", "runs": ["I set four constraints before writing any CSS:"] },
+        { "type": "list", "ordered": false, "items": [
+          ["Every color is derived from seeds and verified against a written contrast target, in dark and light, for every combination a user can pick."],
+          ["Everything an agent may use is listed in one generated file, so \"does this class exist?\" has a yes or no answer."],
+          ["The rules are short enough to fit in an agent's context and concrete enough to check on a diff."],
+          ["One stylesheet, no build step, no runtime dependencies, and fonts under an open license."]
+        ] }
+      ]
+    },
+    {
+      "id": "architecture",
+      "title": "Seeds in, solved tokens out",
+      "blocks": [
+        { "type": "p", "runs": ["A world in Lathe is only a hue and a chroma. An accent is a hue, a chroma and a preferred fill lightness. Surfaces and decorative hairlines follow a fixed lightness ladder per mode; every text ink, control edge, accent and status color is solved against it."] },
+        {
+          "type": "architecture",
+          "caption": "One deterministic build: the same seeds always produce byte-identical outputs, and the tests assert every contrast pair the components render.",
+          "columns": [
+            { "title": "Seeds", "items": [
+              { "name": "palettes.json", "detail": "A lightness ladder per mode, 8 worlds (hue, chroma), 10 accents, 4 status hues" },
+              { "name": "WCAG targets", "detail": "Ink 12:1, muted 7:1, subtle 4.5:1, control edges 3:1, accent text 4.5:1" },
+              { "name": "components.css", "detail": "90 classes that only read tokens, lit from one --light-angle" }
+            ] },
+            { "title": "Solver and build", "items": [
+              { "name": "1. OKLCH solver", "detail": "Binary-searches lightness away from the ground until a color clears its target on every surface of every world in that mode; chroma is reduced only to stay in sRGB gamut" },
+              { "name": "2. Contrast matrix", "detail": "contrastChecks() lists 2,024 foreground and background pairs, mirroring how the components use each token" },
+              { "name": "3. Generator", "detail": "Writes CSS custom properties, DTCG tokens, a Tailwind v4 theme and the agent contract" }
+            ] },
+            { "title": "Outputs", "items": [
+              { "name": "lathe.css + lathe.js", "detail": "About 41 KB of CSS and a runtime under 7 KB that validates every appearance change" },
+              { "name": "Agent pack", "detail": "AGENTS.md, CLAUDE.md, a Claude Code skill, and contract.json listing every class and token" },
+              { "name": "Showcase", "detail": "A landing page with a palette explorer and a fictional logistics console built only from the kit" }
+            ] }
+          ],
+          "connectors": ["solve", "generate"]
+        },
+        { "type": "p", "runs": ["Two decisions carry most of the weight. First, every world shares one lightness ladder per mode, so accent and status inks are solved once per mode against all eight worlds at the same time. That is what makes any accent safe on any world. Second, dark is the default and light wins on selector specificity, with ", { "code": "data-theme=\"system\"" }, " following the operating system, so a page with no attributes still renders a complete, valid theme."] }
+      ]
+    },
+    {
+      "id": "caught-failures",
+      "title": "Real catches: a hover that failed 9 of 10 accents, and a disabled button",
+      "blocks": [
+        { "type": "p", "runs": ["The contrast matrix earned its place on the first run. My first primary-button hover mixed the accent 8% toward its own text color, a common pattern for a lighter hover. In light mode that pulls the fill toward white while the text is white, so contrast falls."] },
+        {
+          "type": "evidence",
+          "caption": "The live showcase after both fixes, in the Ember world, light mode. The palette cards re-skin the page on click.",
+          "cards": [
+            {
+              "title": "The hover fix, verified in every world",
+              "badge": "Real test run · light mode",
+              "status": "pass",
+              "imgSrc": "/assets/proof-lathe-worlds.jpg",
+              "imgW": 720,
+              "imgH": 450,
+              "imgAlt": "The Lathe showcase in light mode, Ember world: the heading Eight worlds, solved, not picked, above eight palette cards named Graphite, Ember, Harbor, Moss, Dune, Plum, Oxide and Arctic, each with a strip of its ground, surface, edge and accent colors.",
+              "summary": "2,024 pairs checked; 9 failed, all the same pair: text on the hovered primary button in light mode.",
+              "facts": [
+                { "k": "Before", "v": "Hover mixed toward the text color. Light-mode text on the hovered fill measured 3.95 to 4.36:1 for 9 of 10 accents (gold and mint lowest at 3.95), under the 4.5:1 target." },
+                { "k": "Fix", "v": "A solved --accent-hover token that moves the fill away from its text: darker under white text, lighter under dark text." },
+                { "k": "After", "v": "All 2,024 pairs pass, and the hover pair stays in the matrix so the regression cannot return silently." }
+              ]
+            }
+          ]
+        },
+        { "type": "p", "runs": ["The second catch came from rendering, not math. ", { "code": "ui-gate" }, ", my open-source visual gate, flagged a disabled button at 3.42:1, because I had faded the whole control to 50% opacity. It also flagged switch and checkbox inputs with 24px and 18px hit areas. Disabled buttons now keep ", { "code": "--ink-subtle" }, " text on a well, which is solved to 4.5:1, and both inputs became 40px hit areas with the visible control drawn inside. The showcase now passes 64 of 64 views (16 routes: both pages in all 8 worlds, desktop and mobile, light and dark) with 0 errors and 0 warnings."] },
+        { "type": "callout", "title": "What the tests do not prove", "runs": ["The matrix checks token pairs the components are designed to render. It cannot see a product page that ignores the tokens, which is why the agent rules forbid raw colors and why the rendered showcase also runs through a browser gate."] }
+      ]
+    },
+    {
+      "id": "agent-pack",
+      "title": "Rules an agent can check",
+      "blocks": [
+        { "type": "p", "runs": [{ "code": "AGENTS.md" }, " gives ten hard rules and a table of building blocks. Each rule is written so an agent can verify it on its own diff:"] },
+        { "type": "list", "ordered": true, "items": [
+          ["No raw colors in product CSS or inline styles. Use tokens."],
+          ["About 60% ground, 30% machined surfaces, 10% accent."],
+          ["One focal moment per screen: one primary button, one focal KPI, one hero."],
+          ["Accent fills pair with ", { "code": "--on-accent" }, "; accent text, links and focus rings use ", { "code": "--accent-ink" }, "."],
+          ["Status is never color alone: every badge carries a word."]
+        ] },
+        { "type": "p", "runs": ["The other five cover text hierarchy, the single light source, tabular numbers, outcome-named buttons, and checking both modes at 390px before calling a screen done. ", { "code": "contract.json" }, " is generated by the build and lists all 90 classes and every token, so \"is this class real?\" is a lookup. The kit holds itself to the same rules: its tests fail if the showcase uses a class that is not in the contract or writes a raw color in its own CSS, JS or inline styles."] },
+        {
+          "type": "evidence",
+          "caption": "Fictional company, fixture data. Every name, lane and number in the demo is invented.",
+          "cards": [
+            {
+              "title": "Northstar Logistics console",
+              "badge": "Built only from Lathe · fixture data",
+              "status": "pass",
+              "imgSrc": "/assets/proof-lathe-console.jpg",
+              "imgW": 720,
+              "imgH": 450,
+              "imgAlt": "A dark logistics console in the Harbor world: a sidebar with Overview selected, four KPI cards led by on-time delivery at 96.4 percent in the accent color, a 14-day line chart above a 95 percent target line, and an exceptions list with Past SLA, At risk and Waiting badges.",
+              "summary": "A full app screen composed from kit classes and tokens alone, used as the reference an agent can imitate.",
+              "facts": [
+                { "k": "Focal moment", "v": "One accent KPI (on-time delivery), one primary button (New shipment), one accent chart series." },
+                { "k": "Status", "v": "Past SLA, At risk, Waiting and Delivered are words in badges, not colored dots alone." },
+                { "k": "Behavior", "v": "Native dialog for New shipment, polite toasts, a working table filter with an empty state that says why and offers Clear filter." }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "try-it",
+      "title": "Use it in two minutes",
+      "blocks": [
+        { "type": "p", "runs": ["The showcase above is the built kit, served as plain files. Link the stylesheet and pick a world:"] },
+        { "type": "code", "label": "Zero-build HTML", "lang": "html", "copyable": true, "code": "<html lang=\"en\" data-world=\"harbor\" data-theme=\"system\">\n  <link rel=\"stylesheet\" href=\"/dist/lathe.css\">\n  <script defer src=\"/dist/lathe.js\"></script>\n  <body class=\"lt\">\n    <button class=\"lt-btn lt-btn--primary\">Save changes</button>\n  </body>\n</html>" },
+        { "type": "code", "label": "Switch appearance at runtime (unknown values return false and change nothing)", "lang": "js", "copyable": true, "code": "Lathe.set({ world: \"moss\", accent: null, theme: \"light\" });\nLathe.toast(\"Saved\", { tone: \"ok\" });" },
+        { "type": "code", "label": "Tell your coding agent", "lang": "text", "copyable": true, "code": "Build this screen with Lathe. Follow agents/AGENTS.md exactly.\nOnly use classes and tokens listed in agents/contract.json.\nBefore you say done: grep your diff for raw colors, and check dark,\nlight and a 390px width." },
+        { "type": "p", "runs": ["Share links work too: ", { "link": { "label": "the app demo in the Moss world, light mode", "href": "/kits/lathe/app.html?world=moss&theme=light" } }, "."] }
+      ]
+    }
+  ]
+}

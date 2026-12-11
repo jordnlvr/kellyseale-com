@@ -763,7 +763,11 @@ test('content rules: JPEG SOI+EOI, PNG signature, WOFF2, and a size cap checked 
   assert.throws(() => resolveAsset('assets/proof-huge.jpg', img), /unsafe asset path \(over the 81920-byte cap\)/);
   assert.throws(() => resolveAsset('assets/og-bad.png', img), /unsafe asset path \(content does not match its extension\)/);
   assert.throws(() => resolveAsset('assets/fonts/y.woff2', fonts), /unsafe asset path \(content does not match its extension\)/);
-  assert.deepEqual(Object.keys(CONTENT_RULES).sort(), ['.jpeg', '.jpg', '.mp4', '.pdf', '.png', '.txt', '.vtt', '.webp', '.woff2']);
+  assert.deepEqual(Object.keys(CONTENT_RULES).sort(), ['.css', '.html', '.jpeg', '.jpg', '.js', '.json', '.md', '.mp4', '.pdf', '.png', '.svg', '.txt', '.vtt', '.webp', '.woff2']);
+  // Hosted kit text files: UTF-8 only, capped.
+  for (const ext of ['.html', '.css', '.js', '.json', '.md']) assert.equal(CONTENT_RULES[ext].maxBytes, 128 * 1024);
+  assert.equal(CONTENT_RULES['.svg'].maxBytes, 16 * 1024);
+  assert.equal(CONTENT_RULES['.html'].sniff(Buffer.from([0xff, 0xfe, 0x00])), false);
   assert.equal(CONTENT_RULES['.mp4'].maxBytes, 4 * 1024 * 1024);
   assert.equal(CONTENT_RULES['.vtt'].maxBytes, 64 * 1024);
   assert.equal(CONTENT_RULES['.pdf'].maxBytes, 120000);
