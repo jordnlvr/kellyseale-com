@@ -5,7 +5,7 @@
 //   node --test scripts/test-case-study.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -54,6 +54,9 @@ test('top-level fields fail closed: missing, unknown, empty, wrong type, bad slu
   bad(tiny({ slug: 'Merge_Gates' }), /slug: must match/);
   bad(tiny({ slug: 'merge--gates' }), /slug: must match/);
   bad(tiny({ datePublished: '12/10/2026' }), /datePublished: must be YYYY-MM-DD/);
+  // Rollover dates match the pattern and Date.parse accepts them, so only a UTC round trip catches them.
+  for (const d of ['2026-02-31', '2026-04-31', '2026-02-29', '2026-13-01', '2026-00-10', '2026-12-00']) bad(tiny({ datePublished: d }), /datePublished: must be a real YYYY-MM-DD calendar date/);
+  for (const d of ['2028-02-29', '2026-12-31', '2026-01-01']) assert.doesNotThrow(() => validateSpec(tiny({ datePublished: d }), { validAssets: ASSETS }), d);
   bad(tiny({ title: 'A \u2014 B' }), /em dash/);
   bad(tiny({ title: 'line\nbreak' }), /control character/);
   bad(null, /must be an object/);
@@ -110,6 +113,16 @@ test('assertSafeUrl allows https:// and canonical root-relative paths only', () 
   for (const no of ['http://example.com', 'javascript:alert(1)', 'JavaScript:alert(1)', 'data:text/html,x', 'vbscript:msgbox', 'ftp://x', 'mailto:a@b.c',
     '//evil.example/x', '/../etc/passwd', '/a/../b', '/a\\b', '/a%2e%2e/b', '/a\u0000b', '/a b', 'https://user:pass@example.com/', 'https://user@example.com/',
     'https://exa\tmple.com', ' https://example.com', 'work/merge-gates/', '', 'https://']) assert.throws(() => assertSafeUrl(no), /unsafe|unparseable|non-empty/, no);
+});
+
+test('root-relative paths must be canonical: no empty, . or .. segment and no encoded dot, slash or backslash', () => {
+  for (const ok of ['/work/merge-gates/', '/work/merge-gates.md', '/work/merge-gates/?next=/a//b', '/#a/./b', '/assets/proof-ui-gate.jpg'])
+    assert.equal(assertSafeUrl(ok), ok);
+  for (const no of ['/work//merge-gates/', '/work/./merge-gates/', '/work/%2e/merge-gates/', '/work/%2E%2E/merge-gates/', '/work/.%2e/x', '/work%2fmerge-gates/',
+    '/work%5cmerge-gates/', '/work/merge-gates/.', '/work/merge-gates/..', '/./', '/work//?q=1', '/work/./#top', '/work\\merge-gates/'])
+    assert.throws(() => assertSafeUrl(no), /unsafe root-relative URL/, no);
+  // The same rule guards links inside the spec, so a non-canonical link fails the whole spec.
+  bad(tiny({ links: [{ label: 'x', href: '/work//merge-gates/' }] }), /links\[0\]\.href: unsafe root-relative URL/);
 });
 
 test('assertSafeImage allows only validated /assets/ images that ship in dist/', () => {
@@ -179,6 +192,46 @@ test('the shipped spec renders HTML and Markdown with full content parity', () =
   assert.deepEqual(renderCaseStudy(spec(), OPTS), renderCaseStudy(spec(), OPTS));
 });
 
+test('inline runs never glue a word to an adjacent code, strong, em or link run', () => {
+  // "runs" + `ui-gate@0.2.1 ...` once shipped as "runs`ui-gate" in the Markdown and "runsui-gate" in the HTML.
+  const glued = [];
+  const check = (rs, where) => rs.forEach((r, i) => {
+    const next = rs[i + 1];
+    if (next === undefined) return;
+    if (typeof r === 'string' && typeof next !== 'string' && /[\p{L}\p{N}]$/u.test(r)) glued.push(`${where}: "${r.slice(-20)}" + ${JSON.stringify(next)}`);
+    if (typeof r !== 'string' && typeof next === 'string' && /^[\p{L}\p{N}]/u.test(next)) glued.push(`${where}: ${JSON.stringify(r)} + "${next.slice(0, 20)}"`);
+  });
+  const s = spec();
+  s.lead.forEach((p, i) => check(p, `lead[${i}]`));
+  s.sections.forEach((sec) => sec.blocks.forEach((b, j) => {
+    if (b.runs) check(b.runs, `${sec.id}[${j}]`);
+    if (b.type === 'list') b.items.forEach((it, k) => check(it, `${sec.id}[${j}].items[${k}]`));
+  }));
+  assert.deepEqual(glued, []);
+  const { md } = renderCaseStudy(s, OPTS);
+  assert.match(md, /kellyseale\.com runs `ui-gate@0\.2\.1 --serve dist --config ui-gate\.json --fail-on-warn`/);
+  assert.doesNotMatch(md, /[\p{L}\p{N}]`ui-gate/u);
+});
+
+test('Section 5 code blocks fit a 76-column box and use clean POSIX line continuations', () => {
+  const blocks = spec().sections.find((x) => x.id === 'run-both').blocks.filter((b) => b.type === 'code');
+  for (const b of blocks) {
+    const lines = b.code.split('\n');
+    lines.forEach((l, i) => {
+      assert.ok(l.length <= 76, `${b.label} line ${i + 1} is ${l.length} chars: ${l}`);
+      assert.doesNotMatch(l, /\s$/, `${b.label} line ${i + 1} has trailing whitespace (breaks a \\ continuation)`);
+      if (b.lang === 'sh' && l.endsWith('\\')) assert.ok(i < lines.length - 1 && /^ {2}\S/.test(lines[i + 1]), `${b.label} line ${i + 1} continues onto an indented line`);
+    });
+  }
+  const verify = blocks.find((b) => b.label.startsWith('pr-proof-gate'));
+  assert.equal(verify.code.replace(/ \\\n\s+/g, ' '), 'npx --yes @jordnlvr/pr-proof-gate@0.1.1 verify --head HEAD --policy ./proof-policy.json --receipts ./receipts');
+  const repro = blocks.find((b) => b.label.startsWith('Reproduce')).code;
+  assert.match(repro, /--receipts receipts {2}# PASS, exit 0\n/);
+  assert.match(repro, /--receipts receipts {2}# FAIL, exit 1: stale-sha$/);
+  const sh = spawnSync('sh', ['-n'], { input: repro, encoding: 'utf8' });
+  if (!sh.error) assert.equal(sh.status, 0, `sh -n rejects the reproduce snippet: ${sh.stderr}`);
+});
+
 test('template placeholders must all resolve and all be used', () => {
   assert.throws(() => renderHtml(validateSpec(tiny(), { validAssets: ASSETS }), { ...OPTS, template: TEMPLATE.replace('{{title}}', '{{nope}}') }), /placeholder \{\{nope\}\} has no value/);
   assert.throws(() => renderHtml(validateSpec(tiny(), { validAssets: ASSETS }), { ...OPTS, template: TEMPLATE.replace(/\{\{toc\}\}/g, '') }), /template never uses toc/);
@@ -226,6 +279,38 @@ test('build fails closed on an unsafe link, a non-proof image, or an unknown blo
     assert.equal(r.status, 1, `${name} must fail`);
     assert.match(r.stderr, re, name);
     assert.equal(existsSync(path.join(dir, 'dist', 'index.html')), false, `${name} wrote dist/`);
+  }
+});
+
+// A previous good dist/ stands in for the live artifact: a failed build must leave it byte-for-byte in place.
+const plantDist = (dir) => { mkdirSync(path.join(dir, 'dist'), { recursive: true }); writeFileSync(path.join(dir, 'dist', 'index.html'), 'previous good build'); };
+const distKept = (dir) => existsSync(path.join(dir, 'dist', 'index.html')) && readFileSync(path.join(dir, 'dist', 'index.html'), 'utf8') === 'previous good build';
+
+test('build stops before touching dist/ when the spec slug does not match the merge-gates output paths', () => {
+  const dir = siteCopy('other-slug');
+  patchSpec(dir, (s) => { s.slug = 'other-study'; });
+  plantDist(dir);
+  const r = build(dir);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /case study slug must be "merge-gates"/);
+  assert.match(r.stderr, /stopped before writing anything/);
+  assert.ok(distKept(dir), 'the previous dist/ must survive a slug mismatch');
+  assert.equal(existsSync(path.join(dir, 'dist', 'work')), false);
+});
+
+test('build stops before touching dist/ when work.css is missing or unreadable', () => {
+  for (const [name, breakCss] of [
+    ['css-missing', (p) => rmSync(p)],
+    ['css-unreadable', (p) => { rmSync(p); mkdirSync(p); }], // a directory in its place: readFileSync throws EISDIR
+  ]) {
+    const dir = siteCopy(name);
+    breakCss(path.join(dir, 'src', 'work', 'work.css'));
+    plantDist(dir);
+    const r = build(dir);
+    assert.equal(r.status, 1, `${name} must fail: ${r.stdout}`);
+    assert.match(r.stderr, /work[\\/]work\.css/, name);
+    assert.match(r.stderr, /stopped before writing anything/, name);
+    assert.ok(distKept(dir), `${name}: the previous dist/ must survive`);
   }
 });
 

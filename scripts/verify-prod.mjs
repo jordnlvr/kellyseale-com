@@ -618,7 +618,7 @@ let lastDeckIndex;
 {
   const CS = out.caseStudy = { views: 0, maxOverflow: 0, minContrast: 99, maxCls: 0, interactions: {} };
   const csSpec = validateSpec(JSON.parse(readFileSync(path.join(ROOT, 'src', 'work', 'merge-gates.json'), 'utf8')), { validAssets: new Set(['/assets/proof-pr-gate.jpg', '/assets/proof-ui-gate.jpg']) });
-  const wantFaces = ['Newsreader 600 normal', 'Public Sans 400 normal', 'Public Sans 600 normal', 'JetBrains Mono 400 normal'];
+  const wantFaces = ['Newsreader 600 normal', 'Public Sans 400 normal', 'Public Sans 600 normal', 'JetBrains Mono 400 normal', 'JetBrains Mono 500 normal'];
   for (const [w, h] of WIDTHS) for (const theme of ['dark', 'light']) for (const pal of PALS) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w <= 430, hasTouch: w <= 430, reducedMotion: 'reduce' });
     const page = await ctx.newPage(); const errs = []; const minTap = w <= 768 ? 44 : 24;
@@ -689,11 +689,24 @@ let lastDeckIndex;
       copies.push({ how, ...c });
       if (c.button !== 'Copied' || !c.same || c.status !== `Copied: ${c.label}`) issues.push(`${where}: Copy (${how}) failed ${JSON.stringify(c)}`);
     }
+    // Late clipboard refusal: hold writeText, let the reader move focus to the contents link, then reject. The fallback
+    // must leave focus where the reader put it, not pull it back to the Copy button.
+    const late = await page.evaluate(async () => {
+      let reject; const clip = navigator.clipboard;
+      clip.writeText = () => new Promise((_, r) => { reject = r; });
+      const b = document.querySelectorAll('[data-cs-copy]')[1]; b.focus(); b.click();
+      const target = document.querySelector('.cs-toc a'); target.focus({ preventScroll: true });
+      reject(new Error('refused late'));
+      await new Promise((r) => setTimeout(r, 50));
+      delete clip.writeText;
+      return { kept: document.activeElement === target, active: (document.activeElement?.textContent || '').trim().slice(0, 40), button: b.textContent };
+    });
+    if (!late.kept || late.button === 'Copy') issues.push(`${where}: a late clipboard refusal moved focus or never settled ${JSON.stringify(late)}`);
     const expected = csSpec.sections.find((s) => s.id === 'run-both').blocks.filter((b) => b.type === 'code').map((b) => b.code);
     const shown = await page.$$eval('.cs-code code', (els) => els.map((e) => e.textContent));
     if (JSON.stringify(shown) !== JSON.stringify(expected)) issues.push(`${where}: code blocks differ from the spec`);
     if (errs.length) issues.push(`${where}: errors ${JSON.stringify(errs)}`);
-    CS.interactions[`${w}-${theme}`] = { theme: `${theme} -> ${t1.theme}, saved ${t1.saved}, after reload ${t2}`, copies: copies.map((c) => `${c.how}:${c.button}:${c.same ? 'exact' : 'MISMATCH'}`) };
+    CS.interactions[`${w}-${theme}`] = { theme: `${theme} -> ${t1.theme}, saved ${t1.saved}, after reload ${t2}`, copies: copies.map((c) => `${c.how}:${c.button}:${c.same ? 'exact' : 'MISMATCH'}`), lateRefusal: `${late.button}, focus ${late.kept ? 'kept on' : 'MOVED from'} the contents link` };
     await ctx.close();
   }
   {
@@ -742,6 +755,38 @@ async function shot(name, w, h, q, opts = {}) {
   else await page.screenshot({ path: path.join(OUT, name), fullPage: !!opts.full });
   await ctx.close();
 }
+// A phone-width case study is over 10,000 CSS px tall. One fullPage raster at dsf 2 passes Chromium's 8192px texture cap
+// and tiles: the sticky bar repeats and the bottom clips. So capture viewport slices (each h x dsf px tall, far under the
+// cap) and stitch them on a canvas. The sticky bar is pinned in flow first: at scroll 0 static and sticky draw the same box,
+// so the stitched page shows the bar once, at the top, exactly as a reader sees it before scrolling.
+async function stitchedShot(name, w, h, q, dsf) {
+  const { ctx, page } = await open(w, h, q, { dsf, motion: false });
+  await settleImages(page);
+  await page.addStyleTag({ content: '.cs-bar { position: static !important; }' });
+  const total = await page.evaluate(() => document.documentElement.scrollHeight);
+  const slices = [];
+  for (let y = 0; y < total; y += h) {
+    const top = Math.min(y, total - h);
+    const at = await page.evaluate(async (t) => { scrollTo({ top: t, behavior: 'instant' }); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return scrollY; }, top);
+    if (at !== top) issues.push(`${name}: slice at ${y} scrolled to ${at}, expected ${top}`);
+    slices.push({ y, top, png: (await page.screenshot()).toString('base64') });
+  }
+  if (await page.evaluate((t) => document.documentElement.scrollHeight !== t, total)) issues.push(`${name}: page height changed while slicing`);
+  const canvasPage = await ctx.newPage();
+  const b64 = await canvasPage.evaluate(async ({ slices, w, h, total, dsf }) => {
+    const c = document.createElement('canvas'); c.width = w * dsf; c.height = total * dsf;
+    const g = c.getContext('2d');
+    for (const s of slices) {
+      const img = new Image(); img.src = `data:image/png;base64,${s.png}`; await img.decode();
+      const rows = (Math.min(s.y + h, total) - s.y) * dsf;
+      g.drawImage(img, 0, (s.y - s.top) * dsf, w * dsf, rows, 0, s.y * dsf, w * dsf, rows);
+    }
+    return c.toDataURL('image/png').split(',')[1];
+  }, { slices, w, h, total, dsf });
+  writeFileSync(path.join(OUT, name), Buffer.from(b64, 'base64'));
+  await ctx.close();
+  (out.fullCaptures ||= {})[name] = { cssHeight: total, slices: slices.length, slicePx: h * dsf, png: [w * dsf, total * dsf] };
+}
 await shot('prod-champagne-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark');
 await shot('prod-champagne-light-1440.png', 1440, 900, '?palette=champagne&theme=light');
 await shot('prod-safety-dark-1440.png', 1440, 900, '?palette=safety&theme=dark');
@@ -751,7 +796,8 @@ await shot('extra-light-full.png', 1440, 900, '?palette=ember&theme=light', { fu
 await shot('work-merge-gates-dark-1440.png', 1440, 900, 'work/merge-gates/?palette=champagne&theme=dark');
 await shot('work-merge-gates-dark-1440-full.png', 1440, 900, 'work/merge-gates/?palette=champagne&theme=dark', { full: true });
 await shot('work-merge-gates-light-1440-full.png', 1440, 900, 'work/merge-gates/?palette=champagne&theme=light', { full: true });
-await shot('work-merge-gates-mobile-dark-390-full.png', 390, 844, 'work/merge-gates/?palette=champagne&theme=dark', { full: true, dsf: 2 });
+await stitchedShot('work-merge-gates-mobile-dark-390-full.png', 390, 844, 'work/merge-gates/?palette=champagne&theme=dark', 2);
+await stitchedShot('work-merge-gates-mobile-light-390-full.png', 390, 844, 'work/merge-gates/?palette=champagne&theme=light', 2);
 await shot('work-merge-gates-mobile-light-390.png', 390, 844, 'work/merge-gates/?palette=champagne&theme=light', { dsf: 2 });
 await shot('extra-1280.png', 1280, 800, '?palette=lime&theme=dark');
 await shot('extra-1024.png', 1024, 768, '?palette=champagne&theme=dark', { full: true });
@@ -798,6 +844,7 @@ console.log(`  tour ${JSON.stringify(out.tour)}`);
 console.log(`  concord demo ${JSON.stringify(out.concordDemo)}`);
 console.log(`  takeaways ${JSON.stringify(out.captions)}`);
 console.log(`  case study ${JSON.stringify(out.caseStudy)}`);
+console.log(`  stitched full captures ${JSON.stringify(out.fullCaptures)}`);
 if (issues.length || out.thirdPartyRequests.length) {
   console.error(`verify-prod: FAIL (${issues.length} issues, ${out.thirdPartyRequests.length} third-party)\n- ${[...issues, ...out.thirdPartyRequests].join('\n- ')}`);
   process.exit(1);

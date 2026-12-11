@@ -230,11 +230,16 @@ const appData = { from: fromYear, to: toYear, palettes: PALETTES, systems: syste
 // ---------- case study (/work/merge-gates/ + /work/merge-gates.md) ----------
 // One strictly validated JSON spec renders both the page and its Markdown view (no Markdown parser), so they cannot drift.
 // Images must be proof screenshots that already passed resolveAsset above and ship to dist/.
+// The spec's slug must name the paths written below, and work.css is read here, so a wrong slug or a missing or
+// unreadable stylesheet stops the build before the existing dist/ is removed.
 const caseAssets = new Set([...commercial, ...projects].filter((p) => p.proof).map((p) => `/${p.proof.src}`));
-let caseStudy;
+const CASE_SLUG = 'merge-gates';
+let caseStudy, workCss;
 try {
   caseStudy = renderCaseStudy(JSON.parse(read('work/merge-gates.json')), { template: read('work/case-study.html'), siteUrl: site.url, author: person.name, validAssets: caseAssets });
-} catch (e) { console.error(`build: ${e.message}`); process.exit(1); }
+  if (caseStudy.mdHref !== `/work/${CASE_SLUG}.md`) throw new Error(`case study slug must be "${CASE_SLUG}" to match its dist/ paths (got ${JSON.stringify(caseStudy.mdHref)})`);
+  try { workCss = read('work/work.css'); } catch (e) { throw new Error(`src/work/work.css is missing or unreadable (${e.code || e.message})`); }
+} catch (e) { console.error(`build: ${e.message}`); console.error('build: stopped before writing anything.'); process.exit(1); }
 
 const values = {
   title: esc(site.title), description: esc(site.description), siteUrl: esc(site.url),
@@ -278,10 +283,10 @@ write('themes.css', read('themes.css'));
 write('site.css', read('site.css'));
 write('app.js', `${renderSrc}\n${appSrc}`);
 write('favicon.svg', read('favicon.svg'));
-mkdirSync(path.join(DIST, 'work', 'merge-gates'), { recursive: true });
-write('work/work.css', read('work/work.css'));
-write('work/merge-gates/index.html', caseStudy.html);
-write('work/merge-gates.md', caseStudy.md);
+mkdirSync(path.join(DIST, 'work', CASE_SLUG), { recursive: true });
+write('work/work.css', workCss);
+write(`work/${CASE_SLUG}/index.html`, caseStudy.html);
+write(`work/${CASE_SLUG}.md`, caseStudy.md);
 write('CNAME', 'kellyseale.com\n');
 write('.nojekyll', '');
 write('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${site.url}sitemap.xml\n`);

@@ -105,11 +105,16 @@
         b.textContent = ok ? 'Copied' : 'Copy failed'; b.classList.toggle('is-done', ok);
         clearTimeout(b._t); b._t = setTimeout(function () { b.textContent = 'Copy'; b.classList.remove('is-done'); }, 1600);
       };
+      // Selecting the textarea moves focus, so put it back where it was when the fallback ran. That is the button on a
+      // direct fallback, or wherever the user has tabbed to by the time a slow clipboard refusal lands; never yank it back to b.
       var fallback = function () {
+        var prev = document.activeElement;
         var ta = document.createElement('textarea'), ok = false; ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.opacity = '0';
         document.body.appendChild(ta); ta.select();
         try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-        ta.remove(); b.focus(); done(ok);
+        ta.remove();
+        if (prev && prev !== document.body && prev.isConnected && typeof prev.focus === 'function') prev.focus({ preventScroll: true });
+        done(ok);
       };
       if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
       else fallback();

@@ -3,6 +3,7 @@
 @font-face { font-family: "Public Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("/assets/fonts/public-sans-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Public Sans"; font-style: normal; font-weight: 600; font-display: swap; src: url("/assets/fonts/public-sans-latin-600-normal.woff2") format("woff2"); }
 @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("/assets/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("/assets/fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2"); }
 
 :root {
   --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
@@ -121,7 +122,9 @@ a:hover { text-decoration-thickness: 2px; }
 .cs-ev-sum { margin: 12px 0 10px; font-size: 15.5px; line-height: 1.55; color: var(--ink); }
 .cs-facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; }
 .cs-facts > div { display: grid; grid-template-columns: minmax(0, 15em) minmax(0, 1fr); gap: 4px 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
-.cs-facts dt { font: 400 13.5px/1.45 var(--mono); color: var(--accent-text); overflow-wrap: anywhere; }
+/* Fact labels: medium-weight mono; accent gold on dark, full ink on light so no palette washes them out. */
+.cs-facts dt { font: 500 13.5px/1.45 var(--mono); color: var(--accent-text); overflow-wrap: anywhere; }
+[data-theme="light"] .cs-facts dt { color: var(--ink); }
 .cs-facts dd { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
 
 /* Callout: the honest limit, set apart with a left accent rule */

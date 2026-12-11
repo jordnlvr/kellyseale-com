@@ -32,12 +32,16 @@ function arr(v, where, { min = 1 } = {}) {
 }
 function int(v, where) { if (!Number.isInteger(v) || v <= 0 || v > 10000) fail(where, 'must be a positive integer'); return v; }
 
-/** https://... (no credentials, no control chars) or canonical root-relative /... (no //, no .., no backslash). */
+/** https://... (no credentials, no control chars) or canonical root-relative /... (no empty, . or .. path segment,
+ *  no backslash, no encoded dot, slash or backslash in the path). */
 export function assertSafeUrl(href, where = 'url') {
   if (typeof href !== 'string' || !href) fail(where, 'must be a non-empty string');
   if (CONTROL.test(href) || /\s/.test(href)) fail(where, `unsafe URL ${JSON.stringify(href)} (control character or whitespace)`);
   if (href.startsWith('/')) {
-    if (href.startsWith('//') || href.includes('\\') || href.split(/[/?#]/).includes('..') || /%2e%2e|%2f|%5c/i.test(href)) fail(where, `unsafe root-relative URL ${JSON.stringify(href)}`);
+    const pathPart = href.split(/[?#]/, 1)[0];
+    if (href.includes('\\') || pathPart.includes('//') || pathPart.split('/').some((seg) => seg === '.' || seg === '..') || /%2e|%2f|%5c/i.test(pathPart)) {
+      fail(where, `unsafe root-relative URL ${JSON.stringify(href)}`);
+    }
     return href;
   }
   if (!/^https:\/\//i.test(href)) fail(where, `unsafe URL ${JSON.stringify(href)} (only https:// or root-relative /)`);
@@ -123,7 +127,10 @@ export function validateSpec(spec, { validAssets } = {}) {
   if (typeof spec.slug !== 'string' || !SLUG.test(spec.slug)) fail('slug', 'must match /^[a-z0-9]+(?:-[a-z0-9]+)*$/');
   if (typeof spec.anchor !== 'string' || !SLUG.test(spec.anchor)) fail('anchor', 'must be a home-page section id slug');
   for (const k of ['eyebrow', 'title', 'description']) text(spec[k], k);
-  if (typeof spec.datePublished !== 'string' || !DATE.test(spec.datePublished) || Number.isNaN(Date.parse(spec.datePublished))) fail('datePublished', 'must be YYYY-MM-DD');
+  if (typeof spec.datePublished !== 'string' || !DATE.test(spec.datePublished)) fail('datePublished', 'must be YYYY-MM-DD');
+  // Round-trip through UTC so a rollover date such as 2026-02-31 (which Date silently turns into March 3) fails closed.
+  const parsed = new Date(`${spec.datePublished}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== spec.datePublished) fail('datePublished', 'must be a real YYYY-MM-DD calendar date');
   arr(spec.lead, 'lead').forEach((p, i) => runs(p, `lead[${i}]`));
   arr(spec.badges, 'badges').forEach((b, i) => text(b, `badges[${i}]`));
   arr(spec.links, 'links').forEach((l, i) => { keys(l, `links[${i}]`, ['label', 'href']); text(l.label, `links[${i}].label`); assertSafeUrl(l.href, `links[${i}].href`); });
