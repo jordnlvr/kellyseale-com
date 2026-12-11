@@ -785,16 +785,25 @@ let lastDeckIndex;
   }
   for (const [w, h, theme] of [[1440, 900, 'dark'], [390, 844, 'light']]) {
     const where = `concord2 interactions ${w}x${h} ${theme}`;
-    const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w <= 430, hasTouch: w <= 430 });
+    // Reduced motion turns off the page's smooth scrolling, so the sweep below really reaches every position.
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w <= 430, hasTouch: w <= 430, reducedMotion: 'reduce' });
     const page = await ctx.newPage(); const errs = []; const media = [];
     page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
     page.on('request', (r) => { if (/\.(mp4|vtt)(\?|$)/.test(r.url())) media.push(new URL(r.url()).pathname); });
     await page.goto(BASE + `work/concord2/?palette=champagne&theme=${theme}`, { waitUntil: 'networkidle' });
     // Scroll the whole page (top to bottom and back) and then to the button, and count media requests only after all of
     // that, immediately before Play, so lazy or scroll-triggered fetches cannot hide in the pre-Play window.
-    await page.evaluate(async () => { for (let y = 0; y <= document.documentElement.scrollHeight; y += innerHeight / 2) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 30)); } scrollTo(0, 0); });
+    const sweep = await page.evaluate(async () => {
+      const go = (y) => { scrollTo({ top: y, behavior: 'instant' }); return new Promise((r) => requestAnimationFrame(() => setTimeout(r, 40))); };
+      let maxY = 0;
+      for (let y = 0; y <= document.documentElement.scrollHeight; y += innerHeight / 2) { await go(y); maxY = Math.max(maxY, scrollY); }
+      await go(0);
+      return { maxY, bottom: document.documentElement.scrollHeight - innerHeight };
+    });
+    if (sweep.maxY < sweep.bottom - 1) issues.push(`${where}: pre-Play sweep did not reach the bottom ${JSON.stringify(sweep)}`);
     const btn = page.locator('[data-cs-play]');
-    await btn.scrollIntoViewIfNeeded();
+    await btn.evaluate((b) => b.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.waitForTimeout(500);
     await page.waitForLoadState('networkidle');
     const before = media.length;
     if (w <= 430) await btn.tap(); else await btn.click();
