@@ -19,6 +19,7 @@ import { resolveAsset, resolveApprovedPdf, resolveMedia } from './lib/asset-path
 import { verifyReceipt } from './lib/prepublish-receipt.mjs';
 import { concordAdoption, concordFigure, countFigure, figureProblems, FIGURE_LIMITS } from './lib/metric.mjs';
 import { parseSpec, renderCaseStudy } from './lib/case-study.mjs';
+import { deriveClaims, fillSiteClaims } from './lib/claims.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
@@ -108,6 +109,18 @@ const PALETTES = [
 ];
 const fromYear = eras[0].from;
 const toYear = eras[eras.length - 1].to;
+
+// ---------- claims gate: every measured figure in the hero, #notes, spinouts, contact and commercial copy ----------
+// Copy carries {ns.key} placeholders; scripts/lib/claims.mjs derives each phrase (number, unit, denominator) from the
+// field-note specs, the build ledger and the case-study specs, cross-checked against itself. A typed number, a swapped
+// ratio, a claim from another source, a malformed placeholder or an unknown key stops the build here, before dist/ is touched.
+try {
+  const spec = (p) => JSON.parse(read(p));
+  const claims = deriveClaims({ crossProviderReview: spec('notes/cross-provider-review.json'), crewRunLength: spec('notes/crew-run-length.json'), buildTrace: spec('lab/build-trace.json'),
+    lathe: spec('work/lathe.json'), lintel: spec('work/lintel.json'), leaguemanage: spec('work/leaguemanage.json'), sinceYear: person.sinceYear, toYear });
+  // Each field may only quote the namespace of the one source it links (see fillSiteClaims); malformed or unresolved braces fail.
+  fillSiteClaims({ site, commercial }, claims);
+} catch (e) { console.error(`build: ${e.message}`); console.error('build: stopped before writing anything.'); process.exit(1); }
 
 // The voiced tour (if any): played in place on click, with the spotlight image as its poster. Nothing loads before the click.
 function tourOf(c) {
@@ -293,6 +306,22 @@ try {
   } catch (e) { throw new Error(`src/lab/build-trace.* is missing or unreadable (${e.code || e.message})`); }
 } catch (e) { console.error(`build: ${e.message}`); console.error('build: stopped before writing anything.'); process.exit(1); }
 
+// ---------- #notes band, spinouts row, hero proof link ----------
+const noteBySlug = Object.fromEntries(fieldNotes.map((n) => [n.slug, n]));
+const N = site.notes;
+const outLink = (k, cls) => /^https?:/.test(k.url)
+  ? `<a class="${cls}" href="${esc(k.url)}" target="_blank" rel="noopener" translate="no">${esc(k.label)}${KSR.ico('i-ext')}</a>`
+  : `<a class="${cls}" href="${esc(k.url)}" translate="no">${esc(k.label)}</a>`;
+const notesCards = N.cards.map((c) => {
+  const n = noteBySlug[c.slug];
+  return `<article class="card note-card"><p class="note-fig"><b>${esc(c.figure)}</b><span>${esc(c.figureNote)}</span></p>` +
+    `<h3>${esc(n.title)}</h3><p class="note-sum">${esc(c.summary)}</p>` +
+    `<div class="note-acts"><a class="btn-line" href="/notes/${esc(c.slug)}/">Read field note</a><a class="btn-line" href="${esc(n.mdHref)}" type="text/markdown">Markdown</a></div></article>`;
+}).join('');
+const notesTools = N.tools.map((k) => `<li>${outLink(k, 'ly-link')}</li>`).join('');
+const spinoutsHtml = site.spinouts.items.map((s) => `<article class="card spin"><div class="spin-head"><h4 translate="no">${esc(s.name)}</h4><ul class="spin-tags">${s.tags.map((tg) => `<li>${esc(tg)}</li>`).join('')}</ul></div>` +
+  `<p>${esc(s.body)}</p><div class="spin-acts">${s.links.map((k) => `<a class="btn-line" href="${esc(k.url)}">${esc(k.label)}</a>`).join('')}</div></article>`).join('');
+
 const values = {
   title: esc(site.title), description: esc(site.description), siteUrl: esc(site.url),
   ogAlt: esc(`kellyseale.com: ${heroLead}`),
@@ -321,6 +350,9 @@ const values = {
   milestones: milestones.map(KSR.milestoneRow).join(''), roles: roles.map(KSR.roleRow).join(''),
   writing: writingHtml, writingNav: writing.length ? '\n      <a href="#writing">Writing</a>' : '',
   jsonld: safeJson(jsonld), data: safeJson(appData),
+  heroProof: site.heroProofLink ? `<a class="hero-proof-link" href="${esc(site.heroProofLink.href)}">${esc(site.heroProofLink.label)}${KSR.ico('i-right')}</a>` : '',
+  notesTitle: esc(N.title), notesNote: esc(N.note), notesTraceHref: esc(N.trace.href), notesTraceLabel: esc(N.trace.label), notesCards, notesToolsLabel: esc(N.toolsLabel), notesTools,
+  spinoutsTitle: esc(site.spinouts.title), spinouts: spinoutsHtml,
 };
 let html = read('index.html').replace(/\{\{(\w+)\}\}/g, (m, k) => {
   if (!(k in values)) { console.error(`build: template placeholder ${m} has no value`); process.exit(1); }
@@ -390,7 +422,7 @@ const mcpManifest = {
   ],
 };
 const cmds = [
-  ...[['About', '/#about', 'bio history'], [site.workTitle, '/#work', 'projects shipped'], ['Concord2 Terminal', '/#concord2', 'mendix'], ...commercial.map((c) => [c.name, '/#' + c.id, 'pickleball league']), ['AI rig', '/#lab', 'hardware benchmark local inference'], ['History', '/#builds', 'career timeline'], ['Contact', '/#contact', 'email reach']]
+  ...[['Field notes', '/#notes', 'data measured evidence review runs'], ['About', '/#about', 'bio history'], [site.workTitle, '/#work', 'projects shipped'], ['Concord2 Terminal', '/#concord2', 'mendix'], ...commercial.map((c) => [c.name, '/#' + c.id, 'pickleball league']), ['AI rig', '/#lab', 'hardware benchmark local inference'], ['History', '/#builds', 'career timeline'], ['Contact', '/#contact', 'email reach']]
     .map(([label, href, keys]) => ({ label, kind: 'Section', href, keys })),
   ...caseList.map((c) => ({ label: c.title, kind: 'Case study', href: new URL(c.page).pathname, keys: 'work' })),
   ...caseList.map((c) => ({ label: `${c.title} as Markdown`, kind: 'File', href: new URL(c.md).pathname, keys: 'md text agent' })),
@@ -403,7 +435,7 @@ const cmds = [
   { label: 'Claims ledger (proof.json)', kind: 'File', href: '/proof.json', keys: 'proof verify' },
   { label: 'Copy email address', kind: 'Action', act: 'copy', text: person.email, done: 'Email copied', keys: 'contact mail' },
   { label: 'Switch light or dark mode', kind: 'Action', act: 'theme', keys: 'theme dark light' },
-  ...projects.map((p) => ({ label: `${p.name} on GitHub`, kind: 'Repo', href: p.repo, keys: 'open source code' })),
+  ...[...projects, ...(data.rigEvidence || [])].map((p) => ({ label: `${p.name} on GitHub`, kind: 'Repo', href: p.repo, keys: 'open source code' })),
   { label: 'GitHub profile', kind: 'Link', href: person.github, keys: 'code' },
   { label: 'LinkedIn', kind: 'Link', href: person.linkedin, keys: 'profile' },
 ];

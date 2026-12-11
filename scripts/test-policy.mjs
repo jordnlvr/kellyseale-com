@@ -12,6 +12,8 @@ import { CONTENT_RULES, MEDIA_ALLOWLIST, MEDIA_CAPS, resolveAsset, resolveApprov
 import { buildReceipt, verifyReceipt } from './lib/prepublish-receipt.mjs';
 import { concordAdoption, concordFigure, countFigure, figureProblems } from './lib/metric.mjs';
 import { validatePortfolioManifest } from './lib/portfolio-manifest.mjs';
+import { deriveClaims, fillClaims, fillSiteClaims } from './lib/claims.mjs';
+import { projectHeroCopy } from './lib/site-copy.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -853,6 +855,174 @@ test('swapping employerProduct.video.poster to another console-*.jpg fails the e
   assert.match(run.stderr, /unsafe asset path \(not on the explicit allowlist\)/);
   assert.match(run.stderr, /stopped before writing anything/);
   assert.ok(run.untouched, 'dist/ was touched');
+});
+
+// ---------- claims gate (scripts/lib/claims.mjs) and strict hero-copy projection (scripts/lib/site-copy.mjs) ----------
+const srcJson = (rel) => JSON.parse(readFileSync(path.join(REPO, 'src', ...rel.split('/')), 'utf8'));
+const claimSources = () => ({ crossProviderReview: srcJson('notes/cross-provider-review.json'), crewRunLength: srcJson('notes/crew-run-length.json'), buildTrace: srcJson('lab/build-trace.json'),
+  lathe: srcJson('work/lathe.json'), lintel: srcJson('work/lintel.json'), leaguemanage: srcJson('work/leaguemanage.json'), sinceYear: 1994, toYear: 2026 });
+
+test('claims are derived from the specs with units and denominators, and cross-checked against themselves', () => {
+  const c = deriveClaims(claimSources());
+  assert.equal(c['cpr.pct'], '48.7%');
+  assert.equal(c['cpr.ratio'], '485 of 996');
+  assert.equal(c['cpr.runs'], '922 runs');
+  assert.equal(c['cpr.commit'], '64084a3');
+  assert.equal(c['crl.total'], '17,921');
+  assert.equal(c['crl.slowRate'], '24.0% of runs at 60 minutes or more (6 of 25)');
+  assert.equal(c['crl.budget'], '25-minute');
+  assert.equal(c['trace.spans'], '62-span');
+  assert.equal(c['lathe.pairs'], '2,024 contrast pairs');
+  assert.equal(c['lathe.worlds'], '8 worlds');
+  assert.equal(c['lintel.padding'], '8 bytes');
+  assert.equal(c['lintel.dotnet'], '.NET 10');
+  assert.equal(c['lm.gate'], '0.85 confidence');
+  assert.equal(c['lm.mcp'], '24-tool MCP server');
+  // A source that disagrees with itself fails: a bar whose printed percentage does not match its own counts, a swapped ratio,
+  // a run-length total the lead never states, and a Lathe pair count stated two different ways.
+  const tamper = (key, fn) => { const s = claimSources(); fn(s[key]); return () => deriveClaims(s); };
+  const doneRow = (spec) => spec.sections.flatMap((x) => x.blocks).filter((b) => b.type === 'bars').flatMap((b) => b.rows).find((r) => r.label === 'Builder recorded done');
+  assert.throws(tamper('crossProviderReview', (s) => { doneRow(s).value = 47.1; }), /prints 47\.1% but 485 of 996 is 48\.7%/);
+  assert.throws(tamper('crossProviderReview', (s) => { doneRow(s).detail = '996 of 485 reviews'; }), /cross-provider-review/);
+  assert.throws(tamper('crewRunLength', (s) => { s.sections.flatMap((x) => x.blocks).find((b) => b.type === 'bars').rows[0].detail = '8,654 of 9,950 runs'; }), /crew-run-length/);
+  assert.throws(tamper('lathe', (s) => { s.description = s.description.replace('2,024 contrast pairs', '2,025 contrast pairs'); }), /lathe expected exactly one value/);
+  assert.throws(tamper('buildTrace', (s) => { s.spans = []; }), /no spans/);
+});
+
+test('claim copy cannot type, swap or re-unit a figure: only {ns.key} placeholders derived from the source pass', () => {
+  const c = deriveClaims(claimSources());
+  const cpr = { ns: ['cpr'] };
+  assert.equal(fillClaims('{cpr.ratio} reviews on done runs.', c, 't', cpr), '485 of 996 reviews on done runs.');
+  assert.equal(fillClaims('{cpr.pct} fail', c, 't', cpr), '48.7% fail');
+  for (const [bad, re] of [['996 of 485 reviews', /types the figure "996"/], ['48.7 reviews', /types the figure "48\.7"/], ['48.7% fail', /types the figure "48\.7%?"/],
+    ['{cpr.pct} of 996', /types the figure "996"/], ['under 5m', /types the figure "5"/], ['Open the 62-span build trace', /types the figure "62"/],
+    ['{cpr.nope} fail', /unknown claim \{cpr\.nope\}/]]) assert.throws(() => fillClaims(bad, c, 'site.stats[0].note', cpr), re, bad);
+  assert.equal(fillClaims('Concord2 Terminal on WebView2', c, 't'), 'Concord2 Terminal on WebView2', 'digits inside product names are not figures');
+});
+
+test('every malformed or unresolved brace fails; {figure} and {monthYear} pass only where explicitly allowed', () => {
+  const c = deriveClaims(claimSources());
+  const cpr = { ns: ['cpr'] };
+  for (const [bad, re] of [['{cpr.bad_key} fail', /malformed placeholder \{cpr\.bad_key\}/], ['{ cpr.pct } fail', /malformed placeholder/], ['{cpr.} fail', /malformed placeholder/],
+    ['{cpr.pct.x}', /malformed placeholder/], ['{CPR.pct}', /malformed placeholder/], ['{}', /malformed placeholder/], ['{cpr.pct fail', /unbalanced or unresolved brace/],
+    ['cpr.pct} fail', /unbalanced or unresolved brace/], ['{{cpr.pct}}', /unbalanced or unresolved brace/], ['{figure}+ downloads', /malformed placeholder \{figure\}/],
+    ['{monthYear}', /malformed placeholder \{monthYear\}/], ['a\u0000cpr.pct\u0000', /plain string/]]) assert.throws(() => fillClaims(bad, c, 'w', cpr), re, bad);
+  const meter = { allow: ['figure', 'monthYear'] };
+  assert.equal(fillClaims('{figure}+', c, 'w', meter), '{figure}+');
+  assert.equal(fillClaims('Mendix reported, {monthYear}.', c, 'w', meter), 'Mendix reported, {monthYear}.');
+  assert.throws(() => fillClaims('{figure} and {cpr.pct}', c, 'w', meter), /may not use \{cpr\.pct\}; allowed namespaces: none/);
+  assert.throws(() => fillClaims('{figure}2', c, 'w', meter), /types the figure "2"/);
+});
+
+test('each field may only quote the source it links: namespaces are bound per meter, card, proof link, spinout and product', () => {
+  const c = deriveClaims(claimSources());
+  assert.throws(() => fillClaims('{crl.total} runs', c, 'w', { ns: ['cpr'] }), /may not use \{crl\.total\}; allowed namespaces: cpr/);
+  assert.throws(() => fillClaims('{cpr.pct}', c, 'w'), /allowed namespaces: none/);
+  // Bucket rates are whole phrases: the rate, its own bucket and (for the long bucket) its count travel together.
+  assert.equal(c['crl.fastRate'], '87.0% of under-5-minute runs done');
+  assert.equal(c['crl.fastRateShort'], '87% of under-5m runs done');
+  assert.equal(c['crl.slowRateShort'], '24% of 60m-or-more runs');
+  for (const k of ['crl.fastPct', 'crl.slowPct', 'crl.overLabel', 'crl.underLabel', 'crl.slowRatio']) assert.equal(c[k], undefined, `${k} must not exist on its own`);
+  const site0 = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
+  const data = () => structuredClone({ site: site0.site, commercial: site0.commercial });
+  // The committed copy fills cleanly, and the rendered phrases carry their full cutoffs.
+  const ok = data(); fillSiteClaims(ok, c);
+  assert.equal(ok.site.stats[0].note, '485 of 996 reviews on done runs.');
+  assert.equal(ok.site.stats[1].note, '87% of under-5m runs done, 24% of 60m-or-more runs.');
+  assert.equal(ok.site.stats[2].value, '{figure}+', 'the Concord2 meter keeps its build-time placeholder for the metric step');
+  assert.equal(ok.site.notes.cards[1].figureNote, 'recorded agent runs: 87.0% of under-5-minute runs done, 24.0% of runs at 60 minutes or more (6 of 25)');
+  const bad = [
+    ['meter quotes the other note', (d) => { d.site.stats[0].note = '{crl.total} reviews on done runs.'; }, /site\.stats\[0\]\.note may not use \{crl\.total\}; allowed namespaces: cpr/],
+    ['meter relinked to the other note', (d) => { d.site.stats[0].href = '/notes/crew-run-length/'; }, /site\.stats\[0\] links its source but quotes none of its \{crl\.\*\} claims/],
+    ['meter linked nowhere with claims', (d) => { d.site.stats[0].href = '/notes/nope/'; }, /not a field note with claims/],
+    ['Concord2 label takes a build placeholder', (d) => { d.site.stats[2].label = '{figure} downloads'; }, /site\.stats\[2\]\.label has a malformed placeholder \{figure\}/],
+    ['spinout link label quotes a claim', (d) => { d.site.spinouts.items[0].links[0].label = 'Case study ({lathe.pairs})'; }, /site\.spinouts\.items\[0\]\.links\[0\]\.label may not use \{lathe\.pairs\}; allowed namespaces: none/],
+    ['spinout link label types a figure', (d) => { d.site.spinouts.items[1].links[0].label = 'Case study, 8 bytes'; }, /links\[0\]\.label types the figure "8"/],
+    ['Concord2 meter quotes a note', (d) => { d.site.stats[2].note = '{cpr.pct}'; }, /site\.stats\[2\]\.note may not use \{cpr\.pct\}; allowed namespaces: none/],
+    ['proof link relinked', (d) => { d.site.heroProofLink.href = '/notes/crew-run-length/'; }, /site\.heroProofLink\.label may not use \{cpr\.pct\}; allowed namespaces: crl/],
+    ['card quotes the other note', (d) => { d.site.notes.cards[0].figureNote = '{crl.slowRate}'; }, /site\.notes\.cards\[0\]\.figureNote may not use \{crl\.slowRate\}/],
+    ['card slugs swapped', (d) => { [d.site.notes.cards[0].slug, d.site.notes.cards[1].slug] = [d.site.notes.cards[1].slug, d.site.notes.cards[0].slug]; }, /site\.notes\.cards\[0\]\.figure links its source but quotes none of its \{crl\.\*\} claims/],
+    ['trace button relinked', (d) => { d.site.notes.trace.href = '/notes/crew-run-length/'; }, /site\.notes\.trace must link \/lab\/build-trace\//],
+    ['spinout quotes another case', (d) => { d.site.spinouts.items[0].body = '{lintel.padding}'; }, /site\.spinouts\.items\[0\]\.body may not use \{lintel\.padding\}; allowed namespaces: lathe/],
+    ['spinout loses its case link', (d) => { d.site.spinouts.items[1].links = [{ label: 'Showcase', url: '/kits/lathe/' }]; }, /site\.spinouts\.items\[1\] must link exactly one case study with claims/],
+    ['title quotes a claim', (d) => { d.site.notes.title = 'Notes ({cpr.pct})'; }, /site\.notes\.title may not use \{cpr\.pct\}; allowed namespaces: none/],
+    ['product quotes a note', (d) => { d.commercial[0].summary = '{cpr.pct} of scans'; }, /commercial\.league-manage\.summary may not use \{cpr\.pct\}; allowed namespaces: lm/],
+    ['bio quotes a note', (d) => { d.site.bio.full = '{crl.total} runs'; }, /site\.bio\.full may not use \{crl\.total\}; allowed namespaces: career/],
+  ];
+  for (const [why, fn, re] of bad) { const d = data(); fn(d); assert.throws(() => fillSiteClaims(d, c), re, why); }
+});
+
+test('build.mjs stops before dist/ when claim copy types a figure or a claim source is tampered', () => {
+  const profile = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
+  const swapped = siteCopy('claims-swapped');
+  const p1 = structuredClone(profile);
+  p1.site.stats[0].note = '996 of 485 reviews on done runs.';
+  reissue(swapped, p1);
+  let run = runBuild(swapped);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /site\.stats\[0\]\.note types the figure "996"/);
+  assert.ok(run.untouched, 'dist/ was touched');
+  const unit = siteCopy('claims-unit');
+  const p2 = structuredClone(profile);
+  p2.site.notes.cards[0].figureNote = '48.7 reviews';
+  reissue(unit, p2);
+  run = runBuild(unit);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /site\.notes\.cards\[0\]\.figureNote types the figure "48\.7"/);
+  assert.ok(run.untouched, 'dist/ was touched');
+  const typo = siteCopy('claims-typo');
+  const p3 = structuredClone(profile);
+  p3.site.stats[0].value = '{cpr.bad_key} fail';
+  reissue(typo, p3);
+  run = runBuild(typo);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /site\.stats\[0\]\.value has a malformed placeholder \{cpr\.bad_key\}/);
+  assert.ok(run.untouched, 'dist/ was touched');
+  const crossed = siteCopy('claims-crossed');
+  const p4 = structuredClone(profile);
+  p4.site.stats[1].note = '{cpr.ratio} runs';
+  reissue(crossed, p4);
+  run = runBuild(crossed);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /site\.stats\[1\]\.note may not use \{cpr\.ratio\}; allowed namespaces: crl/);
+  assert.ok(run.untouched, 'dist/ was touched');
+  const spec = siteCopy('claims-spec');
+  const lm = path.join(spec, 'src', 'work', 'leaguemanage.json');
+  writeFileSync(lm, readFileSync(lm, 'utf8').replace('24 MCP tools', '25 MCP tools').replace(/confidence is at least 0\.85/, 'confidence is at least 0.85 or 0.9 confidence is at least 0.9'));
+  run = runBuild(spec);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /claims: leaguemanage expected exactly one value/);
+  assert.ok(run.untouched, 'dist/ was touched');
+});
+
+test('hero copy projection keeps only approved keys at every nesting level and rejects any unknown key', () => {
+  const site = JSON.parse(readFileSync(path.join(REPO, 'data', 'site-copy.json'), 'utf8')).site;
+  const clean = projectHeroCopy(site);
+  // The committed public snapshot carries exactly the projection: nothing extra at any level.
+  const pub = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8')).site;
+  assert.deepEqual({ stats: pub.stats, bio: pub.bio, heroProofLink: pub.heroProofLink, notes: pub.notes, spinouts: pub.spinouts }, clean);
+  assert.deepEqual(projectHeroCopy(pub), clean, 'the public snapshot re-projects to itself');
+  const inject = [
+    ['heroProofLink', (s) => { s.heroProofLink.secret = 'x'; }],
+    ['notes', (s) => { s.notes.secret = 'x'; }],
+    ['notes.trace', (s) => { s.notes.trace.secret = 'x'; }],
+    ['notes.cards[1]', (s) => { s.notes.cards[1].secret = 'x'; }],
+    ['notes.tools[0]', (s) => { s.notes.tools[0].secret = 'x'; }],
+    ['spinouts', (s) => { s.spinouts.secret = 'x'; }],
+    ['spinouts.items[0]', (s) => { s.spinouts.items[0].secret = 'x'; }],
+    ['spinouts.items[1].links[0]', (s) => { s.spinouts.items[1].links[0].secret = 'x'; }],
+    ['stats[2]', (s) => { s.stats[2].secret = 'x'; }],
+    ['bio', (s) => { s.bio.secret = 'x'; }],
+  ];
+  for (const [where, fn] of inject) {
+    const s = structuredClone(site); fn(s);
+    assert.throws(() => projectHeroCopy(s), new RegExp(`site\\.${where.replace(/[.[\]]/g, (m) => "\\" + m)} has unapproved key "secret"`), where);
+  }
+  // A nested object where a string belongs is not a way around the allowlist either.
+  const nested = structuredClone(site); nested.notes.cards[0].summary = { text: 'x', secret: 'y' };
+  assert.throws(() => projectHeroCopy(nested), /site\.notes\.cards\[0\]\.summary must be a string/);
+  const tagObj = structuredClone(site); tagObj.spinouts.items[0].tags = [{ secret: 'x' }];
+  assert.throws(() => projectHeroCopy(tagObj), /tags\[0\] must be a string/);
 });
 
 test.after(() => rmSync(root, { recursive: true, force: true }));

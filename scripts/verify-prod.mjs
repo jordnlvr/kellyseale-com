@@ -262,6 +262,14 @@ for (const [w, h] of WIDTHS) {
       howIWork: !!document.getElementById('how'),
       pdf: pdf && { href: pdf.getAttribute('href'), status: res.status, type: res.headers.get('content-type'), inNav: !!document.querySelector('.nav a[href$=".pdf"]') },
       rigImage: img.naturalWidth, portrait: portrait && { w: portrait.naturalWidth, alt: portrait.alt, loading: portrait.loading, shown: Math.round(portrait.parentElement.getBoundingClientRect().width) }, rigLinks: names('.trace-tools a'), traceOpen: !!document.querySelector('a[href="/lab/build-trace/"]'), traceText: (document.querySelector('.trace') || {}).textContent || '', nav: names('.nav a'),
+      navHrefs: [...document.querySelectorAll('.nav a')].map((a) => a.getAttribute('href')),
+      order: [...document.querySelectorAll('main > section[id]')].map((s) => s.id),
+      proofLink: (() => { const a = document.querySelector('.cta-row a.hero-proof-link'); return a && { href: a.getAttribute('href'), text: a.textContent.trim(), h: Math.round(a.getBoundingClientRect().height) }; })(),
+      notes: (() => { const s = document.getElementById('notes'); return s && {
+        cards: [...s.querySelectorAll('.note-card')].map((c) => ({ fig: c.querySelector('.note-fig b').textContent, title: c.querySelector('h3').textContent, acts: [...c.querySelectorAll('.note-acts a')].map((a) => `${a.textContent.trim()} ${a.getAttribute('href')}`), h: Math.round(c.getBoundingClientRect().height) })),
+        trace: (s.querySelector('.notes-lead a') || {}).getAttribute?.('href'), imgs: s.querySelectorAll('img, video').length,
+        tools: [...s.querySelectorAll('.notes-tools a')].map((a) => `${a.textContent.trim()} ${a.getAttribute('href')}`) }; })(),
+      spins: [...document.querySelectorAll('#work .spinouts .spin')].map((c) => ({ name: c.querySelector('h4').textContent, links: [...c.querySelectorAll('.spin-acts a')].map((a) => `${a.textContent.trim()} ${a.getAttribute('href')}`), imgs: c.querySelectorAll('img').length })),
     };
   });
   out.content = c;
@@ -272,7 +280,16 @@ for (const [w, h] of WIDTHS) {
   if (/synthetic/i.test(c.traceText)) issues.push('.trace text must not contain "synthetic"');
   delete c.traceText;
   // B1 faceplate: the hero carries three stat meters in place of the old shipped-systems count and hero list.
-  if (!/^30\+ years\|[\d,]+\+\|Production$/.test(c.meters.join('|')) || c.meterHrefs.join(' ') !== '#builds #concord2 #work') issues.push(`hero stat meters wrong: ${JSON.stringify({ meters: c.meters, hrefs: c.meterHrefs })}`);
+  if (!/^48\.7% fail\|17,921 runs\|[\d,]+\+$/.test(c.meters.join('|')) || c.meterHrefs.join(' ') !== '/notes/cross-provider-review/ /notes/crew-run-length/ #concord2') issues.push(`hero stat meters wrong: ${JSON.stringify({ meters: c.meters, hrefs: c.meterHrefs })}`);
+  // Proof first: the field notes band sits right after the self-check, then work, the rig, About, History, Contact; the nav follows that order.
+  if (c.order.join(' ') !== 'self-check notes work lab about builds contact') issues.push(`section order wrong: ${c.order.join(' ')}`);
+  if (c.navHrefs.join(' ') !== '#notes #work #lab #about #builds #contact' || c.nav[0] !== 'Field notes') issues.push(`nav wrong: ${JSON.stringify({ nav: c.nav, hrefs: c.navHrefs })}`);
+  if (!c.proofLink || c.proofLink.href !== '/notes/cross-provider-review/' || c.proofLink.text !== 'Read the 48.7% review note' || c.proofLink.h < 44) issues.push(`hero proof link wrong: ${JSON.stringify(c.proofLink)}`);
+  const wantCards = [['48.7%', 'cross-provider-review'], ['17,921', 'crew-run-length']];
+  if (!c.notes || c.notes.imgs || c.notes.trace !== '/lab/build-trace/' || c.notes.cards.length !== 2 || Math.abs(c.notes.cards[0].h - c.notes.cards[1].h) > 1
+    || !wantCards.every(([fig, slug], i) => c.notes.cards[i].fig === fig && c.notes.cards[i].acts.join(' | ') === `Read field note /notes/${slug}/ | Markdown /notes/${slug}.md`)
+    || c.notes.tools.join(' | ') !== 'agent-crew https://github.com/jordnlvr/agent-crew | agent-memory https://github.com/jordnlvr/agent-memory | pr-proof-gate /work/merge-gates/ | ui-gate /work/merge-gates/') issues.push(`#notes band wrong: ${JSON.stringify(c.notes)}`);
+  if (JSON.stringify(c.spins) !== JSON.stringify([{ name: 'Lathe', links: ['Case study /work/lathe/', 'Live showcase /kits/lathe/'], imgs: 0 }, { name: 'Lintel', links: ['Case study /work/lintel/'], imgs: 0 }])) issues.push(`spinouts row wrong: ${JSON.stringify(c.spins)}`);
   if (c.howIWork) issues.push('How I work section is back');
   // v3.1 commercial spotlight: LeagueManage sits right under Concord2 everywhere, links only to its public guide, and counts as a shipped system.
   if (c.console[1] !== 'LeagueManage' || c.console.length !== 8) issues.push(`LeagueManage not second in the console, or not 8 console systems: ${JSON.stringify({ console: c.console })}`);
@@ -297,6 +314,43 @@ for (const [w, h] of WIDTHS) {
   if (!c.ledger || c.ledger.status !== 200 || !c.ledger.ok || !c.footProof) issues.push(`proof.json ledger or footer link wrong: ${JSON.stringify(c.ledger)}`);
   if (!c.portrait || !c.portrait.w || c.portrait.alt !== 'Kelly Seale' || c.portrait.loading !== 'eager' || c.portrait.shown < 100 || c.portrait.shown > 120) issues.push(`About portrait wrong: ${JSON.stringify(c.portrait)}`);
   await ctx.close();
+}
+
+// ---------- 1d. header palette-collapse breakpoint (1100-1279px): six-link nav, dial button in place of the swatches ----------
+// Between 1100 and 1279px the nav is shown and the five swatches collapse to the single palette button. Every palette and
+// mode at both ends of that range: zero overflow, the full nav visible and clear of the right-hand controls, every
+// control inside the viewport, the composited-contrast/tap/clip audit, and the palette button still cycles the palette.
+{
+  const HB = out.headerBreakpoint = { views: 0 };
+  for (const [w, h] of [[1100, 800], [1279, 800]]) for (const theme of ['dark', 'light']) for (const pal of PALS) {
+    const { ctx, page, errors } = await open(w, h, `?palette=${pal}&theme=${theme}`);
+    const a = await page.evaluate(AUDIT, 24);
+    const k = await page.evaluate(() => {
+      const r = (el) => el && el.getBoundingClientRect(), shown = (el) => !!el && getComputedStyle(el).display !== 'none' && r(el).width > 0;
+      const nav = document.querySelector('.nav'), right = document.querySelector('.top-right');
+      const links = [...document.querySelectorAll('.nav a')].filter(shown);
+      const ctrls = [...document.querySelectorAll('.top a, .top button')].filter(shown);
+      return { links: links.map((x) => x.getAttribute('href')).join(' '), swatches: shown(document.querySelector('.pill.swatches')), dial: shown(document.querySelector('.top .m-cycle[data-act="palette"]')),
+        gap: Math.round(r(right).left - r(nav).right), outside: ctrls.filter((c) => r(c).right > innerWidth + 0.5 || r(c).left < -0.5).map((c) => c.getAttribute('aria-label') || c.textContent.trim()),
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+    });
+    const bad = [];
+    if (errors.length) bad.push(`console: ${errors.join(' | ')}`);
+    if (k.overflow > 0 || a.overflow > 0) bad.push(`overflow ${Math.max(k.overflow, a.overflow)}px`);
+    if (k.links !== '#notes #work #lab #about #builds #contact') bad.push(`nav links ${k.links}`);
+    if (k.swatches || !k.dial) bad.push(`palette controls: swatches ${k.swatches}, dial button ${k.dial}`);
+    if (k.gap < 8 || k.outside.length) bad.push(`header crowded: gap ${k.gap}px, outside ${JSON.stringify(k.outside)}`);
+    if (a.fails.length || a.small.length || a.clipped.length || a.tiny.length) bad.push(JSON.stringify({ contrast: a.fails.slice(0, 4), taps: a.small, clipped: a.clipped, tiny: a.tiny.slice(0, 4) }));
+    if (pal === 'champagne' && theme === 'dark') {
+      await page.click('.top .m-cycle[data-act="palette"]');
+      const next = await page.evaluate(() => document.documentElement.dataset.palette);
+      if (next !== 'ember') bad.push(`palette button went to ${next}, expected ember`);
+      HB[`gap-${w}`] = k.gap;
+    }
+    if (bad.length) issues.push(`header ${w}x${h} ${theme} ${pal}: ${bad.join('; ')}`);
+    HB.views++;
+    await ctx.close();
+  }
 }
 
 // ---------- 2. era view (fader) ----------
@@ -735,7 +789,7 @@ let lastDeckIndex;
 
 // ---------- 4g. field notes /notes/<slug>/ and their Markdown views (B4-notes) ----------
 // 7 widths x 2 modes x 5 palettes per note (140 views): the same view checks as the case studies, plus every bar's
-// fill width and printed value equal the spec, the home link goes to /#lab, and the Markdown view is byte-identical
+// fill width and printed value equal the spec, the home link goes to /#notes, and the Markdown view is byte-identical
 // to dist/ and to a fresh render of the spec.
 {
   const NT = out.notes = {};
@@ -778,7 +832,7 @@ let lastDeckIndex;
       if (!wantFaces.every((f) => k.faces.includes(f))) bad.push(`self-hosted fonts not loaded: ${JSON.stringify(k.faces)}`);
       if (k.palette !== pal || k.theme !== theme) bad.push(`palette/theme not applied: wanted ${pal}/${theme}, got ${k.palette}/${k.theme}`);
       if (k.cls > 0) bad.push(`layout shift ${k.cls}`);
-      if (k.sections !== spec.sections.length || k.toc !== spec.sections.length || k.md !== `/notes/${slug}.md` || k.home !== '/#lab') bad.push(JSON.stringify({ sections: k.sections, toc: k.toc, md: k.md, home: k.home }));
+      if (k.sections !== spec.sections.length || k.toc !== spec.sections.length || k.md !== `/notes/${slug}.md` || k.home !== '/#notes') bad.push(JSON.stringify({ sections: k.sections, toc: k.toc, md: k.md, home: k.home }));
       // Bar fill is a percentage of the track's inner width (track has a 1px border each side). Tolerance: half a point, or
       // one pixel of track on a narrow screen, whichever is larger. The printed value is checked exactly above.
       if (k.bars.length !== wantBars.length || k.bars.some((b, i) => b.v !== wantBars[i].v || Math.abs(b.ratio - wantBars[i].w) > Math.max(0.5, 100 / Math.max(1, b.track)))) bad.push(`bars differ from the spec ${JSON.stringify(k.bars)}`);
@@ -1468,6 +1522,12 @@ await shot('hero-v37-concord-dark-1440.png', 1440, 900, '?palette=champagne&them
 await shot('hero-v37-concord-light-1440.png', 1440, 900, '?palette=champagne&theme=light');
 await shot('card-v37-concord-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { el: '#work .card.concord' });
 await shot('mobile-v37-concord-390.png', 390, 844, '?palette=champagne&theme=dark', { el: '#device', dsf: 2 });
+// CEO upgrade: the #notes band, the spinouts row, and the phone hero.
+await shot('notes-ceo-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { el: '#notes' });
+await shot('notes-ceo-light-1440.png', 1440, 900, '?palette=champagne&theme=light', { el: '#notes' });
+await shot('spinouts-ceo-dark-1440.png', 1440, 900, '?palette=champagne&theme=dark', { el: '#work .spinouts' });
+await shot('notes-ceo-mobile-390.png', 390, 844, '?palette=champagne&theme=dark', { el: '#notes', dsf: 2 });
+await shot('spinouts-ceo-mobile-light-390.png', 390, 844, '?palette=champagne&theme=light', { el: '#work .spinouts', dsf: 2 });
 
 await browser.close();
 server.close();
@@ -1488,6 +1548,7 @@ console.log(`  content ${JSON.stringify(out.content)}`);
 console.log(`  tour ${JSON.stringify(out.tour)}`);
 console.log(`  concord demo ${JSON.stringify(out.concordDemo)}`);
 console.log(`  takeaways ${JSON.stringify(out.captions)}`);
+console.log(`  header 1100-1279 ${JSON.stringify(out.headerBreakpoint)}`);
 console.log(`  case study ${JSON.stringify(out.caseStudy)}`);
 console.log(`  field notes ${JSON.stringify(out.notes)}`);
 console.log(`  concord2 ${JSON.stringify(out.concord2)}`);

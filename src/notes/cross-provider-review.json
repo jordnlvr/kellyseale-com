@@ -1,6 +1,6 @@
 {
   "slug": "cross-provider-review",
-  "anchor": "lab",
+  "anchor": "notes",
   "eyebrow": "Field note · Measured on my own agent runs",
   "title": "Why a model should not grade its own pull request",
   "description": "In 996 reviews where a model from a different provider checked work its builder had recorded as done, 485 came back FAIL. What those findings look like in a public build ledger, one real catch with its fixing commit, and the review rules I run because of it.",

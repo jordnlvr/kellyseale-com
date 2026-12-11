@@ -79,9 +79,10 @@
       <span>kellyseale.com</span>
     </a>
     <nav class="nav" aria-label="Sections">
-      <a href="#about">About</a>
+      <a href="#notes">Field notes</a>
       <a href="#work">{{workTitle}}</a>
       <a href="#lab">AI rig</a>
+      <a href="#about">About</a>
       <a href="#builds">History</a>{{writingNav}}
       <a href="#contact">Contact</a>
     </nav>
@@ -121,6 +122,7 @@
       <div class="cta-row">
         <button class="tag-btn" type="button" id="explore">Explore systems</button>
         <div class="cmd"><code translate="no">npx ui-gate</code><button class="copy" type="button" data-copy="npx ui-gate" aria-label="Copy npx ui-gate"><svg class="ico i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ico i-done" aria-hidden="true"><use href="#i-check"/></svg></button></div>
+        {{heroProof}}
       </div>
     </div>
 
@@ -190,13 +192,14 @@
   </div>
 </section>
 
-<section class="band" id="about" aria-labelledby="about-title">
-  <div class="wrap about">
-    <div class="about-head">
-      <h2 class="sec" id="about-title">About</h2>
-      <div class="about-id">{{portrait}}<p class="about-meta">{{name}} · {{location}}<br>{{headline}}<br>{{employer}}</p></div>
+<section class="band" id="notes" aria-labelledby="notes-title">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 class="sec" id="notes-title">{{notesTitle}}</h2>
+      <div class="notes-lead"><p class="sec-note">{{notesNote}}</p><a class="btn-line" href="{{notesTraceHref}}">{{notesTraceLabel}}</a></div>
     </div>
-    <div class="about-copy">{{about}}</div>
+    <div class="notes-grid">{{notesCards}}</div>
+    <div class="notes-tools" role="group" aria-labelledby="notes-tools-title"><h3 id="notes-tools-title">{{notesToolsLabel}}</h3><ul>{{notesTools}}</ul></div>
   </div>
 </section>
 
@@ -229,6 +232,10 @@
     <div class="shipped" role="group" aria-labelledby="shipped-title">
       <h3 id="shipped-title">Release log</h3>
       <ol>{{shipped}}</ol>
+    </div>
+    <div class="spinouts" role="group" aria-labelledby="spinouts-title">
+      <h3 class="split-label" id="spinouts-title">{{spinoutsTitle}}</h3>
+      <div class="spins">{{spinouts}}</div>
     </div>
     <div class="stack" role="group" aria-labelledby="stack-title">
       <div class="stack-head"><h3 id="stack-title">{{stackTitle}}</h3><p>{{stackNote}}</p></div>
@@ -267,6 +274,16 @@
       <div class="trace-head"><h3>{{traceTitle}}</h3><p>{{traceNote}}</p><a class="trace-open" href="/lab/build-trace/">Open the build trace</a></div>
       <ol class="trace-steps">{{trace}}</ol>
     </div>
+  </div>
+</section>
+
+<section class="band" id="about" aria-labelledby="about-title">
+  <div class="wrap about">
+    <div class="about-head">
+      <h2 class="sec" id="about-title">About</h2>
+      <div class="about-id">{{portrait}}<p class="about-meta">{{name}} · {{location}}<br>{{headline}}<br>{{employer}}</p></div>
+    </div>
+    <div class="about-copy">{{about}}</div>
   </div>
 </section>
 

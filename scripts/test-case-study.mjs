@@ -593,7 +593,7 @@ test('both field-note specs validate, use bars, link each other and their own Ma
   for (const slug of NOTE_SLUGS) {
     const s = validateSpec(note(slug), { validAssets: ASSETS });
     assert.equal(s.slug, slug);
-    assert.equal(s.anchor, 'lab');
+    assert.equal(s.anchor, 'notes');
     const links = JSON.stringify(s);
     assert.ok(links.includes(`"/notes/${slug}.md"`), `${slug} links its own Markdown view`);
     for (const other of NOTE_SLUGS.filter((x) => x !== slug)) assert.ok(links.includes(`"/notes/${other}/"`), `${slug} links ${other}`);
