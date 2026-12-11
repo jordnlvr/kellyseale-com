@@ -94,7 +94,7 @@
   }
 
   function init(data) {
-    if (!data || !Array.isArray(data.spans) || !Array.isArray(data.findings)) {
+    if (!data || data.schemaVersion !== 1 || !Array.isArray(data.spans) || !Array.isArray(data.findings)) {
       showLoadError();
       return;
     }
@@ -160,6 +160,20 @@
       return wrap;
     }
 
+    function renderReverify(finding) {
+      var id = finding.reverifiedBySpan;
+      if (!id) return el('span', 'bt-fix', 'No reverification recorded');
+      if (spanById[id]) {
+        var btn = el('button', 'bt-jump', 'Reverified by ' + roleLabel(spanById[id].role) + ' span');
+        btn.type = 'button';
+        btn.addEventListener('click', function () {
+          selectSpan(id, { scrollToRow: true });
+        });
+        return btn;
+      }
+      return el('span', 'bt-fix', 'Reverified by span ' + id);
+    }
+
     function selectSpan(id, opts) {
       if (!spanById[id]) return;
       var filtered = visibleSpans();
@@ -175,18 +189,27 @@
         var s = spanById[id];
         statusEl.textContent = 'Selected ' + roleLabel(s.role) + ' span, status ' + s.status;
       }
-      if (opts && opts.scrollToRow) {
-        var targetBtn = listEl.querySelector('[data-span-id="' + id + '"]');
-        if (targetBtn && typeof targetBtn.scrollIntoView === 'function') {
-          targetBtn.scrollIntoView({
-            block: 'nearest',
-            behavior: (reducedMotion && reducedMotion.matches) ? 'auto' : 'smooth',
-          });
-        }
-      }
+      if (opts && opts.scrollToRow) revealRow(id);
+    }
+
+    function rowSelector(id) {
+      if (!/^[a-f0-9]+$/i.test(id)) return null;
+      return listEl.querySelector('[data-span-id="' + id + '"]');
+    }
+
+    function revealRow(id) {
+      var btn = rowSelector(id);
+      var wrap = listEl.parentElement;
+      if (!btn || !wrap) return;
+      var wrapRect = wrap.getBoundingClientRect();
+      var btnRect = btn.getBoundingClientRect();
+      if (btnRect.top >= wrapRect.top && btnRect.bottom <= wrapRect.bottom) return;
+      wrap.scrollTop += btnRect.top - wrapRect.top;
     }
 
     function renderList() {
+      var active = document.activeElement;
+      var focusedId = active && listEl.contains(active) ? active.getAttribute('data-span-id') : null;
       var rows = visibleSpans();
       var frag = document.createDocumentFragment();
       if (!rows.length) {
@@ -231,6 +254,10 @@
       });
 
       listEl.replaceChildren(frag);
+      if (focusedId) {
+        var again = rowSelector(focusedId);
+        if (again) again.focus({ preventScroll: true });
+      }
     }
 
     function addDetailRow(dl, label, valueNode) {
@@ -285,6 +312,7 @@
           top.appendChild(el('span', 'bt-fid', f.id));
           top.appendChild(renderFixNode(f));
           item.appendChild(top);
+          item.appendChild(renderReverify(f));
           if (f.fromSpan && f.fromSpan !== s.id && spanById[f.fromSpan]) {
             var jump = el('button', 'bt-jump', 'Select ' + roleLabel(spanById[f.fromSpan].role) + ' span');
             jump.type = 'button';
@@ -313,6 +341,7 @@
         main.appendChild(el('span', 'bt-fid', f.id));
         main.appendChild(renderFixNode(f));
         li.appendChild(main);
+        li.appendChild(renderReverify(f));
 
         if (f.fromSpan && spanById[f.fromSpan]) {
           var fromRole = roleLabel(spanById[f.fromSpan].role);
@@ -342,6 +371,7 @@
         }
         renderList();
         renderDetail();
+        if (selectedId) revealRow(selectedId);
       });
     });
 
@@ -349,6 +379,7 @@
     renderList();
     renderDetail();
     renderAllFindings();
+    if (selectedId) revealRow(selectedId);
   }
 
   fetch('/lab/build-trace.json')

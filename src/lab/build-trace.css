@@ -62,7 +62,7 @@ button { font: inherit; color: inherit; }
 
 /* Signature element: quiet span list + 2px left accent rail on selected row + adjacent detail well */
 .bt-rail { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 20px; align-items: start; }
-.bt-list-wrap { min-width: 0; }
+.bt-list-wrap { min-width: 0; max-height: min(640px, calc(100vh - 280px)); overflow: auto; }
 .bt-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
 .bt-list li + li { border-top: 1px solid var(--line); }
 
@@ -86,7 +86,7 @@ button { font: inherit; color: inherit; }
 .bt-row-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; font-variant-numeric: tabular-nums; }
 .bt-dur { font-size: 14px; color: var(--ink-3); white-space: nowrap; }
 .bt-status {
-  display: inline-flex; align-items: center; min-height: 26px; padding: 0 9px;
+  display: inline-flex; align-items: center; justify-content: center; min-width: 4.75rem; min-height: 26px; padding: 0 9px;
   border-radius: 4px; border: 1px solid var(--line-strong); background: var(--surface);
   font-size: 14px; font-weight: 600; line-height: 1.2; color: var(--ink);
 }
@@ -148,6 +148,7 @@ button { font: inherit; color: inherit; }
 /* Under 800px: detail well sits below the list; buttons stay >= 44px */
 @media (max-width: 799px) {
   .bt-rail { grid-template-columns: minmax(0, 1fr); }
+  .bt-list-wrap { max-height: min(280px, calc(100vh - 420px)); }
   .bt-detail { position: static; }
   .bt-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .bt-row-side { justify-content: flex-start; }
