@@ -643,7 +643,7 @@
   --space-6: 32px; --space-7: 48px; --space-8: 64px; --space-9: 96px;
   --radius-sm: 6px; --radius: 10px; --radius-lg: 16px; --radius-pill: 999px;
 
-  /* One light source for the whole canvas. Rotate it and every rim re-lights. */
+  /* One light source for the whole page. Rotate it and every rim re-lights. */
   --light-angle: 160deg;
   --depth: 1;
   --ease: cubic-bezier(.2, .7, .2, 1);
