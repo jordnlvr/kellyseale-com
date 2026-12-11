@@ -14,6 +14,11 @@
     { "name": "work-concord2-ember", "path": "/work/concord2/?palette=ember" },
     { "name": "work-concord2-safety", "path": "/work/concord2/?palette=safety" },
     { "name": "work-concord2-lime", "path": "/work/concord2/?palette=lime" },
-    { "name": "work-concord2-mint", "path": "/work/concord2/?palette=mint" }
+    { "name": "work-concord2-mint", "path": "/work/concord2/?palette=mint" },
+    { "name": "work-leaguemanage-champagne", "path": "/work/leaguemanage/?palette=champagne" },
+    { "name": "work-leaguemanage-ember", "path": "/work/leaguemanage/?palette=ember" },
+    { "name": "work-leaguemanage-safety", "path": "/work/leaguemanage/?palette=safety" },
+    { "name": "work-leaguemanage-lime", "path": "/work/leaguemanage/?palette=lime" },
+    { "name": "work-leaguemanage-mint", "path": "/work/leaguemanage/?palette=mint" }
   ]
 }

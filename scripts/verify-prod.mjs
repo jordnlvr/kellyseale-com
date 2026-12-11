@@ -243,8 +243,9 @@ for (const [w, h] of WIDTHS) {
         label: lmCard.previousElementSibling && lmCard.previousElementSibling.textContent.replace(/\s+/g, ' ').trim(),
         after: (() => { let n = lmCard.previousElementSibling; while (n && !n.matches('article')) n = n.previousElementSibling; return n && n.className; })(),
         img: lmImg && { w: lmImg.naturalWidth, loading: lmImg.loading, alt: lmImg.alt.length, href: lmImg.closest('a').getAttribute('href') },
-        guide: [...new Set([...lmCard.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')))].sort().join(' ') === ['https://league-manage-production.up.railway.app/', 'https://league-manage-production.up.railway.app/guide'].join(' '),
+        guide: [...new Set([...lmCard.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')))].sort().join(' ') === ['/work/leaguemanage/', 'https://league-manage-production.up.railway.app/', 'https://league-manage-production.up.railway.app/guide'].sort().join(' '),
         acts: [...lmCard.querySelectorAll('.lm-acts a, .lm-acts button')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()),
+        actHrefs: [...lmCard.querySelectorAll('.lm-acts a')].map((e) => e.getAttribute('href')),
         tourButtons: lmCard.querySelectorAll('[data-tour]').length,
         tags: [...lmCard.querySelectorAll('.lm-tags li')].map((e) => e.textContent.trim()),
         overlay: !!lmCard.querySelector('.lm-shot > .tour-play[data-tour]'),
@@ -275,9 +276,9 @@ for (const [w, h] of WIDTHS) {
   if (JSON.stringify(c.groups) !== JSON.stringify(['Mendix (Siemens)', 'Commercial product', 'Personal open source', 'Personal lab'])) issues.push(`console groups wrong: ${JSON.stringify(c.groups)}`);
   if (!c.lm || c.lm.label !== 'Commercial product Live in production' || c.lm.after !== 'card concord' || c.lm.points !== 3 || !c.lm.guide) issues.push(`LeagueManage spotlight wrong: ${JSON.stringify(c.lm && { ...c.lm, text: undefined })}`);
   if (!c.lm?.img || !c.lm.img.w || c.lm.img.loading !== 'eager' || c.lm.img.alt < 30 || c.lm.img.href !== GUIDE) issues.push(`LeagueManage image wrong: ${JSON.stringify(c.lm?.img)}`);
-  // v3.3: the overlay on the hero image is the single tour trigger; the action row holds only the two public links; no repeated "Live" or "43s".
-  if (c.lm && (!c.lm.overlay || !c.lm.noVideo || c.lm.tourButtons !== 1 || c.lm.acts.join(' | ') !== 'Live Club Hub | Visual Field Guide' || c.lm.overlayText !== 'Watch 43s tour | Audio + CC'))
-    issues.push(`LeagueManage spotlight actions wrong: ${JSON.stringify({ acts: c.lm.acts, overlay: c.lm.overlay, overlayText: c.lm.overlayText, tourButtons: c.lm.tourButtons, noVideo: c.lm.noVideo })}`);
+  // v3.3: the overlay on the hero image is the single tour trigger; no repeated "Live" or "43s". B2: the action row leads with the case study, then the two public links.
+  if (c.lm && (!c.lm.overlay || !c.lm.noVideo || c.lm.tourButtons !== 1 || c.lm.acts.join(' | ') !== 'Case study | Live Club Hub | Visual Field Guide' || c.lm.actHrefs.join(' ') !== ['/work/leaguemanage/', HUB, GUIDE].join(' ') || c.lm.overlayText !== 'Watch 43s tour | Audio + CC'))
+    issues.push(`LeagueManage spotlight actions wrong: ${JSON.stringify({ acts: c.lm.acts, actHrefs: c.lm.actHrefs, overlay: c.lm.overlay, overlayText: c.lm.overlayText, tourButtons: c.lm.tourButtons, noVideo: c.lm.noVideo })}`);
   if (c.lm && JSON.stringify(c.lm.tags) !== '["Private repo"]') issues.push(`LeagueManage header pill should read only Private repo: ${JSON.stringify(c.lm.tags)}`);
   if (c.lm && /\u2014|\b(Canvas|OneSource|MarketHub|MoneyManager|LifeManager)\b|book a demo|pricing/i.test(c.lm.text)) issues.push('LeagueManage copy has an em dash, a private codename, or sales language');
   if (c.layer7 !== '#league-manage') issues.push(`Stack layer 07 should link to #league-manage, got ${c.layer7}`);
@@ -729,25 +730,43 @@ let lastDeckIndex;
   }
 }
 
-// ---------- 4c. case study /work/concord2/ (click-to-play walkthrough, build-time metric) ----------
+// ---------- 4c + 4d. click-to-play case studies: /work/concord2/ (build-time metric) and /work/leaguemanage/ (commercial tour) ----------
 // Same 70-view sweep as 4b (status, palette/theme, errors, overflow, contrast, clipped text, tap targets, fonts, CLS),
-// plus: 7 sections + 7 contents links, the poster decoded, zero MP4/VTT requests before Play, the metric sentence from
-// profile.public.json in the lead and the result. Then Play swaps in a <video> with the MP4 source and an English
-// captions track, removes the button, and focuses the video. The .md is byte-identical to dist/ and to a fresh render,
-// and the home Concord2 card links to the case study.
-{
-  const C2 = out.concord2 = { views: 0, maxOverflow: 0, minContrast: 99, maxCls: 0, interactions: {} };
-  const ep = JSON.parse(readFileSync(path.join(ROOT, 'data', 'profile.public.json'), 'utf8')).employerProduct;
-  const c2Spec = validateSpec(parseSpec(readFileSync(path.join(ROOT, 'src', 'work', 'concord2.json'), 'utf8'), { concordMetric: ep.metric }),
-    { validAssets: new Set(['/assets/console-concord2-poster.jpg']), validMedia: new Set(['/assets/concord2-tour.mp4', '/assets/concord2-tour.vtt']) });
-  const wantFaces = ['Newsreader 600 normal', 'Public Sans 400 normal', 'Public Sans 600 normal'];
+// plus: 7 sections + 7 contents links, the poster decoded and fitted per case study (Concord2's 16:9 poster keeps the
+// baseline object-fit: cover and fills the 16:9 frame exactly; LeagueManage's wider poster shows whole with object-fit:
+// contain on #0E0E0D), zero MP4/VTT requests before Play, and the Concord2 metric sentence from profile.public.json in the
+// lead and the result (zero times on LeagueManage). Then Play swaps in a <video> with the MP4 source and an English
+// captions track, removes the button, focuses the video, plays past 0.25s, loads every cue in the shipped VTT and reports
+// the profile's duration. The .md is byte-identical to dist/ and to a fresh render, and the home card links to the case study.
+const PROFILE = JSON.parse(readFileSync(path.join(ROOT, 'data', 'profile.public.json'), 'utf8'));
+const LM = PROFILE.commercial.find((c) => c.id === 'league-manage');
+const vttCues = (rel) => (readFileSync(path.join(DIST, ...rel.split('/').filter(Boolean)), 'utf8').match(/-->/g) || []).length;
+for (const cfg of [
+  { key: 'concord2', slug: 'concord2', vars: { concordMetric: PROFILE.employerProduct.metric }, poster: '/' + PROFILE.employerProduct.video.poster,
+    mp4: '/' + PROFILE.employerProduct.video.src, vtt: '/' + PROFILE.employerProduct.video.captions, seconds: PROFILE.employerProduct.video.seconds, metric: 2,
+    fit: { fit: 'cover', bg: 'rgba(0, 0, 0, 0)' },
+    home: '/#concord2', homeSel: '#concord2 .concord-acts a[href="/work/concord2/"]', homeName: 'Concord2 card',
+    faces: ['Newsreader 600 normal', 'Public Sans 400 normal', 'Public Sans 600 normal'] },
+  { key: 'leaguemanage', slug: 'leaguemanage', vars: {}, poster: '/' + LM.proof.src, mp4: '/' + LM.video.src, vtt: '/' + LM.video.captions, seconds: LM.video.seconds, metric: 0,
+    fit: { fit: 'contain', bg: 'rgb(14, 14, 13)' },
+    home: '/#league-manage', homeSel: '#league-manage .lm-links > a:first-child[href="/work/leaguemanage/"]', homeName: '#league-manage spotlight (first action)',
+    faces: ['Newsreader 600 normal', 'Public Sans 400 normal', 'Public Sans 600 normal', 'JetBrains Mono 400 normal'] },
+]) {
+  const C2 = out[cfg.key] = { views: 0, maxOverflow: 0, minContrast: 99, maxCls: 0, interactions: {} };
+  const c2Spec = validateSpec(parseSpec(readFileSync(path.join(ROOT, 'src', 'work', `${cfg.slug}.json`), 'utf8'), cfg.vars),
+    { validAssets: new Set([cfg.poster]), validMedia: new Set([cfg.mp4, cfg.vtt]) });
+  const vid = c2Spec.sections.flatMap((x) => x.blocks).find((b) => b.type === 'video');
+  if (!vid || vid.poster !== cfg.poster || vid.src !== cfg.mp4 || vid.captions !== cfg.vtt || vid.seconds !== cfg.seconds) issues.push(`${cfg.slug} spec video block does not match the profile media: ${JSON.stringify(vid)}`);
+  const wantCues = vttCues(cfg.vtt);
+  if (cfg.slug === 'leaguemanage' && wantCues !== 13) issues.push(`leaguemanage-tour.vtt should ship 13 cues, has ${wantCues}`);
+  const wantFaces = cfg.faces;
   for (const [w, h] of WIDTHS) for (const theme of ['dark', 'light']) for (const pal of PALS) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w <= 430, hasTouch: w <= 430, reducedMotion: 'reduce' });
     const page = await ctx.newPage(); const errs = []; const media = []; const minTap = w <= 768 ? 44 : 24;
     page.on('console', (m) => m.type() === 'error' && errs.push(m.text())); page.on('pageerror', (e) => errs.push(e.message));
     page.on('request', (r) => { const u = r.url(); if (/\.(mp4|vtt)(\?|$)/.test(u)) media.push(u); if (!u.startsWith(BASE) && !u.startsWith('data:')) thirdParty.add(u); });
     await page.addInitScript(() => { window.__cls = 0; window.__clsSrc = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) { window.__cls += e.value; window.__clsSrc.push(...e.sources.map((x) => `${x.node ? (x.node.className || x.node.nodeName) : '?'} y${Math.round(x.previousRect.y)}->${Math.round(x.currentRect.y)} @${Math.round(e.startTime)}ms`)); } }).observe({ type: 'layout-shift', buffered: true }); });
-    const r = await page.goto(BASE + `work/concord2/?palette=${pal}&theme=${theme}`, { waitUntil: 'networkidle' });
+    const r = await page.goto(BASE + `work/${cfg.slug}/?palette=${pal}&theme=${theme}`, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
     const a = await page.evaluate(AUDIT, minTap);
     const k = await page.evaluate(async (minTap) => {
@@ -758,7 +777,10 @@ let lastDeckIndex;
       const small = ctrls.filter((el) => { const b = el.getBoundingClientRect(); return b.height < minTap - 0.5 || b.width < minTap - 0.5; }).map((el) => el.textContent.trim().slice(0, 30));
       const over = [...document.querySelectorAll('body *')].filter((el) => { const b = el.getBoundingClientRect(); return b.width && (b.right > innerWidth + 0.5 || b.left < -0.5) && !el.closest('.sr-only, .skip'); }).map((el) => el.className || el.tagName).slice(0, 4);
       const play = document.querySelector('[data-cs-play]');
-      return { over: document.documentElement.scrollWidth - innerWidth, outside: over, sections: document.querySelectorAll('.cs-text section').length, toc: document.querySelectorAll('.cs-toc a').length,
+      // Frame ratio from its content box (inside the 1px border), the box the poster is laid out in.
+      const frame = document.querySelector('.cs-demo-frame');
+      const fit = imgs[0] && frame && { fit: getComputedStyle(imgs[0]).objectFit, bg: getComputedStyle(imgs[0]).backgroundColor, natural: +(imgs[0].naturalWidth / imgs[0].naturalHeight).toFixed(4), frame: +(frame.clientWidth / frame.clientHeight).toFixed(4) };
+      return { fit, over: document.documentElement.scrollWidth - innerWidth, outside: over, sections: document.querySelectorAll('.cs-text section').length, toc: document.querySelectorAll('.cs-toc a').length,
         tocMin: Math.min(...[...document.querySelectorAll('.cs-toc a')].map((e) => e.getBoundingClientRect().height)), small,
         imgs: imgs.map((i) => ({ src: i.getAttribute('src'), w: i.naturalWidth })), play: play ? Math.round(play.getBoundingClientRect().height) : 0, videos: document.querySelectorAll('video').length,
         metric: (document.body.innerText.match(/more than [\d,]+ Marketplace downloads as of [A-Z][a-z]+ \d{4}/g) || []).length,
@@ -778,19 +800,21 @@ let lastDeckIndex;
     if (k.palette !== pal || k.theme !== theme) bad.push(`palette/theme not applied: wanted ${pal}/${theme}, got ${k.palette}/${k.theme}`);
     if (k.cls > 0) bad.push(`layout shift ${k.cls} ${JSON.stringify(k.clsSrc)}`);
     if (media.length || k.videos) bad.push(`video or captions loaded before Play: ${JSON.stringify(media)}`);
-    if (k.sections !== 7 || k.toc !== 7 || k.imgs.length !== 1 || !k.imgs.every((i) => i.w > 0) || k.metric !== 2 || k.md !== '/work/concord2.md' || k.home !== '/#concord2') bad.push(JSON.stringify({ ...k, faces: undefined }));
-    if (bad.length) issues.push(`case study /work/concord2/ at ${w}x${h} ${theme} ${pal}: ${bad.join('; ')}`);
+    if (k.sections !== 7 || k.toc !== 7 || k.imgs.length !== 1 || !k.imgs.every((i) => i.w > 0) || k.imgs[0].src !== cfg.poster || k.metric !== cfg.metric || k.md !== `/work/${cfg.slug}.md` || k.home !== cfg.home) bad.push(JSON.stringify({ ...k, faces: undefined }));
+    // The poster shows whole on the media-black letterbox; a poster with the frame's own 16:9 ratio needs no letterbox at all.
+    if (!k.fit || k.fit.fit !== cfg.fit.fit || k.fit.bg !== cfg.fit.bg || (Math.abs(k.fit.natural - 16 / 9) < 0.01 && Math.abs(k.fit.frame - k.fit.natural) > 0.02)) bad.push(`poster fit ${JSON.stringify(k.fit)}, wanted ${JSON.stringify(cfg.fit)}`);
+    if (bad.length) issues.push(`case study /work/${cfg.slug}/ at ${w}x${h} ${theme} ${pal}: ${bad.join('; ')}`);
     C2.views++; C2.maxOverflow = Math.max(C2.maxOverflow, k.over); C2.minContrast = Math.min(C2.minContrast, a.min); C2.maxCls = Math.max(C2.maxCls, k.cls);
     await ctx.close();
   }
   for (const [w, h, theme] of [[1440, 900, 'dark'], [390, 844, 'light']]) {
-    const where = `concord2 interactions ${w}x${h} ${theme}`;
+    const where = `${cfg.slug} interactions ${w}x${h} ${theme}`;
     // Reduced motion turns off the page's smooth scrolling, so the sweep below really reaches every position.
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w <= 430, hasTouch: w <= 430, reducedMotion: 'reduce' });
     const page = await ctx.newPage(); const errs = []; const media = [];
     page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
     page.on('request', (r) => { if (/\.(mp4|vtt)(\?|$)/.test(r.url())) media.push(new URL(r.url()).pathname); });
-    await page.goto(BASE + `work/concord2/?palette=champagne&theme=${theme}`, { waitUntil: 'networkidle' });
+    await page.goto(BASE + `work/${cfg.slug}/?palette=champagne&theme=${theme}`, { waitUntil: 'networkidle' });
     // Scroll the whole page (top to bottom and back) and then to the button, and count media requests only after all of
     // that, immediately before Play, so lazy or scroll-triggered fetches cannot hide in the pre-Play window.
     const sweep = await page.evaluate(async () => {
@@ -817,27 +841,27 @@ let lastDeckIndex;
         time: vid.currentTime, paused: vid.paused, error: vid.error ? vid.error.code : null, cues: vid.textTracks[0]?.cues?.length || 0, duration: Math.round(vid.duration) } : null;
     });
     await page.evaluate(() => document.querySelector('.cs-demo-frame video')?.pause());
-    if (before || !v || v.source !== '/assets/concord2-tour.mp4' || v.track !== '/assets/concord2-tour.vtt' || v.kind !== 'captions' || v.srclang !== 'en' || !v.controls || !v.focused || v.button || !/walkthrough, with audio and English captions$/.test(v.label || '') || !(v.time > 0.25) || v.error !== null || !(v.cues > 0) || v.duration !== 131
-      || !media.includes('/assets/concord2-tour.mp4') || !media.includes('/assets/concord2-tour.vtt'))
+    if (before || !v || v.source !== cfg.mp4 || v.track !== cfg.vtt || v.kind !== 'captions' || v.srclang !== 'en' || !v.controls || !v.focused || v.button || v.label !== `${vid.label}, with audio and English captions` || !(v.time > 0.25) || v.error !== null || v.cues !== wantCues || v.duration !== cfg.seconds
+      || !media.includes(cfg.mp4) || !media.includes(cfg.vtt))
       issues.push(`${where}: click-to-play failed ${JSON.stringify({ before, v, media })}`);
     if (errs.filter((e) => !/play\(\)|NotAllowedError|AbortError/.test(e)).length) issues.push(`${where}: errors ${JSON.stringify(errs)}`);
-    C2.interactions[`${w}-${theme}`] = { requestsBeforePlay: before, afterPlay: [...new Set(media)], video: v };
+    C2.interactions[`${w}-${theme}`] = { requestsBeforePlay: before, afterPlay: [...new Set(media)], video: v, wantCues };
     await ctx.close();
   }
   {
     const ctx = await browser.newContext(); const page = await ctx.newPage();
-    const res = await page.request.get(BASE + 'work/concord2.md');
+    const res = await page.request.get(BASE + `work/${cfg.slug}.md`);
     const body = await res.text(), type = res.headers()['content-type'];
-    const built = readFileSync(path.join(DIST, 'work', 'concord2.md'), 'utf8');
+    const built = readFileSync(path.join(DIST, 'work', `${cfg.slug}.md`), 'utf8');
     const site = JSON.parse(readFileSync(path.join(ROOT, 'data', 'profile.public.json'), 'utf8')).site;
     const fresh = renderMarkdown(c2Spec, { siteUrl: site.url });
     const tags = (body.match(/(?<!\\)<\/?[a-z][^>]*>/gi) || []).length;
-    if (res.status() !== 200 || type !== 'text/markdown; charset=utf-8' || tags || body !== built || body !== fresh || /\r|\u2014/.test(body)) issues.push(`work/concord2.md wrong: ${JSON.stringify({ status: res.status(), type, tags, matchesBuilt: body === built, matchesSpec: body === fresh })}`);
+    if (res.status() !== 200 || type !== 'text/markdown; charset=utf-8' || tags || body !== built || body !== fresh || /\r|\u2014/.test(body)) issues.push(`work/${cfg.slug}.md wrong: ${JSON.stringify({ status: res.status(), type, tags, matchesBuilt: body === built, matchesSpec: body === fresh })}`);
     C2.md = { status: res.status(), type, tags, matchesBuilt: body === built, matchesSpec: body === fresh, bytes: Buffer.byteLength(body) };
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(BASE, { waitUntil: 'networkidle' });
-    C2.homeLink = await page.evaluate(() => document.querySelector('#concord2 .concord-acts a[href="/work/concord2/"]')?.textContent.trim() || null);
-    if (C2.homeLink !== 'Case study') issues.push(`home Concord2 card should link to /work/concord2/: ${JSON.stringify(C2.homeLink)}`);
+    C2.homeLink = await page.evaluate((sel) => document.querySelector(sel)?.textContent.trim() || null, cfg.homeSel);
+    if (C2.homeLink !== 'Case study') issues.push(`home ${cfg.homeName} should link to /work/${cfg.slug}/: ${JSON.stringify(C2.homeLink)}`);
     await ctx.close();
   }
 }
@@ -918,6 +942,12 @@ await stitchedShot('work-concord2-mobile-dark-390-full.png', 390, 844, 'work/con
 await stitchedShot('work-concord2-mobile-light-390-full.png', 390, 844, 'work/concord2/?palette=champagne&theme=light', 2);
 await shot('work-concord2-mobile-light-390.png', 390, 844, 'work/concord2/?palette=champagne&theme=light', { dsf: 2 });
 await shot('work-merge-gates-mobile-light-390.png', 390, 844, 'work/merge-gates/?palette=champagne&theme=light', { dsf: 2 });
+await shot('work-leaguemanage-dark-1440.png', 1440, 900, 'work/leaguemanage/?palette=champagne&theme=dark');
+await shot('work-leaguemanage-dark-1440-full.png', 1440, 900, 'work/leaguemanage/?palette=champagne&theme=dark', { full: true });
+await shot('work-leaguemanage-light-1440-full.png', 1440, 900, 'work/leaguemanage/?palette=champagne&theme=light', { full: true });
+await stitchedShot('work-leaguemanage-mobile-dark-390-full.png', 390, 844, 'work/leaguemanage/?palette=champagne&theme=dark', 2);
+await stitchedShot('work-leaguemanage-mobile-light-390-full.png', 390, 844, 'work/leaguemanage/?palette=champagne&theme=light', 2);
+await shot('work-leaguemanage-mobile-light-390.png', 390, 844, 'work/leaguemanage/?palette=champagne&theme=light', { dsf: 2 });
 await shot('extra-1280.png', 1280, 800, '?palette=lime&theme=dark');
 await shot('extra-1024.png', 1024, 768, '?palette=champagne&theme=dark', { full: true });
 await shot('extra-768.png', 768, 1024, '?palette=mint&theme=light', { full: true });
@@ -964,6 +994,7 @@ console.log(`  concord demo ${JSON.stringify(out.concordDemo)}`);
 console.log(`  takeaways ${JSON.stringify(out.captions)}`);
 console.log(`  case study ${JSON.stringify(out.caseStudy)}`);
 console.log(`  concord2 ${JSON.stringify(out.concord2)}`);
+console.log(`  leaguemanage ${JSON.stringify(out.leaguemanage)}`);
 console.log(`  stitched full captures ${JSON.stringify(out.fullCaptures)}`);
 if (issues.length || out.thirdPartyRequests.length) {
   console.error(`verify-prod: FAIL (${issues.length} issues, ${out.thirdPartyRequests.length} third-party)\n- ${[...issues, ...out.thirdPartyRequests].join('\n- ')}`);

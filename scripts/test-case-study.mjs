@@ -411,3 +411,145 @@ test('build stops before touching dist/ when the Concord2 case study would excee
   assert.match(r.stderr, /stopped before writing anything/);
   assert.ok(distKept(dir), 'the previous dist/ must survive an over-cap case study');
 });
+
+// ---------- LeagueManage case study: commercial tour as a click-to-play block, home spotlight link ----------
+const LM_PATH = path.join(REPO, 'src', 'work', 'leaguemanage.json');
+const LM_PROFILE = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
+const LM_PRODUCT = LM_PROFILE.commercial.find((c) => c.id === 'league-manage');
+const LM_ASSETS = new Set([`/${LM_PRODUCT.proof.src}`]);
+const LM_MEDIA = new Set([`/${LM_PRODUCT.video.src}`, `/${LM_PRODUCT.video.captions}`]);
+const LM_OPTS = { ...OPTS, validAssets: LM_ASSETS, validMedia: LM_MEDIA };
+const lm = () => parseSpec(readFileSync(LM_PATH, 'utf8'), {});
+// Every run boundary where a word would touch a code, strong, em or link run with no space between them.
+function gluedRuns(s) {
+  const glued = [];
+  const check = (rs, where) => rs.forEach((r, i) => {
+    const next = rs[i + 1];
+    if (next === undefined) return;
+    if (typeof r === 'string' && typeof next !== 'string' && /[\p{L}\p{N}]$/u.test(r)) glued.push(`${where}: "${r.slice(-20)}" + ${JSON.stringify(next)}`);
+    if (typeof r !== 'string' && typeof next === 'string' && /^[\p{L}\p{N}]/u.test(next)) glued.push(`${where}: ${JSON.stringify(r)} + "${next.slice(0, 20)}"`);
+  });
+  s.lead.forEach((p, i) => check(p, `lead[${i}]`));
+  s.sections.forEach((sec) => sec.blocks.forEach((b, j) => {
+    if (b.runs) check(b.runs, `${sec.id}[${j}]`);
+    if (b.type === 'list') b.items.forEach((it, k) => check(it, `${sec.id}[${j}].items[${k}]`));
+  }));
+  return glued;
+}
+
+test('the shipped leaguemanage spec validates, covers its seven sections in order, and uses the validated tour media', () => {
+  const s = validateSpec(lm(), { validAssets: LM_ASSETS, validMedia: LM_MEDIA });
+  assert.equal(s.slug, 'leaguemanage');
+  assert.equal(s.anchor, LM_PRODUCT.id, 'the case study returns to the home #league-manage spotlight');
+  assert.deepEqual(s.sections.map((x) => x.id), ['problem', 'constraints', 'architecture', 'paper-to-published', 'offline-reconciliation', 'caught-failure', 'result']);
+  const types = s.sections.flatMap((x) => x.blocks.map((b) => b.type));
+  for (const t of ['p', 'list', 'architecture', 'video', 'callout']) assert.ok(types.includes(t), `spec uses block type ${t}`);
+  const videos = s.sections.flatMap((x) => x.blocks.filter((b) => b.type === 'video'));
+  assert.equal(videos.length, 1);
+  const [v] = videos;
+  // Poster, size, media and duration all come from the already-validated profile entry, not from new copy.
+  assert.deepEqual([v.poster, v.posterW, v.posterH, v.src, v.captions, v.seconds],
+    [`/${LM_PRODUCT.proof.src}`, LM_PRODUCT.proof.width, LM_PRODUCT.proof.height, `/${LM_PRODUCT.video.src}`, `/${LM_PRODUCT.video.captions}`, LM_PRODUCT.video.seconds]);
+  assert.equal(v.label, `${LM_PRODUCT.video.seconds}-second product tour`);
+  assert.match(v.posterAlt, /fictional demo players/);
+  assert.match(v.caption, /[Ff]ictional demo/);
+  assert.deepEqual(s.links.map((l) => l.href), [LM_PRODUCT.clubHub.url, LM_PRODUCT.link.url]);
+  assert.equal(s.sections.find((x) => x.id === 'architecture').blocks.filter((b) => b.type === 'architecture').length, 1);
+  assert.ok(s.sections.find((x) => x.id === 'result').blocks.some((b) => b.type === 'list' && b.items.some((it) => it.some((r) => r.link?.href === '/work/leaguemanage.md'))), 'result links its own Markdown view');
+});
+
+test('leaguemanage: zero glued inline runs', () => {
+  assert.deepEqual(gluedRuns(lm()), []);
+  assert.deepEqual(gluedRuns(c2()), [], 'concord2 holds the same rule');
+});
+
+// Public clean-copy hygiene, shared between the real output scan and the negative-sample test.
+const LM_HYGIENE = [
+  ['em dash', /\u2014/],
+  ['email address', /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i],
+  ['Windows drive path', /\b[A-Z]:[\\/](?!\/)/i],
+  ['user home path', /(?:^|[^A-Za-z])(?:Users|home)[\\/]\w/],
+  ['internal codename', /\b(OneSource|MarketHub|MoneyManager|LifeManager|EvoBrain)\b/i],
+  ['banned venue term', /\bPratt\b/i],
+];
+
+test('leaguemanage renders HTML and Markdown with full content parity and clean copy', () => {
+  const s = lm();
+  const { html, md } = renderCaseStudy(s, LM_OPTS);
+  const page = decode(html), plain = unMd(md);
+  for (const t of textsOf(s)) {
+    assert.ok(page.includes(t), `HTML is missing: ${t}`);
+    assert.ok(plain.includes(t), `Markdown is missing: ${t}`);
+  }
+  assert.doesNotMatch(md, HTML_TAG);
+  assert.doesNotMatch(html + md, /\p{Extended_Pictographic}/u);
+  for (const [where, text] of [['spec', readFileSync(LM_PATH, 'utf8')], ['html', html], ['md', md]]) {
+    for (const [what, re] of LM_HYGIENE) assert.doesNotMatch(text, re, `${what} in leaguemanage ${where}`);
+  }
+  assert.doesNotMatch(html, /\{\{\w+\}\}/);
+  assert.equal((html.match(/<section id=/g) || []).length, 7);
+  assert.equal((html.match(/<img /g) || []).length, 1);
+  assert.equal((html.match(/<button [^>]*data-cs-play/g) || []).length, 1, 'one Play button');
+  assert.match(html, /<link rel="alternate" type="text\/markdown" href="\/work\/leaguemanage\.md"/);
+  assert.ok(html.includes(`<img src="/${LM_PRODUCT.proof.src}" width="${LM_PRODUCT.proof.width}" height="${LM_PRODUCT.proof.height}"`));
+  const body = html.replace(/<script>[\s\S]*?<\/script>/g, '');
+  assert.doesNotMatch(body, /<(video|source|track|audio)\b/i, 'no media element before the click');
+  assert.doesNotMatch(body, /\s(src|href|poster)="[^"]*\.(mp4|vtt)"/i, 'nothing fetchable points at the tour before the click');
+  assert.ok(md.includes(`](/${LM_PRODUCT.video.src}) · [English captions (WebVTT)](/${LM_PRODUCT.video.captions})`));
+  assert.deepEqual(renderCaseStudy(lm(), LM_OPTS), renderCaseStudy(lm(), LM_OPTS));
+});
+
+test('leaguemanage hygiene patterns catch each banned form', () => {
+  const samples = ['a \u2014 b', 'mail me at x.y@example.org', 'C:\\Workspace\\x', 'c:/repo', 'see /Users/kel', 'Users\\kel', 'the OneSource app', 'evobrain notes', 'the Pratt courts'];
+  for (const s of samples) assert.ok(LM_HYGIENE.some(([, re]) => re.test(s)), `no hygiene pattern catches: ${s}`);
+  assert.ok(!LM_HYGIENE.some(([, re]) => re.test('https://league-manage-production.up.railway.app/guide')), 'a URL is not a drive path');
+});
+
+test('only the LeagueManage poster letterboxes; every other case-study poster keeps object-fit: cover', () => {
+  const css = readFileSync(path.join(REPO, 'src', 'work', 'work.css'), 'utf8');
+  assert.match(css, /\.cs-demo-frame img, \.cs-demo-frame video \{[^}]*object-fit: cover;/);
+  assert.match(css, /\.cs-demo-frame img\[src\*="proof-leaguemanage"\] \{ object-fit: contain; background: #0E0E0D; \}/);
+  assert.ok(LM_PRODUCT.proof.src.includes('proof-leaguemanage'), 'the selector matches the shipped poster path');
+  assert.doesNotMatch(css, /\.cs-demo-frame img \{[^}]*contain/, 'no unscoped contain rule on every poster');
+});
+
+test('leaguemanage validation fails closed when the tour MP4 or captions are not in the validated media set', () => {
+  const mp4 = `/${LM_PRODUCT.video.src}`, vtt = `/${LM_PRODUCT.video.captions}`;
+  assert.throws(() => validateSpec(lm(), { validAssets: LM_ASSETS, validMedia: new Set([vtt]) }), new RegExp(`media "${mp4.replace(/[.]/g, '\\.')}" is not a validated dist/ asset`));
+  assert.throws(() => validateSpec(lm(), { validAssets: LM_ASSETS, validMedia: new Set([mp4]) }), /leaguemanage-tour\.vtt" is not a validated dist\/ asset/);
+  assert.throws(() => validateSpec(lm(), { validAssets: new Set(), validMedia: LM_MEDIA }), /proof-leaguemanage\.jpg" is not a validated dist\/ asset/);
+});
+
+test('build writes /work/leaguemanage/ and .md from the spec, a sitemap entry, and the home spotlight links to it first', () => {
+  const dir = siteCopy('lm');
+  const r = build(dir);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const dist = (...p) => readFileSync(path.join(dir, 'dist', ...p), 'utf8');
+  const profile = JSON.parse(readFileSync(path.join(dir, 'data', 'profile.public.json'), 'utf8'));
+  const expected = renderCaseStudy(lm(), { ...LM_OPTS, siteUrl: profile.site.url, author: profile.person.name });
+  assert.equal(dist('work', 'leaguemanage', 'index.html'), expected.html);
+  assert.equal(dist('work', 'leaguemanage.md'), expected.md);
+  for (const slug of ['merge-gates', 'concord2', 'leaguemanage']) assert.match(dist('sitemap.xml'), new RegExp(`<url><loc>${profile.site.url.replace(/\./g, '\\.')}work/${slug}/</loc></url>`));
+  const home = dist('index.html');
+  const card = /<article class="card lm" id="league-manage">[\s\S]*?<\/article>/.exec(home)?.[0] || '';
+  assert.match(card, /<span class="lm-links"><a class="btn-line" href="\/work\/leaguemanage\/">Case study<\/a><a class="btn-line" href="https:\/\/league-manage-production\.up\.railway\.app\/"/, 'Case study leads the action row');
+  assert.equal((home.match(/href="\/work\/leaguemanage\/"/g) || []).length, 1);
+  for (const m of [LM_PRODUCT.video.src, LM_PRODUCT.video.captions, LM_PRODUCT.proof.src]) assert.ok(existsSync(path.join(dir, 'dist', ...m.split('/'))), `${m} ships in dist/`);
+  assert.match(r.stdout, /case study PASS · \/work\/leaguemanage\//);
+});
+
+test('build stops before touching dist/ when the LeagueManage tour is not in the case-study media set', () => {
+  // The pre-B2 build only listed the Concord2 tour as case-study media; restoring that line must fail closed, not ship a dead player.
+  const dir = siteCopy('lm-media');
+  const p = path.join(dir, 'scripts', 'build.mjs');
+  const src = readFileSync(p, 'utf8');
+  const narrowed = src.replace(/^const caseMedia = .*$/m, 'const caseMedia = new Set(ep.video ? [`/${ep.video.src}`, `/${ep.video.captions}`] : []);');
+  assert.notEqual(narrowed, src, 'the caseMedia line was found and narrowed');
+  writeFileSync(p, narrowed);
+  plantDist(dir);
+  const r = build(dir);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /media "\/assets\/leaguemanage-tour\.mp4" is not a validated dist\/ asset/);
+  assert.match(r.stderr, /stopped before writing anything/);
+  assert.ok(distKept(dir), 'the previous dist/ must survive');
+});

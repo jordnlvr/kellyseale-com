@@ -165,7 +165,9 @@ const stackLayers = site.stack.layers.map((l, i) => {
     `<div class="ly-x">${links || `<span class="ly-tag">${esc(l.tag)}</span>`}</div></li>`;
 }).join('');
 // Commercial spotlight: a full-width card under the employer product. Private source, so the outbound links are the live public hub and guide.
-// The play overlay on the hero image is the single tour trigger; the action row holds only the two public links.
+// The play overlay on the hero image is the single tour trigger; the action row holds the case study first, then the two public links.
+// A commercial product with a published case study links to it first in its action row (the build checks the slug exists in CASES below).
+const CASE_STUDY_FOR = { 'league-manage': '/work/leaguemanage/' };
 const commercialHtml = commercial.map((c) => `
     <p class="split-label">Commercial product <span>Live in production</span></p>
     <article class="card lm" id="${esc(c.id)}">
@@ -180,7 +182,7 @@ const commercialHtml = commercial.map((c) => `
         <div class="lm-copy">
           <p>${esc(c.intro)}</p>
           <p class="lm-note">${esc(c.builderNote)}</p>
-          <div class="lm-acts"><span class="lm-links">${c.clubHub ? `<a class="btn-line" href="${esc(c.clubHub.url)}" target="_blank" rel="noopener">${esc(c.clubHub.label)} ${KSR.ico('i-ext')}</a>` : ''}<a class="btn-line" href="${esc(c.link.url)}" target="_blank" rel="noopener">${esc(c.link.label)} ${KSR.ico('i-ext')}</a></span></div>
+          <div class="lm-acts"><span class="lm-links">${CASE_STUDY_FOR[c.id] ? `<a class="btn-line" href="${CASE_STUDY_FOR[c.id]}">Case study</a>` : ''}${c.clubHub ? `<a class="btn-line" href="${esc(c.clubHub.url)}" target="_blank" rel="noopener">${esc(c.clubHub.label)} ${KSR.ico('i-ext')}</a>` : ''}<a class="btn-line" href="${esc(c.link.url)}" target="_blank" rel="noopener">${esc(c.link.label)} ${KSR.ico('i-ext')}</a></span></div>
         </div>
         <ol class="lm-points">${c.highlights.map((h, i) => `<li><span class="n" aria-hidden="true">${i + 1}</span><div><h4>${esc(h.title)}</h4><p>${esc(h.body)}</p></div></li>`).join('')}</ol>
       </div>
@@ -229,14 +231,15 @@ const appData = { from: fromYear, to: toYear, palettes: PALETTES, systems: syste
 
 // ---------- case studies (/work/<slug>/ + /work/<slug>.md) ----------
 // One strictly validated JSON spec renders both the page and its Markdown view (no Markdown parser), so they cannot drift.
-// Images must be proof screenshots or the Concord2 poster, and video/captions the Concord2 tour, all of which already
+// Images must be proof screenshots or the Concord2 poster, and video/captions the Concord2 or commercial tours, all of which already
 // passed resolveAsset/resolveMedia above and ship to dist/. Build-time facts (the Concord2 adoption metric) are filled
 // into {{placeholders}} before validation, so the case study and the home page always quote the same sentence.
 // Each spec's slug must name the paths written below, and work.css is read here, so a wrong slug or a missing or
 // unreadable stylesheet stops the build before the existing dist/ is removed.
 const caseAssets = new Set([...[...commercial, ...projects].filter((p) => p.proof).map((p) => `/${p.proof.src}`), ...(ep.video ? [`/${ep.video.poster}`] : [])]);
-const caseMedia = new Set(ep.video ? [`/${ep.video.src}`, `/${ep.video.captions}`] : []);
-const CASES = [{ slug: 'merge-gates', vars: {} }, { slug: 'concord2', vars: { concordMetric: ep.metric } }];
+const caseMedia = new Set([...(ep.video ? [`/${ep.video.src}`, `/${ep.video.captions}`] : []), ...commercial.filter((c) => c.video).flatMap((c) => ['/' + c.video.src, '/' + c.video.captions])]);
+const CASES = [{ slug: 'merge-gates', vars: {} }, { slug: 'concord2', vars: { concordMetric: ep.metric } }, { slug: 'leaguemanage', vars: {} }];
+for (const href of Object.values(CASE_STUDY_FOR)) if (!CASES.some((c) => href === `/work/${c.slug}/`)) { console.error(`build: ${href} is linked from the home page but is not a case study`); process.exit(1); }
 let caseStudies, workCss;
 try {
   caseStudies = CASES.map(({ slug, vars }) => {
