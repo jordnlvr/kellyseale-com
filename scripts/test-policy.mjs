@@ -869,9 +869,7 @@ test('claims are derived from the specs with units and denominators, and cross-c
   assert.equal(c['cpr.runs'], '922 runs');
   assert.equal(c['cpr.commit'], '64084a3');
   assert.equal(c['crl.total'], '17,921');
-  assert.equal(c['crl.slowPct'], '24.0%');
-  assert.equal(c['crl.overLabel'], '60 minutes or more');
-  assert.equal(c['crl.slowRatio'], '6 of 25');
+  assert.equal(c['crl.slowRate'], '24.0% of runs at 60 minutes or more (6 of 25)');
   assert.equal(c['crl.budget'], '25-minute');
   assert.equal(c['trace.spans'], '62-span');
   assert.equal(c['lathe.pairs'], '2,024 contrast pairs');
@@ -920,25 +918,29 @@ test('each field may only quote the source it links: namespaces are bound per me
   const c = deriveClaims(claimSources());
   assert.throws(() => fillClaims('{crl.total} runs', c, 'w', { ns: ['cpr'] }), /may not use \{crl\.total\}; allowed namespaces: cpr/);
   assert.throws(() => fillClaims('{cpr.pct}', c, 'w'), /allowed namespaces: none/);
-  assert.equal(c['crl.overLabel'], '60 minutes or more');
-  assert.equal(c['crl.overShortLabel'], '60m or more');
-  assert.equal(c['crl.underLabel'], 'under 5 minutes');
-  assert.equal(c['crl.underShortLabel'], 'under 5m');
+  // Bucket rates are whole phrases: the rate, its own bucket and (for the long bucket) its count travel together.
+  assert.equal(c['crl.fastRate'], '87.0% of under-5-minute runs done');
+  assert.equal(c['crl.fastRateShort'], '87% of under-5m runs done');
+  assert.equal(c['crl.slowRateShort'], '24% of 60m-or-more runs');
+  for (const k of ['crl.fastPct', 'crl.slowPct', 'crl.overLabel', 'crl.underLabel', 'crl.slowRatio']) assert.equal(c[k], undefined, `${k} must not exist on its own`);
   const site0 = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
   const data = () => structuredClone({ site: site0.site, commercial: site0.commercial });
   // The committed copy fills cleanly, and the rendered phrases carry their full cutoffs.
   const ok = data(); fillSiteClaims(ok, c);
   assert.equal(ok.site.stats[0].note, '485 of 996 reviews on done runs.');
-  assert.equal(ok.site.stats[1].note, '87% done under 5m, 24% at 60m or more.');
+  assert.equal(ok.site.stats[1].note, '87% of under-5m runs done, 24% of 60m-or-more runs.');
   assert.equal(ok.site.stats[2].value, '{figure}+', 'the Concord2 meter keeps its build-time placeholder for the metric step');
-  assert.match(ok.site.notes.cards[1].figureNote, /24\.0% at 60 minutes or more \(6 of 25\)/);
+  assert.equal(ok.site.notes.cards[1].figureNote, 'recorded agent runs: 87.0% of under-5-minute runs done, 24.0% of runs at 60 minutes or more (6 of 25)');
   const bad = [
     ['meter quotes the other note', (d) => { d.site.stats[0].note = '{crl.total} reviews on done runs.'; }, /site\.stats\[0\]\.note may not use \{crl\.total\}; allowed namespaces: cpr/],
     ['meter relinked to the other note', (d) => { d.site.stats[0].href = '/notes/crew-run-length/'; }, /site\.stats\[0\] links its source but quotes none of its \{crl\.\*\} claims/],
     ['meter linked nowhere with claims', (d) => { d.site.stats[0].href = '/notes/nope/'; }, /not a field note with claims/],
+    ['Concord2 label takes a build placeholder', (d) => { d.site.stats[2].label = '{figure} downloads'; }, /site\.stats\[2\]\.label has a malformed placeholder \{figure\}/],
+    ['spinout link label quotes a claim', (d) => { d.site.spinouts.items[0].links[0].label = 'Case study ({lathe.pairs})'; }, /site\.spinouts\.items\[0\]\.links\[0\]\.label may not use \{lathe\.pairs\}; allowed namespaces: none/],
+    ['spinout link label types a figure', (d) => { d.site.spinouts.items[1].links[0].label = 'Case study, 8 bytes'; }, /links\[0\]\.label types the figure "8"/],
     ['Concord2 meter quotes a note', (d) => { d.site.stats[2].note = '{cpr.pct}'; }, /site\.stats\[2\]\.note may not use \{cpr\.pct\}; allowed namespaces: none/],
     ['proof link relinked', (d) => { d.site.heroProofLink.href = '/notes/crew-run-length/'; }, /site\.heroProofLink\.label may not use \{cpr\.pct\}; allowed namespaces: crl/],
-    ['card quotes the other note', (d) => { d.site.notes.cards[0].figureNote = '{crl.slowRatio}'; }, /site\.notes\.cards\[0\]\.figureNote may not use \{crl\.slowRatio\}/],
+    ['card quotes the other note', (d) => { d.site.notes.cards[0].figureNote = '{crl.slowRate}'; }, /site\.notes\.cards\[0\]\.figureNote may not use \{crl\.slowRate\}/],
     ['card slugs swapped', (d) => { [d.site.notes.cards[0].slug, d.site.notes.cards[1].slug] = [d.site.notes.cards[1].slug, d.site.notes.cards[0].slug]; }, /site\.notes\.cards\[0\]\.figure links its source but quotes none of its \{crl\.\*\} claims/],
     ['trace button relinked', (d) => { d.site.notes.trace.href = '/notes/crew-run-length/'; }, /site\.notes\.trace must link \/lab\/build-trace\//],
     ['spinout quotes another case', (d) => { d.site.spinouts.items[0].body = '{lintel.padding}'; }, /site\.spinouts\.items\[0\]\.body may not use \{lintel\.padding\}; allowed namespaces: lathe/],

@@ -55,8 +55,10 @@ export function deriveClaims(src) {
   const under = /^Under (\d+) minutes$/.exec(fast.label)[1], over = /^(\d+) minutes or more$/.exec(slow.label)[1];
   const short = (v) => (Number.isInteger(v) ? `${v}%` : pct(v));
   Object.assign(c, {
-    'crl.total': grouped(total), 'crl.fastPct': pct(fast.value), 'crl.fastPctShort': short(fast.value), 'crl.slowPct': pct(slow.value), 'crl.slowPctShort': short(slow.value),
-    'crl.underLabel': `under ${under} minutes`, 'crl.underShortLabel': `under ${under}m`, 'crl.overLabel': `${over} minutes or more`, 'crl.overShortLabel': `${over}m or more`, 'crl.slowRatio': slow.ratio,
+    // Each rate is the done share INSIDE its own length bucket, so the phrase names the bucket and carries its own count.
+    'crl.total': grouped(total),
+    'crl.fastRate': `${pct(fast.value)} of under-${under}-minute runs done`, 'crl.fastRateShort': `${short(fast.value)} of under-${under}m runs done`,
+    'crl.slowRate': `${pct(slow.value)} of runs at ${over} minutes or more (${slow.ratio})`, 'crl.slowRateShort': `${short(slow.value)} of ${over}m-or-more runs`,
     'crl.budget': `${one(crlText, /soft budget, (\d+) minutes/, 'crew-run-length')}-minute`,
   });
 
@@ -126,7 +128,7 @@ export function fillSiteClaims({ site, commercial = [] }, claims) {
   const fill = (o, keys, where, opts) => { for (const k of keys) if (o[k] !== undefined) o[k] = fillClaims(o[k], claims, `${where}.${k}`, opts); };
   site.stats.forEach((st, i) => {
     const w = `site.stats[${i}]`;
-    if (st.href === '#concord2') return fill(st, ['value', 'label', 'note'], w, { allow: ['figure', 'monthYear'] });
+    if (st.href === '#concord2') { fill(st, ['label'], w); return fill(st, ['value', 'note'], w, { allow: ['figure', 'monthYear'] }); }
     if (!/^\/notes\//.test(st.href)) return fill(st, ['value', 'label', 'note'], w);
     const ns = noteNs(st.href, w);
     mustUse(`${st.value} ${st.note || ''}`, ns, w);
@@ -153,6 +155,7 @@ export function fillSiteClaims({ site, commercial = [] }, claims) {
     fill(s, ['name'], w);
     fill(s, ['body'], w, { ns: [CASE_NS[slugs[0]]] });
     s.tags = s.tags.map((tg, j) => fillClaims(tg, claims, `${w}.tags[${j}]`));
+    s.links.forEach((k, j) => fill(k, ['label'], `${w}.links[${j}]`));
   });
   fill(site.contact, ['lead'], 'site.contact');
   site.contact.topics.forEach((tp, i) => { fill(tp, ['title'], `site.contact.topics[${i}]`); fill(tp, ['body'], `site.contact.topics[${i}]`, { ns: ['crl'] }); });
