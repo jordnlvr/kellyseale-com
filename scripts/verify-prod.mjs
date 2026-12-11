@@ -1321,7 +1321,7 @@ for (const cfg of [
           return box.width > 0 && box.height > 0 && (box.width < minTap - 0.5 || box.height < minTap - 0.5);
         }).map((el) => el.textContent.trim());
         return {
-          proofWidth: image?.naturalWidth || 0, cls: window.__cls,
+          proofWidth: image?.naturalWidth || 0, proofHeight: image?.naturalHeight || 0, cls: window.__cls,
           theme: document.documentElement.dataset.theme, palette: document.documentElement.dataset.palette,
           faces: [...document.fonts].filter((face) => face.status === 'loaded')
             .map((face) => `${face.family.replace(/"/g, '')} ${face.weight} ${face.style}`),
@@ -1338,7 +1338,9 @@ for (const cfg of [
       }
       if (pageState.small.length) bad.push(`tap targets: ${pageState.small.join(', ')}`);
       if (pageState.theme !== theme || pageState.palette !== pal) bad.push('wrong theme or palette');
-      if (pageState.cls || !pageState.proofWidth) bad.push(`layout shift ${pageState.cls}, proof width ${pageState.proofWidth}`);
+      if (pageState.cls || pageState.proofWidth !== 420 || pageState.proofHeight !== 820) {
+        bad.push(`layout shift ${pageState.cls}, proof size ${pageState.proofWidth}x${pageState.proofHeight}`);
+      }
       if (!wantFaces.every((face) => pageState.faces.includes(face))) bad.push('self-hosted fonts not loaded');
       if (pageState.sections !== spec.sections.length || pageState.toc !== spec.sections.length || pageState.md !== '/work/tab-gate.md') bad.push('case study navigation missing');
       if (bad.length) issues.push(`/work/tab-gate/ ${width}x${height} ${theme} ${pal}: ${bad.join('; ')}`);

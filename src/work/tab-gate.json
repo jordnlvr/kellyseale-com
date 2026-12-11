@@ -41,7 +41,7 @@
             { "name": "Local evidence", "detail": "Return the report in memory and capture an image only on request for a finding." }
           ] }
         ] },
-        { "type": "p", "runs": ["Attached mode checks the current document. It has no record of console or network failures that happened before attachment. For page-load diagnostics, run the upstream CLI with a fresh navigation."] }
+        { "type": "p", "runs": ["Attached mode measures the current document. It temporarily applies the default dark-mode class and attribute, then restores them with the viewport and theme overrides. Page scripts can react to a resize. For console and network diagnostics during page load, run the upstream CLI with a fresh navigation."] }
       ]
     },
     {
@@ -63,7 +63,7 @@
             {
               "title": "A four-view verdict inside the signed-in session",
               "badge": "Browser test · fixture data",
-              "status": "pass",
+              "status": "fail",
               "imgSrc": "/assets/proof-tab-gate-panel.jpg",
               "imgW": 420,
               "imgH": 820,

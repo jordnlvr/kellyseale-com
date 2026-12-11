@@ -765,6 +765,8 @@ test('Tab Gate publishes the reviewed browser proof and the same article in HTML
   assert.ok(blocks.some(({ type }) => type === 'architecture'));
   assert.ok(blocks.some((block) => block.type === 'evidence' && /fixture/i.test(block.caption)));
   assert.ok(blocks.some((block) => block.type === 'code' && block.code.includes('ui-gate@0.2.1')));
+  assert.ok(spec.sections.find(({ id }) => id === 'caught')?.blocks.length);
+  assert.throws(() => validateSpec(spec, { validAssets: new Set() }), /validated dist\/ asset/);
 
   const dir = siteCopy('tab-gate');
   const r = build(dir);
