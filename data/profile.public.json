@@ -8,44 +8,46 @@
     "thesis": "AI is changing what one person can build, and that will change the software the world runs on. I want to be one of the people who takes it there: agents that do real work, products people depend on, and the systems around them. I have been building software since 1994. This is the change I want my hands on.",
     "stats": [
       {
-        "value": "30+ years",
-        "label": "shipping software",
-        "href": "#builds"
+        "value": "48.7% caught",
+        "label": "of “done” work failed a 2nd-model review",
+        "note": "485 of 996 cross-provider reviews.",
+        "href": "/notes/cross-provider-review/"
+      },
+      {
+        "value": "17,921 runs",
+        "label": "in my agent run ledger",
+        "note": "87% done under 5m, 24% past 60m.",
+        "href": "/notes/crew-run-length/"
       },
       {
         "value": "{figure}+",
         "label": "Concord2 downloads",
         "note": "Mendix reported, {monthYear}.",
         "href": "#concord2"
-      },
-      {
-        "value": "Production",
-        "label": "AI apps and merge gates",
-        "href": "#work"
       }
     ],
     "bio": {
-      "short": "CIO, BlueMatrix co-founder and CTO, Microsoft MVP, and Field CTO. Never left the code.",
-      "full": "From 1999 to 2004 at Accenture, I managed 33 engineers in a global operations center. The apps team was backed up, so I taught myself and became certified in .NET and MS SQL. When Code Red hit, the live global incident tracker on our command wall was mine, and it made me Lead Developer. Later came CIO, co-founder and CTO at BlueMatrix, Microsoft MVP for my Power Platform apps at Flexential, and Field CTO. I shipped real software in every role.",
-      "aside": "The longer history stays in About."
+      "short": "Co-founder and CTO (BlueMatrix), CIO, Field CTO, Microsoft MVP. I ship production agent infrastructure and get it past enterprise buyers and security review.",
+      "full": "Over 30 years shipping production software across startups and global enterprises. Today I build live IDE agent integrations (Concord2 Terminal, co-built with Ricardo Perdigao), cross-provider merge verification gates, and guarded commercial AI apps. The job is turning executive architecture experience into systems that pass security review and ship.",
+      "aside": "Full career history stays in About and History."
     },
     "workTitle": "Selected recent work",
     "workNote": "A small public slice of 30+ years building software. Most enterprise and client work stays private.",
     "contact": {
       "title": "How to reach me",
-      "lead": "Email works best. These are the conversations I most want to have.",
+      "lead": "Email works best. Glad to talk shop, compare engineering notes, or discuss advisory and high-impact AI architecture collaborations.",
       "topics": [
         {
-          "title": "Agent harnesses",
-          "body": "Getting coding agents to do real work: isolated worktrees, run budgets, and clean handoffs between runs."
+          "title": "Agent harnesses and run budgets",
+          "body": "Getting coding agents to do real work: isolated worktrees, a 25-minute soft budget, and clean handoffs between runs."
         },
         {
-          "title": "Evals and merge gates",
-          "body": "Cross-provider review, and proof that a change works before it merges."
+          "title": "Cross-provider evals and merge gates",
+          "body": "Review by a different model family, and receipts tied to the exact commit before anything merges."
         },
         {
-          "title": "Local inference",
-          "body": "What a 128 GB unified-memory machine runs well, and where it still falls short."
+          "title": "Enterprise IDE and guarded AI",
+          "body": "Agents wired into live enterprise IDEs, and AI features with a human confirm step that pass security review."
         }
       ]
     },
@@ -134,6 +136,88 @@
         }
       ]
     },
+    "heroProofLink": {
+      "label": "Read the 48.7% review note",
+      "href": "/notes/cross-provider-review/"
+    },
+    "notes": {
+      "title": "Empirical field notes",
+      "note": "Measured data from running multi-provider agent crews in production, with the caveats and fixing commits included.",
+      "trace": {
+        "label": "Open the 62-span build trace",
+        "href": "/lab/build-trace/"
+      },
+      "cards": [
+        {
+          "slug": "cross-provider-review",
+          "figure": "48.7%",
+          "figureNote": "485 of 996 “done” reviews failed on a model from another provider",
+          "summary": "Close to half of the work my agents recorded as done failed review by a different model family. One real catch: with noopener, window.open returns null even when the tab opens, so the palette's fallback also navigated the current page. Commit 64084a3 fixed it."
+        },
+        {
+          "slug": "crew-run-length",
+          "figure": "17,921",
+          "figureNote": "recorded agent runs: 87.0% done under 5 minutes, 24.0% at an hour or more (6 of 25)",
+          "summary": "The longer a run went, the less often it finished. Build work now runs in slices under an opt-in 25-minute soft budget, and a run that hits it writes a progress.json handoff for the next one."
+        }
+      ],
+      "toolsLabel": "Open-source harnesses built from these findings",
+      "tools": [
+        {
+          "label": "agent-crew",
+          "url": "https://github.com/jordnlvr/agent-crew"
+        },
+        {
+          "label": "agent-memory",
+          "url": "https://github.com/jordnlvr/agent-memory"
+        },
+        {
+          "label": "pr-proof-gate",
+          "url": "/work/merge-gates/"
+        },
+        {
+          "label": "ui-gate",
+          "url": "/work/merge-gates/"
+        }
+      ]
+    },
+    "spinouts": {
+      "title": "Spinouts and architecture case studies",
+      "items": [
+        {
+          "name": "Lathe",
+          "tags": [
+            "Design system",
+            "MIT kit"
+          ],
+          "body": "Clean-room OKLCH palette solver asserting 2,024 WCAG contrast pairs across 8 worlds, paired with a generated contract.json so AI coding agents verify tokens and classes by lookup.",
+          "links": [
+            {
+              "label": "Case study",
+              "url": "/work/lathe/"
+            },
+            {
+              "label": "Live showcase",
+              "url": "/kits/lathe/"
+            }
+          ]
+        },
+        {
+          "name": "Lintel",
+          "tags": [
+            "Windows desktop",
+            "Private repo"
+          ],
+          "body": "Native .NET 10 and WebView2 dynamic island that never takes foreground focus. A unit test caught a half-pixel DPI rounding error; a cross-provider review caught 8 bytes of extra padding in the Windows input struct that made Windows reject every injected event.",
+          "links": [
+            {
+              "label": "Case study",
+              "url": "/work/lintel/"
+            }
+          ]
+        }
+      ]
+    },
     "footNote": "Open-source tools are personal MIT projects, built on my own time.",
     "selfCheckNote": "A lightweight check suite, running in your tab. CI gates every deploy with the full ui-gate in Playwright Chromium."
   },
@@ -194,7 +278,7 @@
       ],
       "deckMeta": "Live at Diadem Emerald Coast",
       "provenance": "Built for Diadem Emerald Coast",
-      "summary": "Runs pickleball ladder league night from a phone, for the players on court and the director running the night.",
+      "summary": "Confidence-gated vision OCR, offline reconciliation, a 24-tool MCP server and an Ask AI assistant, running live league nights from a phone.",
       "highlight": "Zero-login player hub · AI photo score scanning · Ask AI",
       "forPlayers": [
         "Tap your name, no login",
@@ -206,7 +290,7 @@
         "AI score-sheet scanning",
         "Ask AI: text, voice, photo"
       ],
-      "intro": "Pickleball ladder leagues usually run on clipboards, crumpled handwritten score sheets, and frantic texts about last-minute subs and courts that shift between four and five players. LeagueManage moves league night onto a phone: players see where they play and how they moved, and the league director runs the night from courtside.",
+      "intro": "Runs live pickleball ladder leagues at Diadem Emerald Coast from an iPhone. Directors snap a photo of a handwritten score sheet; a vision model returns strict JSON, every game is gated at 0.85 confidence, the scan is bound to the printed sheet revision, and a person confirms before anything publishes. Three-way offline reconciliation and an Ask AI assistant run on the same guards.",
       "highlights": [
         {
           "title": "Zero-login player hub",

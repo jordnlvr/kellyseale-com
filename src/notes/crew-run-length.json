@@ -1,6 +1,6 @@
 {
   "slug": "crew-run-length",
-  "anchor": "lab",
+  "anchor": "notes",
   "eyebrow": "Field note · Measured on my own agent runs",
   "title": "What 17,921 recorded agent runs say about run length",
   "description": "Aggregate counts from the run ledger of my own multi-agent crew, 2026-09-24 to 2026-12-11: how often a run finished as done at each run length, what that changed in how I size build work, and how those build slices end at a cross-provider review.",
