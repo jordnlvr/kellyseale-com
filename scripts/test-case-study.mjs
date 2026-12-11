@@ -390,3 +390,24 @@ test('build writes /work/concord2/ and .md from the spec, both case studies in t
   assert.equal((dist('index.html').match(/<a class="btn-line" href="\/work\/concord2\/">Case study<\/a>/g) || []).length, 1);
   assert.match(r.stdout, /case study PASS · \/work\/concord2\//);
 });
+
+test('parseSpec rejects malformed placeholders instead of shipping them literally', () => {
+  for (const raw of ['{"a":"{{concord-metric}}"}', '{"a":"{{ m }}"}', '{"a":"{{m}"}', '{"a":"{{m}} and {{bad-name}}"}'])
+    assert.throws(() => parseSpec(raw, { m: 'v' }), /malformed placeholder/, raw);
+  assert.throws(() => parseSpec('{"a":"x"}', { 'bad-name': 'v' }), /must be a word/);
+  assert.equal(parseSpec('{"a":"if: ${{ !cancelled() }} {{m}}"}', { m: 'v' }).a, 'if: ${{ !cancelled() }} v', 'non-placeholder brace text is content');
+});
+
+test('build stops before touching dist/ when the Concord2 case study would exceed its figure cap', () => {
+  const dir = siteCopy('c2-cap');
+  const p = path.join(dir, 'src', 'work', 'concord2.json');
+  const s = JSON.parse(readFileSync(p, 'utf8'));
+  s.sections.find((x) => x.id === 'result').blocks.push({ type: 'p', runs: ['Again: {{concordMetric}}'] });
+  writeFileSync(p, JSON.stringify(s, null, 2));
+  plantDist(dir);
+  const r = build(dir);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /appears 3 times in work\/concord2\/index\.html; allowed 1 to 2/);
+  assert.match(r.stderr, /stopped before writing anything/);
+  assert.ok(distKept(dir), 'the previous dist/ must survive an over-cap case study');
+});

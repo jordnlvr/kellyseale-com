@@ -17,7 +17,7 @@ import { loadLocalPolicy, scanText, formatHits, unlistedPdfFiles } from './polic
 import { verifyApprovedPdf } from './lib/approved-pdf.mjs';
 import { resolveAsset, resolveApprovedPdf, resolveMedia } from './lib/asset-paths.mjs';
 import { verifyReceipt } from './lib/prepublish-receipt.mjs';
-import { concordAdoption, concordFigure, countFigure, figureProblems } from './lib/metric.mjs';
+import { concordAdoption, concordFigure, countFigure, figureProblems, FIGURE_LIMITS } from './lib/metric.mjs';
 import { parseSpec, renderCaseStudy } from './lib/case-study.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -242,6 +242,13 @@ try {
   caseStudies = CASES.map(({ slug, vars }) => {
     const cs = renderCaseStudy(parseSpec(read(`work/${slug}.json`), vars), { template: read('work/case-study.html'), siteUrl: site.url, author: person.name, validAssets: caseAssets, validMedia: caseMedia });
     if (cs.mdHref !== `/work/${slug}.md`) throw new Error(`case study slug must be "${slug}" to match its dist/ paths (got ${JSON.stringify(cs.mdHref)})`);
+    // Figure caps for this page and its Markdown, checked here so an over-cap spec stops before dist/ is removed.
+    // The full-dist/ cap check below still runs on every written file.
+    const fig = concordFigure(ep.metric);
+    for (const [rel, body] of [[`work/${slug}/index.html`, cs.html], [`work/${slug}.md`, cs.md]]) {
+      const n = countFigure(body, fig), { min = 0, max = 0 } = FIGURE_LIMITS[rel] || {};
+      if (n > max || n < min) throw new Error(`the Concord2 download figure ${fig} appears ${n} times in ${rel}; allowed ${min} to ${max}`);
+    }
     return { slug, ...cs };
   });
   try { workCss = read('work/work.css'); } catch (e) { throw new Error(`src/work/work.css is missing or unreadable (${e.code || e.message})`); }

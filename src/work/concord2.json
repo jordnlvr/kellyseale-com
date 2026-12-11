@@ -9,7 +9,7 @@
     ["Concord2 Terminal puts a real terminal inside Mendix Studio Pro, so the AI coding agent a builder already trusts can work directly on the live Mendix project instead of in a separate chat tab. I co-built it with Ricardo Perdigao in the AIDA CoE team at Mendix (Siemens), and it ships as a public extension on the Mendix Marketplace (component 201111)."],
     ["{{concordMetric}} Below: the problem it solves, how it is built, the safety boundaries, and a voiced walkthrough."]
   ],
-  "badges": ["Mendix Marketplace · component 201111", "Concord v8.1", "6 CLI engines + 4 desktop apps", "29 Mendix skills", "Employer work · Mendix (Siemens)"],
+  "badges": ["Marketplace #201111", "Concord v8.1", "6 CLIs + 4 desktop apps", "29 Mendix skills"],
   "links": [
     { "label": "Concord2 on the Mendix Marketplace", "href": "https://marketplace.mendix.com/link/component/201111" }
   ],
@@ -65,7 +65,7 @@
               { "name": "Open Mendix model", "detail": "Domain models, pages, logic and security, reviewed in Studio Pro before commit" }
             ] }
           ],
-          "connectors": ["Terminal + desktop", "Studio Pro + optional MCP"]
+          "connectors": ["Requests", "IDE actions"]
         },
         { "type": "p", "runs": ["Keeping those three roles separate means swapping assistants does not change how Studio Pro validates or stores the app."] }
       ]

@@ -795,14 +795,17 @@ let lastDeckIndex;
     await btn.scrollIntoViewIfNeeded();
     if (w <= 430) await btn.tap(); else await btn.click();
     await page.waitForSelector('.cs-demo-frame video', { timeout: 3000 }).catch(() => {});
-    await page.waitForTimeout(400);
+    // Real playback, not just markup: media time must advance past 0.25s and the captions track must load its cues.
+    await page.waitForFunction(() => { const vid = document.querySelector('.cs-demo-frame video'); return vid && vid.currentTime > 0.25 && vid.textTracks[0]?.cues?.length > 0; }, null, { timeout: 8000 }).catch(() => {});
     const v = await page.evaluate(() => {
       const vid = document.querySelector('.cs-demo-frame video');
       return vid ? { source: vid.querySelector('source')?.getAttribute('src'), track: vid.querySelector('track')?.getAttribute('src'), kind: vid.querySelector('track')?.kind, srclang: vid.querySelector('track')?.srclang,
-        controls: vid.controls, focused: document.activeElement === vid, label: vid.getAttribute('aria-label'), button: !!document.querySelector('[data-cs-play]') } : null;
+        controls: vid.controls, focused: document.activeElement === vid, label: vid.getAttribute('aria-label'), button: !!document.querySelector('[data-cs-play]'),
+        time: vid.currentTime, paused: vid.paused, error: vid.error ? vid.error.code : null, cues: vid.textTracks[0]?.cues?.length || 0, duration: Math.round(vid.duration) } : null;
     });
     await page.evaluate(() => document.querySelector('.cs-demo-frame video')?.pause());
-    if (before || !v || v.source !== '/assets/concord2-tour.mp4' || v.track !== '/assets/concord2-tour.vtt' || v.kind !== 'captions' || v.srclang !== 'en' || !v.controls || !v.focused || v.button || !/walkthrough, with audio and English captions$/.test(v.label || '') || !media.includes('/assets/concord2-tour.mp4'))
+    if (before || !v || v.source !== '/assets/concord2-tour.mp4' || v.track !== '/assets/concord2-tour.vtt' || v.kind !== 'captions' || v.srclang !== 'en' || !v.controls || !v.focused || v.button || !/walkthrough, with audio and English captions$/.test(v.label || '') || !(v.time > 0.25) || v.error !== null || !(v.cues > 0) || v.duration !== 131
+      || !media.includes('/assets/concord2-tour.mp4') || !media.includes('/assets/concord2-tour.vtt'))
       issues.push(`${where}: click-to-play failed ${JSON.stringify({ before, v, media })}`);
     if (errs.filter((e) => !/play\(\)|NotAllowedError|AbortError/.test(e)).length) issues.push(`${where}: errors ${JSON.stringify(errs)}`);
     C2.interactions[`${w}-${theme}`] = { requestsBeforePlay: before, afterPlay: [...new Set(media)], video: v };
