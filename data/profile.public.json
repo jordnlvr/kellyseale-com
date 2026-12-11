@@ -16,7 +16,7 @@
       {
         "value": "{crl.total} runs",
         "label": "in my agent run ledger",
-        "note": "{crl.fastPctShort} done under {crl.underShort}, {crl.slowPctShort} at {crl.overShort} or more.",
+        "note": "{crl.fastPctShort} done {crl.underShortLabel}, {crl.slowPctShort} at {crl.overShortLabel}.",
         "href": "/notes/crew-run-length/"
       },
       {
@@ -157,7 +157,7 @@
         {
           "slug": "crew-run-length",
           "figure": "{crl.total}",
-          "figureNote": "recorded agent runs: {crl.fastPct} done under {crl.under}, {crl.slowPct} at {crl.over} or more ({crl.slowRatio})",
+          "figureNote": "recorded agent runs: {crl.fastPct} done {crl.underLabel}, {crl.slowPct} at {crl.overLabel} ({crl.slowRatio})",
           "summary": "The longer a run went, the less often it finished. Build work now runs in slices under an opt-in {crl.budget} soft budget, and a run that hits it writes a progress.json handoff for the next one."
         }
       ],

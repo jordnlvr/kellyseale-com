@@ -11,7 +11,7 @@
     "thesis": "AI is changing what one person can build, and that will change the software the world runs on. I want to be one of the people who takes it there: agents that do real work, products people depend on, and the systems around them. I have been building software since 1994. This is the change I want my hands on.",
     "stats": [
       { "value": "{cpr.pct} fail", "label": "cross-provider review verdicts", "note": "{cpr.ratio} reviews on done runs.", "href": "/notes/cross-provider-review/" },
-      { "value": "{crl.total} runs", "label": "in my agent run ledger", "note": "{crl.fastPctShort} done under {crl.underShort}, {crl.slowPctShort} at {crl.overShort} or more.", "href": "/notes/crew-run-length/" },
+      { "value": "{crl.total} runs", "label": "in my agent run ledger", "note": "{crl.fastPctShort} done {crl.underShortLabel}, {crl.slowPctShort} at {crl.overShortLabel}.", "href": "/notes/crew-run-length/" },
       { "value": "{figure}+", "label": "Concord2 downloads", "note": "Mendix reported, {monthYear}.", "href": "#concord2" }
     ],
     "heroProofLink": { "label": "Read the {cpr.pct} review note", "href": "/notes/cross-provider-review/" },
@@ -51,7 +51,7 @@
       "trace": { "label": "Open the {trace.spans} build trace", "href": "/lab/build-trace/" },
       "cards": [
         { "slug": "cross-provider-review", "figure": "{cpr.pct}", "figureNote": "{cpr.ratio} cross-provider review verdicts on runs marked done ({cpr.runs}) came back FAIL", "summary": "Close to half of the reviews a different model family ran on work recorded as done came back FAIL. One real catch: with noopener, window.open returns null even when the tab opens, so the palette's fallback also navigated the current page. Commit {cpr.commit} fixed it." },
-        { "slug": "crew-run-length", "figure": "{crl.total}", "figureNote": "recorded agent runs: {crl.fastPct} done under {crl.under}, {crl.slowPct} at {crl.over} or more ({crl.slowRatio})", "summary": "The longer a run went, the less often it finished. Build work now runs in slices under an opt-in {crl.budget} soft budget, and a run that hits it writes a progress.json handoff for the next one." }
+        { "slug": "crew-run-length", "figure": "{crl.total}", "figureNote": "recorded agent runs: {crl.fastPct} done {crl.underLabel}, {crl.slowPct} at {crl.overLabel} ({crl.slowRatio})", "summary": "The longer a run went, the less often it finished. Build work now runs in slices under an opt-in {crl.budget} soft budget, and a run that hits it writes a progress.json handoff for the next one." }
       ],
       "toolsLabel": "Open-source harnesses built from these findings",
       "tools": [

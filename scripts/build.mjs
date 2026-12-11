@@ -19,7 +19,7 @@ import { resolveAsset, resolveApprovedPdf, resolveMedia } from './lib/asset-path
 import { verifyReceipt } from './lib/prepublish-receipt.mjs';
 import { concordAdoption, concordFigure, countFigure, figureProblems, FIGURE_LIMITS } from './lib/metric.mjs';
 import { parseSpec, renderCaseStudy } from './lib/case-study.mjs';
-import { deriveClaims, fillClaims } from './lib/claims.mjs';
+import { deriveClaims, fillSiteClaims } from './lib/claims.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
@@ -113,23 +113,13 @@ const toYear = eras[eras.length - 1].to;
 // ---------- claims gate: every measured figure in the hero, #notes, spinouts, contact and commercial copy ----------
 // Copy carries {ns.key} placeholders; scripts/lib/claims.mjs derives each phrase (number, unit, denominator) from the
 // field-note specs, the build ledger and the case-study specs, cross-checked against itself. A typed number, a swapped
-// ratio or an unknown key stops the build here, before dist/ is touched.
+// ratio, a claim from another source, a malformed placeholder or an unknown key stops the build here, before dist/ is touched.
 try {
   const spec = (p) => JSON.parse(read(p));
   const claims = deriveClaims({ crossProviderReview: spec('notes/cross-provider-review.json'), crewRunLength: spec('notes/crew-run-length.json'), buildTrace: spec('lab/build-trace.json'),
     lathe: spec('work/lathe.json'), lintel: spec('work/lintel.json'), leaguemanage: spec('work/leaguemanage.json'), sinceYear: person.sinceYear, toYear });
-  const fillIn = (o, keys, where) => { for (const k of keys) if (o[k] !== undefined) o[k] = fillClaims(o[k], claims, `${where}.${k}`); };
-  site.stats.forEach((st, i) => fillIn(st, ['value', 'label', 'note'], `site.stats[${i}]`));
-  if (site.heroProofLink) fillIn(site.heroProofLink, ['label'], 'site.heroProofLink');
-  fillIn(site.bio, ['short', 'full', 'aside'], 'site.bio');
-  fillIn(site.notes, ['title', 'note', 'toolsLabel'], 'site.notes');
-  fillIn(site.notes.trace, ['label'], 'site.notes.trace');
-  site.notes.cards.forEach((c, i) => fillIn(c, ['figure', 'figureNote', 'summary'], `site.notes.cards[${i}]`));
-  fillIn(site.spinouts, ['title'], 'site.spinouts');
-  site.spinouts.items.forEach((s, i) => { fillIn(s, ['name', 'body'], `site.spinouts.items[${i}]`); s.tags = s.tags.map((tg, j) => fillClaims(tg, claims, `site.spinouts.items[${i}].tags[${j}]`)); });
-  fillIn(site.contact, ['lead'], 'site.contact');
-  site.contact.topics.forEach((tp, i) => fillIn(tp, ['title', 'body'], `site.contact.topics[${i}]`));
-  commercial.forEach((c) => fillIn(c, ['summary', 'intro'], `commercial.${c.id}`));
+  // Each field may only quote the namespace of the one source it links (see fillSiteClaims); malformed or unresolved braces fail.
+  fillSiteClaims({ site, commercial }, claims);
 } catch (e) { console.error(`build: ${e.message}`); console.error('build: stopped before writing anything.'); process.exit(1); }
 
 // The voiced tour (if any): played in place on click, with the spotlight image as its poster. Nothing loads before the click.

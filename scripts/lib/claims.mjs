@@ -51,11 +51,12 @@ export function deriveClaims(src) {
   const total = all.reduce((n, r) => n + int((/ of ([\d,]+) runs$/.exec(r.detail || '') || [])[1] || NaN), 0);
   if (!Number.isFinite(total) || !crlText.includes(`${grouped(total)} runs`)) throw new Error(`claims: crew-run-length buckets sum to ${total}, which the lead never states`);
   const fast = row(crl, /^Under \d+ minutes$/, 'crew-run-length'), slow = row(crl, /^\d+ minutes or more$/, 'crew-run-length');
+  // Full cutoff wording, so copy can never drop the "or more" from the >= bucket or the "under" from the < bucket.
   const under = /^Under (\d+) minutes$/.exec(fast.label)[1], over = /^(\d+) minutes or more$/.exec(slow.label)[1];
   const short = (v) => (Number.isInteger(v) ? `${v}%` : pct(v));
   Object.assign(c, {
     'crl.total': grouped(total), 'crl.fastPct': pct(fast.value), 'crl.fastPctShort': short(fast.value), 'crl.slowPct': pct(slow.value), 'crl.slowPctShort': short(slow.value),
-    'crl.under': `${under} minutes`, 'crl.underShort': `${under}m`, 'crl.over': `${over} minutes`, 'crl.overShort': `${over}m`, 'crl.slowRatio': slow.ratio,
+    'crl.underLabel': `under ${under} minutes`, 'crl.underShortLabel': `under ${under}m`, 'crl.overLabel': `${over} minutes or more`, 'crl.overShortLabel': `${over}m or more`, 'crl.slowRatio': slow.ratio,
     'crl.budget': `${one(crlText, /soft budget, (\d+) minutes/, 'crew-run-length')}-minute`,
   });
 
@@ -79,15 +80,81 @@ export function deriveClaims(src) {
   return c;
 }
 
-const PLACEHOLDER = /\{([a-z]+\.[A-Za-z]+)\}/g;
-/** Fill {ns.key} claims. Throws on an unknown key, or on a literal number outside a placeholder ({figure}-style build values excepted). */
-export function fillClaims(text, claims, where) {
-  if (typeof text !== 'string') throw new Error(`claims: ${where} must be a string`);
-  const bare = text.replace(/\{[\w.]+\}/g, '');
+/**
+ * Fill {ns.key} claims in one copy field.
+ *   ns:    the claim namespaces this field may use (default none). A claim from any other namespace fails.
+ *   allow: bare build-time placeholders passed through verbatim for a later step (only the Concord2 meter: figure, monthYear).
+ * Every other brace fails: a malformed or unresolved placeholder ("{cpr.bad_key}", "{ cpr.pct }", "{cpr.}"), an unknown
+ * key, or a stray "{" or "}". Then any literal number left outside a placeholder fails.
+ */
+export function fillClaims(text, claims, where, { ns = [], allow = [] } = {}) {
+  if (typeof text !== 'string' || text.includes('\u0000')) throw new Error(`claims: ${where} must be a plain string`);
+  const out = text.replace(/\{([^{}]*)\}/g, (m, body) => {
+    if (allow.includes(body)) return m;
+    const k = /^([a-z]+)\.([A-Za-z]+)$/.exec(body);
+    if (!k) throw new Error(`claims: ${where} has a malformed placeholder ${m}`);
+    if (!ns.includes(k[1])) throw new Error(`claims: ${where} may not use ${m}; allowed namespaces: ${ns.length ? ns.join(', ') : 'none'}`);
+    if (!Object.hasOwn(claims, body)) throw new Error(`claims: ${where} uses unknown claim ${m}`);
+    return `\u0000${body}\u0000`;
+  });
+  if (/[{}]/.test(out.replace(new RegExp(`\\{(${allow.map((a) => a.replace(/\W/g, '')).join('|') || '(?!)'})\\}`, 'g'), ''))) throw new Error(`claims: ${where} has an unbalanced or unresolved brace`);
+  const bare = out.replace(/\u0000[^\u0000]*\u0000/g, '').replace(/\{\w+\}/g, '');
   const stray = bare.match(/(?<![\p{L}\d])\d[\d,.]*/gu);
   if (stray) throw new Error(`claims: ${where} types the figure ${JSON.stringify(stray[0])} by hand; use a {ns.key} claim derived from its source`);
-  return text.replace(PLACEHOLDER, (m, k) => {
-    if (!(k in claims)) throw new Error(`claims: ${where} uses unknown claim ${m}`);
-    return claims[k];
+  return out.replace(/\u0000([^\u0000]*)\u0000/g, (m, body) => claims[body]);
+}
+
+// Which claim namespace each source binds to, and which home-page href proves it.
+export const NOTE_NS = { 'cross-provider-review': 'cpr', 'crew-run-length': 'crl' };
+export const CASE_NS = { lathe: 'lathe', lintel: 'lintel' };
+export const COMMERCIAL_NS = { 'league-manage': 'lm' };
+export const TRACE_HREF = '/lab/build-trace/';
+const noteNs = (href, where) => {
+  const slug = (/^\/notes\/([a-z0-9-]+)\/$/.exec(href || '') || [])[1];
+  if (!slug || !NOTE_NS[slug]) throw new Error(`claims: ${where} links ${JSON.stringify(href)}, which is not a field note with claims`);
+  return NOTE_NS[slug];
+};
+const mustUse = (text, ns, where) => { if (!new RegExp(`\\{${ns}\\.`).test(text)) throw new Error(`claims: ${where} links its source but quotes none of its {${ns}.*} claims`); };
+
+/**
+ * Fill every claim-bearing field of the home-page copy in place, each bound to the one source its link points at:
+ * a meter or the proof link to its field note's namespace (the Concord2 meter takes no claims, only {figure}/{monthYear}),
+ * a #notes card to its slug, the trace button to the build ledger, a spinout to its case study, the bio to career, the
+ * contact topics to the run-length note, and LeagueManage to its case study. Titles and labels take no claims.
+ */
+export function fillSiteClaims({ site, commercial = [] }, claims) {
+  const fill = (o, keys, where, opts) => { for (const k of keys) if (o[k] !== undefined) o[k] = fillClaims(o[k], claims, `${where}.${k}`, opts); };
+  site.stats.forEach((st, i) => {
+    const w = `site.stats[${i}]`;
+    if (st.href === '#concord2') return fill(st, ['value', 'label', 'note'], w, { allow: ['figure', 'monthYear'] });
+    if (!/^\/notes\//.test(st.href)) return fill(st, ['value', 'label', 'note'], w);
+    const ns = noteNs(st.href, w);
+    mustUse(`${st.value} ${st.note || ''}`, ns, w);
+    fill(st, ['value', 'label', 'note'], w, { ns: [ns] });
   });
+  if (site.heroProofLink) {
+    const ns = noteNs(site.heroProofLink.href, 'site.heroProofLink');
+    fill(site.heroProofLink, ['label'], 'site.heroProofLink', { ns: [ns] });
+  }
+  fill(site.bio, ['short', 'full', 'aside'], 'site.bio', { ns: ['career'] });
+  fill(site.notes, ['title', 'note', 'toolsLabel'], 'site.notes');
+  if (site.notes.trace.href !== TRACE_HREF) throw new Error(`claims: site.notes.trace must link ${TRACE_HREF} to quote {trace.*}, got ${JSON.stringify(site.notes.trace.href)}`);
+  fill(site.notes.trace, ['label'], 'site.notes.trace', { ns: ['trace'] });
+  site.notes.cards.forEach((c, i) => {
+    const w = `site.notes.cards[${i}]`, ns = noteNs(`/notes/${c.slug}/`, w);
+    mustUse(c.figure, ns, `${w}.figure`);
+    fill(c, ['figure', 'figureNote', 'summary'], w, { ns: [ns] });
+  });
+  fill(site.spinouts, ['title'], 'site.spinouts');
+  site.spinouts.items.forEach((s, i) => {
+    const w = `site.spinouts.items[${i}]`;
+    const slugs = s.links.map((k) => (/^\/work\/([a-z0-9-]+)\/$/.exec(k.url) || [])[1]).filter(Boolean);
+    if (slugs.length !== 1 || !CASE_NS[slugs[0]]) throw new Error(`claims: ${w} must link exactly one case study with claims, got ${JSON.stringify(slugs)}`);
+    fill(s, ['name'], w);
+    fill(s, ['body'], w, { ns: [CASE_NS[slugs[0]]] });
+    s.tags = s.tags.map((tg, j) => fillClaims(tg, claims, `${w}.tags[${j}]`));
+  });
+  fill(site.contact, ['lead'], 'site.contact');
+  site.contact.topics.forEach((tp, i) => { fill(tp, ['title'], `site.contact.topics[${i}]`); fill(tp, ['body'], `site.contact.topics[${i}]`, { ns: ['crl'] }); });
+  commercial.forEach((c) => fill(c, ['summary', 'intro'], `commercial.${c.id}`, { ns: COMMERCIAL_NS[c.id] ? [COMMERCIAL_NS[c.id]] : [] }));
 }
