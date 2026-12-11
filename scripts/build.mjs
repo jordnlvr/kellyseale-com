@@ -18,6 +18,7 @@ import { verifyApprovedPdf } from './lib/approved-pdf.mjs';
 import { resolveAsset, resolveApprovedPdf, resolveMedia } from './lib/asset-paths.mjs';
 import { verifyReceipt } from './lib/prepublish-receipt.mjs';
 import { concordAdoption, concordFigure, countFigure, figureProblems } from './lib/metric.mjs';
+import { renderCaseStudy } from './lib/case-study.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
@@ -226,6 +227,20 @@ const safeJson = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
 
 const appData = { from: fromYear, to: toYear, palettes: PALETTES, systems: systems.map(deckView), milestones, eras };
 
+// ---------- case study (/work/merge-gates/ + /work/merge-gates.md) ----------
+// One strictly validated JSON spec renders both the page and its Markdown view (no Markdown parser), so they cannot drift.
+// Images must be proof screenshots that already passed resolveAsset above and ship to dist/.
+// The spec's slug must name the paths written below, and work.css is read here, so a wrong slug or a missing or
+// unreadable stylesheet stops the build before the existing dist/ is removed.
+const caseAssets = new Set([...commercial, ...projects].filter((p) => p.proof).map((p) => `/${p.proof.src}`));
+const CASE_SLUG = 'merge-gates';
+let caseStudy, workCss;
+try {
+  caseStudy = renderCaseStudy(JSON.parse(read('work/merge-gates.json')), { template: read('work/case-study.html'), siteUrl: site.url, author: person.name, validAssets: caseAssets });
+  if (caseStudy.mdHref !== `/work/${CASE_SLUG}.md`) throw new Error(`case study slug must be "${CASE_SLUG}" to match its dist/ paths (got ${JSON.stringify(caseStudy.mdHref)})`);
+  try { workCss = read('work/work.css'); } catch (e) { throw new Error(`src/work/work.css is missing or unreadable (${e.code || e.message})`); }
+} catch (e) { console.error(`build: ${e.message}`); console.error('build: stopped before writing anything.'); process.exit(1); }
+
 const values = {
   title: esc(site.title), description: esc(site.description), siteUrl: esc(site.url),
   ogAlt: esc(`kellyseale.com: ${firstSentence(site.thesis)}`),
@@ -268,10 +283,14 @@ write('themes.css', read('themes.css'));
 write('site.css', read('site.css'));
 write('app.js', `${renderSrc}\n${appSrc}`);
 write('favicon.svg', read('favicon.svg'));
+mkdirSync(path.join(DIST, 'work', CASE_SLUG), { recursive: true });
+write('work/work.css', workCss);
+write(`work/${CASE_SLUG}/index.html`, caseStudy.html);
+write(`work/${CASE_SLUG}.md`, caseStudy.md);
 write('CNAME', 'kellyseale.com\n');
 write('.nojekyll', '');
 write('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${site.url}sitemap.xml\n`);
-write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${site.url}</loc></url>\n</urlset>\n`);
+write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${site.url}</loc></url>\n  <url><loc>${site.url}work/merge-gates/</loc></url>\n</urlset>\n`);
 // Public claims ledger: every number and release on the page, with the digests the workstation check signed off.
 // verifiedAt is the newest verified fact date (benchmark run or release), so the same input always builds the same bytes.
 const claims = {
@@ -309,7 +328,7 @@ const problems = [...pdfProblems];
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = path.join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
 const files = walk(DIST);
 for (const rel of unlistedPdfFiles(DIST, files, { allowedPdfPaths })) problems.push(`unlisted PDF artifact: ${rel}`);
-const TEXT = /\.(html|css|js|json|svg|txt|xml|vtt)$|CNAME$/;
+const TEXT = /\.(html|css|js|json|md|svg|txt|xml|vtt)$|CNAME$/;
 for (const f of files.filter((f) => TEXT.test(f) && !/LICENSE-/.test(f))) {
   const rel = path.relative(DIST, f).replace(/\\/g, '/');
   const text = readFileSync(f, 'utf8');
@@ -366,6 +385,7 @@ if (problems.length) {
 console.log(`build: dist/ ready · ${files.length} files · ${systems.length} deck systems · ${commercial.length} commercial · ${projects.length} MIT tools`);
 console.log('build: prepublish receipt PASS · profile and PDF SHA-256 match the workstation zero-hit check');
 console.log(`build: policy gate PASS (0 hits) · Concord2 figure ${figure} in the hero meter, the hero console and the work card only (max 3 in HTML) · zero third-party URLs`);
+console.log(`build: case study PASS · ${caseStudy.mdHref.replace(/\.md$/, '/')} (${caseStudy.words} words) + ${caseStudy.mdHref} from one validated spec`);
 console.log(`build: proof.json PASS · parses, 0 policy hits · ${commercial.length} commercial · ${projects.length} flagships · verifiedAt ${claims.verifiedAt}`);
 if (resumePdf) console.log(`build: approved PDF PASS · ${resumePdf.path} · sha256 ${resumePdf.sha256} · ${resumePdf.pages} page · both extractors · 0 unlisted PDFs`);
 console.log(`build: assets PASS · ${[...assets.fonts, assets.og, assets.rig, ...(assets.portrait ? [assets.portrait] : []), ...assets.proofs, ...assets.media, ...(assets.pdf ? [assets.pdf] : [])].length} files size-capped before read and signature-checked before dist/ · CSS/JS shipped unmodified · node --check PASS`);

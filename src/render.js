@@ -128,7 +128,8 @@ var KSR = (function () {
   /* Below-the-fold cards. */
   function toolCard(s) {
     var links = ext(s.repo, ico('i-gh') + 'GitHub' + ico('i-ext', 'i-out'), 'tlink') +
-      (s.live ? ext(s.live.url, esc(s.live.label) + ico('i-ext', 'i-out'), 'tlink') : '');
+      (s.live ? ext(s.live.url, esc(s.live.label) + ico('i-ext', 'i-out'), 'tlink') : '') +
+      (s.name === 'ui-gate' || s.name === 'pr-proof-gate' ? '<a class="tlink" href="/work/merge-gates/">Case study</a>' : '');
     var plugins = s.plugins ? '<ul class="tool-plugins" aria-label="Plugins">' + s.checks.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>' : '';
     // A real report screenshot, framed and linked to the repo. Eager, so a gate never flags a lazy image.
     var proof = s.proof ? '<a class="tool-proof" href="' + esc(s.repo) + '" target="_blank" rel="noopener">' +

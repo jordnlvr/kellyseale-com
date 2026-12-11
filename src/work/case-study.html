@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en" data-palette="champagne" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} · Case study · Kelly Seale</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{url}}">
+<link rel="alternate" type="text/markdown" href="{{mdHref}}" title="Markdown version">
+<meta name="author" content="{{author}}">
+<meta name="theme-color" content="#111111">
+<meta name="color-scheme" content="dark light">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="kellyseale.com">
+<meta property="og:url" content="{{url}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:image" content="{{siteUrl}}assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="article:published_time" content="{{datePublished}}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/assets/fonts/public-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/newsreader-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/public-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  // Same palette and mode as the home page (URL param, then saved choice, then champagne + dark), set before first paint.
+  (function () {
+    var d = document.documentElement, p = null, t = null;
+    var palettes = ['champagne', 'ember', 'safety', 'lime', 'mint'], themes = ['dark', 'light'];
+    try { var q = new URLSearchParams(location.search); p = q.get('palette'); t = q.get('theme'); } catch (e) { /* old browser */ }
+    try {
+      if (palettes.indexOf(p) === -1) p = localStorage.getItem('ks-palette');
+      if (themes.indexOf(t) === -1) t = localStorage.getItem('ks-theme');
+    } catch (e) { /* storage blocked */ }
+    if (palettes.indexOf(p) !== -1) d.setAttribute('data-palette', p);
+    if (themes.indexOf(t) !== -1) d.setAttribute('data-theme', t);
+  })();
+</script>
+<link rel="stylesheet" href="/themes.css">
+<link rel="stylesheet" href="/work/work.css">
+<script type="application/ld+json">{{jsonld}}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="cs-bar">
+  <div class="cs-wrap cs-bar-in">
+    <a class="cs-home" href="/#{{anchor}}"><svg class="cs-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> kellyseale.com</a>
+    <div class="cs-bar-r">
+      <a class="cs-md" href="{{mdHref}}">View as Markdown</a>
+      <button class="cs-mode" type="button" data-mode>Switch to light</button>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <article class="cs-wrap cs">
+    <header class="cs-head">
+      <p class="cs-eyebrow">{{eyebrow}}</p>
+      <h1>{{title}}</h1>
+      <div class="cs-lead">{{lead}}</div>
+      <div class="cs-meta">{{badges}}</div>
+      <p class="cs-links">{{links}}</p>
+    </header>
+    <div class="cs-body">
+      <nav class="cs-toc" aria-label="On this page">
+        <p class="cs-toc-k">On this page</p>
+        <ol>{{toc}}</ol>
+      </nav>
+      <div class="cs-text">
+{{sections}}
+      </div>
+    </div>
+  </article>
+</main>
+<footer class="cs-foot">
+  <div class="cs-wrap"><p>Kelly Seale · <a href="/">kellyseale.com</a> · <a href="{{mdHref}}">Markdown version of this page</a></p></div>
+</footer>
+<p class="sr-only" id="cs-status" role="status" aria-live="polite"></p>
+<script>
+  // Light/dark toggle, saved under the same key as the home page.
+  (function () {
+    var d = document.documentElement, b = document.querySelector('[data-mode]');
+    function sync() { var light = d.getAttribute('data-theme') === 'light'; b.textContent = light ? 'Switch to dark' : 'Switch to light'; }
+    b.addEventListener('click', function () {
+      var next = d.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      d.setAttribute('data-theme', next);
+      try { localStorage.setItem('ks-theme', next); } catch (e) { /* storage blocked */ }
+      sync();
+    });
+    new MutationObserver(sync).observe(d, { attributes: true, attributeFilter: ['data-theme'] });
+    sync();
+  })();
+  // Copy buttons: copy the exact text of the code block, announce it in #cs-status, show Copied on the button briefly.
+  // The clipboard API needs a secure context; anything else (or a refusal) falls back to a hidden textarea.
+  (function () {
+    var status = document.getElementById('cs-status');
+    document.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-cs-copy]'); if (!b) return;
+      var code = document.getElementById(b.getAttribute('data-cs-copy')); if (!code) return;
+      var text = code.textContent, label = document.getElementById(b.getAttribute('aria-describedby')), settled = false;
+      var done = function (ok) {
+        if (settled) return; settled = true;
+        status.textContent = ok ? 'Copied: ' + (label ? label.textContent : 'command') : 'Copy failed. Select the text and copy it by hand.';
+        b.textContent = ok ? 'Copied' : 'Copy failed'; b.classList.toggle('is-done', ok);
+        clearTimeout(b._t); b._t = setTimeout(function () { b.textContent = 'Copy'; b.classList.remove('is-done'); }, 1600);
+      };
+      // Selecting the textarea moves focus, so put it back where it was when the fallback ran. That is the button on a
+      // direct fallback, or wherever the user has tabbed to by the time a slow clipboard refusal lands; never yank it back to b.
+      var fallback = function () {
+        var prev = document.activeElement;
+        var ta = document.createElement('textarea'), ok = false; ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        ta.remove();
+        if (prev && prev !== document.body && prev.isConnected && typeof prev.focus === 'function') prev.focus({ preventScroll: true });
+        done(ok);
+      };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+      else fallback();
+    });
+  })();
+</script>
+</body>
+</html>

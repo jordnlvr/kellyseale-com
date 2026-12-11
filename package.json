@@ -9,7 +9,7 @@
     "sync": "node scripts/sync-facts.mjs",
     "og": "node scripts/render-og.mjs",
     "build": "node scripts/build.mjs",
-    "gate": "npx --yes ui-gate@0.2.1 --serve dist --fail-on-warn --wait-ms 600",
+    "gate": "npx --yes ui-gate@0.2.1 --serve dist --config ui-gate.json --fail-on-warn --wait-ms 600",
     "verify": "node scripts/verify-prod.mjs"
   }
 }

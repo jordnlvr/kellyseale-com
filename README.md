@@ -50,6 +50,10 @@ uv run --no-project --with pypdf==7.3.1 python scripts/lib/scrub-pdf.py <new-bri
 
 The scrub drops the Info dictionary, XMP, attachments and document actions, writes no file ID, and gives the same bytes for the same input. The author's workstation wraps the whole chain (resume export, scrub, pin, sync, tests, build, both browser gates) in one command.
 
+### Case study: `/work/merge-gates/`
+
+`src/work/merge-gates.json` is a strictly structured spec (sections of `p`, `list`, `code`, `architecture`, `evidence` and `callout` blocks, with inline `strong`, `em`, `code` and `link` runs). `scripts/lib/case-study.mjs` validates it fail-closed (unknown keys, empty strings, unsafe URLs, images outside the validated proof screenshots) and renders both `/work/merge-gates/` (through `src/work/case-study.html` and `src/work/work.css`) and the plain Markdown view `/work/merge-gates.md` from the same object, so the two cannot drift. There is no Markdown parser. `node --test scripts/test-case-study.mjs` (also in CI) covers the validator, escaping, Markdown output, content parity and the build integration.
+
 ### Adding writing
 
 `writing` is empty, so the section and its nav link don't render. Add entries to `data/site-copy.json` (`title`, `url`, `date` as `YYYY-MM-DD`, optional `summary`) and both appear.
@@ -95,8 +99,9 @@ node scripts/sync-facts.mjs --manifest <path> --resume <path> --snapshot-year 20
 node scripts/test-policy.mjs                  # policy and PDF negative fixtures
 node scripts/render-og.mjs                    # redraw the social card (needs Playwright)
 node scripts/build.mjs                        # build dist/, policy gate, approved PDF check
-npx ui-gate --serve dist --config ui-gate.json --fail-on-warn   # 5 palettes x 4 views
-node scripts/verify-prod.mjs                  # 7 widths x 2 modes x 5 palettes, every console screen, interactions
+node --test scripts/test-case-study.mjs       # case-study validator, escaping, Markdown parity, build integration
+npm run gate                                  # ui-gate: / and /work/merge-gates/ x 5 palettes x 4 views (40), fail on warn
+node scripts/verify-prod.mjs                  # 7 widths x 2 modes x 5 palettes on / and /work/merge-gates/, every console screen, interactions
 ```
 
 The Playwright scripts use a local `playwright` install (`npm i --no-save playwright && npx playwright install chromium`) or `PLAYWRIGHT_CORE_PATH`. `PLAYWRIGHT_CHROMIUM_EXECUTABLE` points them at a specific Chromium build.
@@ -105,9 +110,9 @@ The Playwright scripts use a local `playwright` install (`npm i --no-save playwr
 
 `.github/workflows/deploy.yml` runs on every push to `main`. It:
 
-1. installs the two PDF parsers and runs `scripts/test-policy.mjs`;
+1. installs the two PDF parsers and runs `scripts/test-policy.mjs` and `node --test scripts/test-case-study.mjs`;
 2. builds `dist/` and runs the policy gate and the approved PDF check;
-3. runs ui-gate on all 5 palettes (`ui-gate.json`), desktop and mobile, light and dark, and fails on any warning;
+3. runs ui-gate on all 5 palettes for `/` and `/work/merge-gates/` (`ui-gate.json`, 40 views), desktop and mobile, light and dark, and fails on any warning;
 4. publishes with `actions/upload-pages-artifact` and `actions/deploy-pages`.
 
 Pull requests run the same build and gate, but they don't deploy.
