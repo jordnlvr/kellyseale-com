@@ -161,6 +161,26 @@
       "path": "/work/lathe/?palette=mint"
     },
     {
+      "name": "work-lintel-champagne",
+      "path": "/work/lintel/?palette=champagne"
+    },
+    {
+      "name": "work-lintel-ember",
+      "path": "/work/lintel/?palette=ember"
+    },
+    {
+      "name": "work-lintel-safety",
+      "path": "/work/lintel/?palette=safety"
+    },
+    {
+      "name": "work-lintel-lime",
+      "path": "/work/lintel/?palette=lime"
+    },
+    {
+      "name": "work-lintel-mint",
+      "path": "/work/lintel/?palette=mint"
+    },
+    {
       "name": "kit-lathe-home",
       "path": "/kits/lathe/"
     },

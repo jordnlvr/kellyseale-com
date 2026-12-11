@@ -126,7 +126,9 @@ function block(b, where, ctx) {
     case 'callout': keys(b, where, ['type', 'title', 'runs']); text(b.title, `${where}.title`); runs(b.runs, `${where}.runs`); break;
     case 'video':
       // Click-to-play: only the poster loads with the page; the MP4 and captions are fetched on Play.
-      keys(b, where, ['type', 'label', 'caption', 'poster', 'posterW', 'posterH', 'posterAlt', 'src', 'captions', 'seconds']);
+      // silent: true marks a video without an audio track, so the player never promises audio it does not have.
+      keys(b, where, ['type', 'label', 'caption', 'poster', 'posterW', 'posterH', 'posterAlt', 'src', 'captions', 'seconds'], ['silent']);
+      if ('silent' in b && b.silent !== true) fail(`${where}.silent`, 'must be true when present');
       for (const k of ['label', 'caption', 'posterAlt']) text(b[k], `${where}.${k}`);
       assertSafeImage(b.poster, ctx.validAssets, `${where}.poster`);
       int(b.posterW, `${where}.posterW`); int(b.posterH, `${where}.posterH`); int(b.seconds, `${where}.seconds`);
@@ -222,7 +224,7 @@ function blockHtml(b, sid, n) {
     case 'video':
       return `<figure class="cs-demo" data-cs-demo aria-labelledby="${id}-cap"><div class="cs-demo-stage"><div class="cs-demo-frame">` +
         `<img src="${esc(b.poster)}" width="${b.posterW}" height="${b.posterH}" alt="${esc(b.posterAlt)}" loading="eager" decoding="async"></div>` +
-        `<button type="button" class="cs-demo-play" data-cs-play data-src="${esc(b.src)}" data-captions="${esc(b.captions)}" data-label="${esc(b.label)}">${PLAY}<span>Play the ${esc(b.label)}</span><span class="sr-only">, ${fmtDur(b.seconds)}, with audio and English captions</span></button></div>` +
+        `<button type="button" class="cs-demo-play" data-cs-play data-src="${esc(b.src)}" data-captions="${esc(b.captions)}" data-label="${esc(b.label)}"${b.silent ? ' data-silent' : ''}>${PLAY}<span>Play the ${esc(b.label)}</span><span class="sr-only">, ${fmtDur(b.seconds)}, ${b.silent ? 'no audio, with English captions' : 'with audio and English captions'}</span></button></div>` +
         `<figcaption id="${id}-cap">${esc(b.caption)}</figcaption></figure>`;
     case 'bars':
       return `<figure class="cs-bars" aria-labelledby="${id}-cap"><ul class="cs-bars-list">${b.rows.map((r) =>

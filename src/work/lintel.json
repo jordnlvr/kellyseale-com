@@ -1,0 +1,138 @@
+{
+  "slug": "lintel",
+  "anchor": "work",
+  "eyebrow": "Case study · Windows desktop",
+  "title": "Lintel: a dynamic island for Windows that never takes your focus",
+  "description": "A native .NET 10 and WebView2 utility for Windows 11: a small dark shape at the top of the screen that shows what is playing, runs a focus timer, holds dropped files and flags failing CI. Only the island's own shape is part of the window, it morphs on a frame-rate-independent spring, and a native self-test checks focus, window region, live media and frame pacing on a real desktop.",
+  "datePublished": "2026-12-11",
+  "lead": [
+    ["Phones and Macs grew a live strip at the top of the screen for the things you glance at: what is playing, a timer, a call. Windows has nothing like it, so those things live in a tray icon, a flyout or a browser tab. ", { "strong": "Lintel" }, " is my answer: a small dark island at the top of a Windows desktop that shows the one thing that matters right now and grows when you point at it."],
+    ["It is a clean-room rebuild of a private desktop tool I use every day, generalized for anyone: no personal plumbing, no network calls unless you ask for CI status. Below: the constraints, how the shape and the window stay in lockstep, what the native tests caught, and an 18-second demo rendered frame by frame at 60 fps."]
+  ],
+  "badges": ["Lintel 0.1.0", "MIT", ".NET 10 + WebView2", "15 core + 56 host tests", "Native self-test on a real desktop"],
+  "links": [
+    { "label": "Watch the 60 fps demo", "href": "/work/lintel/#see-it" },
+    { "label": "See what the tests caught", "href": "/work/lintel/#caught" }
+  ],
+  "sections": [
+    {
+      "id": "constraints",
+      "title": "A top-of-screen surface has to earn its place",
+      "blocks": [
+        { "type": "p", "runs": ["Anything that sits above every other window is one bad decision away from being uninstalled. I set five constraints before writing any code:"] },
+        { "type": "list", "ordered": false, "items": [
+          [{ "strong": "Never take focus." }, " Clicking pause on the island must leave your editor, game or call focused. A utility that steals the caret once is worse than no utility."],
+          [{ "strong": "Only the island is clickable." }, " The window is bigger than the island so it can grow, but everything outside the visible shape has to fall through to whatever is underneath."],
+          [{ "strong": "Smooth on any monitor." }, " Morphs should look the same at 60 Hz and 144 Hz and must not overshoot when the machine stalls."],
+          [{ "strong": "Nothing leaves the machine by default." }, " Media comes from the Windows media controls, the shelf stores paths only, in memory. CI status is opt-in, and its token stays in an environment variable."],
+          [{ "strong": "Get out of the way." }, " Fullscreen games and presentations hide it. Two activities share the space; a third waits."]
+        ] }
+      ]
+    },
+    {
+      "id": "architecture",
+      "title": "One native window, one page, a message contract in between",
+      "blocks": [
+        { "type": "p", "runs": ["The host is a small WinForms process that owns the window and talks to Windows. The island itself is a web page in WebView2, because springs, typography and artwork are far easier to get right in CSS than in GDI. Every message between them is validated on both sides."] },
+        { "type": "architecture", "caption": "The page never sees a file path and never touches the network; the host never trusts a page message it cannot parse against a whitelist.", "connectors": ["events", "validated messages"], "columns": [
+          { "title": "Windows sources", "items": [
+            { "name": "Media session manager", "detail": "The same sessions the volume flyout shows: title, artist, artwork (center-cropped to a 128 px PNG), timeline; play, pause and skip" },
+            { "name": "File drop", "detail": "WebView2 hands over the dropped files' paths; the shelf keeps them in memory and offers drag out, copy and show in Explorer" },
+            { "name": "GitHub Actions (optional)", "detail": "Latest run per repo with ETag conditional requests and rate-limit backoff" }
+          ] },
+          { "title": "Host (.NET 10)", "items": [
+            { "name": "Island window", "detail": "Topmost, tool window, created no-activate, answers mouse activation with no-activate; region set to the island's exact rounded shape" },
+            { "name": "Protocol", "detail": "Known message types only, bounded numbers, short ids; the only link it will open is a GitHub Actions run URL" },
+            { "name": "Guard", "detail": "Hides during fullscreen apps and presentation mode, re-asserts topmost every second" }
+          ] },
+          { "title": "Page (WebView2)", "items": [
+            { "name": "core.js", "detail": "Pure state: priority, layout, timer, input cleaning and the spring, tested in Node at 30, 60 and 144 fps" },
+            { "name": "island.js", "detail": "Renders the winner, measures the expanded card and reports the shape it drew every frame" },
+            { "name": "Strict CSP", "detail": "Scripts and styles from the app folder only, images from data URLs, no network" }
+          ] }
+        ] },
+        { "type": "p", "runs": ["Priority is a small table, not a pile of conditions: a finished timer or a fresh CI failure raises a short alert; a running timer beats playing music; playing music beats the shelf; paused music sinks below it. The winner takes the island, the runner-up sits beside it in a bubble."] }
+      ]
+    },
+    {
+      "id": "lockstep",
+      "title": "Keeping the window and the shape in lockstep",
+      "blocks": [
+        { "type": "p", "runs": ["The host window is a fixed 480 by 260 px area at the top center of the monitor, transparent and black. What makes it feel native is the window region: Windows only treats the pixels inside the region as part of the window, so clicks anywhere else go to the app underneath."] },
+        { "type": "list", "ordered": true, "items": [
+          ["The page animates width, height, corner radius and position on a damped spring integrated at a fixed 1/240 s step, so a 144 Hz monitor and a 60 Hz one trace the same curve, and a long stall is clamped instead of flinging the shape."],
+          ["After drawing each frame, the page reports the rectangles it just drew (the island, and the bubble when there is one) in CSS pixels."],
+          ["The host scales them by the monitor's DPI, builds a rounded GDI region and applies it, every frame while the island moves, and once more when it settles."],
+          ["Expanded cards are laid out at their final width before the morph starts and measured, so the card grows to fit its content and text never reflows mid-animation."]
+        ] },
+        { "type": "p", "runs": ["The tradeoff is the edge: a GDI region is not anti-aliased, so the island's outline is pixel-stepped against the desktop. On a black island it is hard to see. True per-pixel alpha would mean hosting WebView2 through DirectComposition, which is the next step if the edge ever matters more than the simplicity."] }
+      ]
+    },
+    {
+      "id": "caught",
+      "title": "What the tests caught",
+      "blocks": [
+        { "type": "p", "runs": ["Browser screenshots can show that the island looks right. They cannot show what Windows does with it, so Lintel ships a native self-test that runs the real window, the real WebView2 page and the real region code on a real desktop, driven with fixture data. It, and two independent reviewers on other AI providers, found things the browser never could:"] },
+        { "type": "list", "ordered": false, "items": [
+          [{ "strong": "A test that could pass without testing anything." }, " The first live-media check asked whether the island's Pause button paused another app. When the island had not picked up that app's session at all, \"not playing\" was already true, and the check passed. It now fails unless the island first shows the other process's title as playing, and only then counts the pause."],
+          [{ "strong": "A one-pixel corner at 150% scaling." }, " A 15 px corner at 150% scaling is 22.5 device pixels. .NET rounds halves to the nearest even number, so the window region got a 22 px corner that cut half a pixel into the curve the page draws. A unit test of the DPI math caught it; the host now rounds halves away from zero."],
+          [{ "strong": "Clipped cards." }, " The first expanded cards had fixed heights, and the media and shelf footers were cut off. Heights are now measured from the content."],
+          [{ "strong": "A click that never left the test." }, " The real-click check failed: the page saw the pointer arrive but never a button press. I first blamed a system prompt that was open on the desktop. The reviewer on the other provider found the actual cause: my declaration of the Windows input structure carried 8 bytes of padding too many, so Windows rejected every event (it accepted 0 of 2). With the size fixed, and now pinned by a unit test, a real click expands the island on both monitors and the app in front keeps focus."],
+          [{ "strong": "An alert that could never fire." }, " The CI alert lasted six seconds from GitHub's own finish time, but Lintel polls every two minutes, so a real failure was almost always too old to alert by the time it arrived, and it sank below the music. The clock now starts when the island first sees the failed run, the newest unseen failure wins, and dismissing it dismisses that run only."],
+          [{ "strong": "Last track's artwork on the next song." }, " A playback event during an artwork download could publish the new title with the old picture. The cache key and the image are now stored together, and only if no newer refresh started."]
+        ] },
+        { "type": "evidence", "caption": "Left: the real WebView2 content captured by the native self-test (fixture track, real host code path). Right: states rendered from the shipped page with fictional demo data.", "cards": [
+          {
+            "title": "Native self-test on Windows 11",
+            "badge": "Real test run · 144 Hz monitor",
+            "status": "pass",
+            "imgSrc": "/assets/proof-lintel-native.jpg",
+            "imgW": 720,
+            "imgH": 496,
+            "imgAlt": "Two captures from the Lintel native self-test on a dark background: the compact island showing a focus timer at 25:00 with a round album-art bubble beside it, and below it the expanded media card for the fixture track Northbound by The Harbor Lights with a position bar and previous, pause and next buttons.",
+            "summary": "Window styles, no focus change on show, region per state, real file shelving, live media from another process, a real click, frame pacing.",
+            "facts": [
+              { "k": "Focus", "v": "Exstyle has no-activate, tool window and topmost. The app in front stayed in front when the island appeared, and when a real mouse click expanded it, on both monitors." },
+              { "k": "Region", "v": "The OS window region matched the island in every state: 132 x 30, 348 x 38 with the bubble, 432 wide expanded." },
+              { "k": "Media", "v": "A separate test process published a media session; the island showed its title, and the island's Pause button paused that process." },
+              { "k": "Frames", "v": "240 frames while morphing back and forth on a 144 Hz monitor: 122 to 143 fps on average with p95 under 16 ms on a quiet machine; 83 fps with builds running alongside. No run had a frame over 33 ms." }
+            ]
+          },
+          {
+            "title": "Every state from one priority table",
+            "badge": "Fixture data · shipped UI",
+            "status": "pass",
+            "imgSrc": "/assets/proof-lintel-states.jpg",
+            "imgW": 720,
+            "imgH": 676,
+            "imgAlt": "Eight frames of the Lintel island on a dark desktop: compact now playing with an equalizer, the media card growing, the expanded media card, the focus timer with a music bubble, the file drop target, the shelf with four fictional files, a CI failed alert with Open and dismiss buttons, and the expanded timer card.",
+            "summary": "Idle, compact with bubble, alert, drop target and four expanded cards, all driven by the same core the Node tests cover.",
+            "facts": [
+              { "k": "Core tests", "v": "15: priority order, CI alert timing and per-run dismissal, layout, timer pause and nudge, input cleaning, spring stability at 30, 60 and 144 fps." },
+              { "k": "Host tests", "v": "56: placement and DPI math, region scaling, message whitelist and canonical links, settings fallback, shelf, artwork, CI parsing, stale results, ETags and backoff, the input structure size." },
+              { "k": "Visual review", "v": "Two looks scored by an independent visual reviewer: floating 4 of 5, flush notch 3 of 5. The floating look shipped." }
+            ]
+          }
+        ] },
+        { "type": "callout", "title": "What is not proven yet", "runs": ["Dragging a shelved file back out uses the standard Windows drag loop but has no automated test yet. Hiding during fullscreen apps relies on what Windows reports and was not exercised on a real game. The DPI math is unit-tested at 150% and 200%, but the native run was on 100% monitors."] }
+      ]
+    },
+    {
+      "id": "see-it",
+      "title": "See it move",
+      "blocks": [
+        { "type": "p", "runs": ["The demo is rendered from the shipped page, one frame at a time: each frame advances the island's own clock by exactly 1/60 s before it is captured, so the video is a true 60 fps record of the motion, whatever speed the capture ran at."] },
+        { "type": "video", "silent": true, "label": "18-second demo", "caption": "Fictional demo data, no audio. Music starts, the timer takes over, files are dropped on the shelf, a CI run fails, and the island settles back. The video loads only when you press play.", "poster": "/assets/proof-lintel-poster.jpg", "posterW": 1280, "posterH": 600, "posterAlt": "The Lintel island at the top of a dark desktop, showing a focus timer at 24:58 with a round album-art bubble beside it.", "src": "/assets/lintel-demo.mp4", "captions": "/assets/lintel-demo.vtt", "seconds": 19 }
+      ]
+    },
+    {
+      "id": "how-tested",
+      "title": "How it is built and checked",
+      "blocks": [
+        { "type": "p", "runs": ["Every push builds on a clean Windows runner with warnings as errors, runs both test suites and publishes the app as an artifact. The native self-test runs on a real desktop:"] },
+        { "type": "code", "label": "Build, test and run the native self-test", "lang": "text", "copyable": true, "code": "npm test\ndotnet build src/Lintel/Lintel.csproj -c Release -warnaserror\ndotnet test tests/Lintel.Tests/Lintel.Tests.csproj -c Release\nLintel.exe --selftest out --click --live-media \"<title>\"" },
+        { "type": "p", "runs": ["The source is in a private repository while it gets its public release; the demo, the tests and the numbers on this page come from it."] }
+      ]
+    }
+  ]
+}

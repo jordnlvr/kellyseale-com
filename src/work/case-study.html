@@ -132,7 +132,7 @@
         var v = document.createElement('video');
         v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = 'none';
         v.setAttribute('playsinline', ''); if (img) { v.setAttribute('width', img.getAttribute('width')); v.setAttribute('height', img.getAttribute('height')); v.poster = img.getAttribute('src'); }
-        v.setAttribute('aria-label', btn.getAttribute('data-label') + ', with audio and English captions');
+        v.setAttribute('aria-label', btn.getAttribute('data-label') + (btn.hasAttribute('data-silent') ? ', no audio, with English captions' : ', with audio and English captions'));
         var s = document.createElement('source'); s.src = btn.getAttribute('data-src'); s.type = 'video/mp4';
         var t = document.createElement('track'); t.kind = 'captions'; t.srclang = 'en'; t.label = 'English'; t.src = btn.getAttribute('data-captions'); t.default = true;
         v.appendChild(s); v.appendChild(t);
