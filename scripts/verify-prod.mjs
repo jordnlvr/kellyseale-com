@@ -780,7 +780,7 @@ let lastDeckIndex;
       if (k.cls > 0) bad.push(`layout shift ${k.cls}`);
       if (k.sections !== spec.sections.length || k.toc !== spec.sections.length || k.md !== `/notes/${slug}.md` || k.home !== '/#lab') bad.push(JSON.stringify({ sections: k.sections, toc: k.toc, md: k.md, home: k.home }));
       // Bar fill is a percentage of the track's inner width (track has a 1px border each side). Tolerance: half a point, or
-      // one device pixel on a narrow track, whichever is larger, so a bar one tenth off on a wide screen still fails.
+      // one pixel of track on a narrow screen, whichever is larger. The printed value is checked exactly above.
       if (k.bars.length !== wantBars.length || k.bars.some((b, i) => b.v !== wantBars[i].v || Math.abs(b.ratio - wantBars[i].w) > Math.max(0.5, 100 / Math.max(1, b.track)))) bad.push(`bars differ from the spec ${JSON.stringify(k.bars)}`);
       if (bad.length) issues.push(`field note /notes/${slug}/ at ${w}x${h} ${theme} ${pal}: ${bad.join('; ')}`);
       N.views++; N.maxOverflow = Math.max(N.maxOverflow, k.over); N.minContrast = Math.min(N.minContrast, a.min); N.maxCls = Math.max(N.maxCls, k.cls);

@@ -3,7 +3,7 @@
   "anchor": "lab",
   "eyebrow": "Field note · Measured on my own agent runs",
   "title": "What 17,921 recorded agent runs say about run length",
-  "description": "Aggregate counts from the run ledger of my own multi-agent crew, 2026-09-24 to 2026-12-11: how often a run finished as done at each run length, what that changed in how I size work, and why every run now ends at a cross-provider review.",
+  "description": "Aggregate counts from the run ledger of my own multi-agent crew, 2026-09-24 to 2026-12-11: how often a run finished as done at each run length, what that changed in how I size build work, and how those build slices end at a cross-provider review.",
   "datePublished": "2026-12-11",
   "lead": [
     ["My agent crew's runner writes one ledger row for each run it records: role, provider, duration, and the outcome it recorded. Between 2026-09-24 and 2026-12-11 that ledger reached ", { "strong": "17,921 runs" }, " across 37 roles and five model providers."],

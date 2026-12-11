@@ -40,7 +40,7 @@
   "sections": [
     {
       "id": "the-number",
-      "title": "Close to half of the \"done\" work was sent back",
+      "title": "Close to half the reviews of \"done\" runs returned FAIL",
       "blocks": [
         {
           "type": "p",
@@ -88,7 +88,7 @@
           "type": "callout",
           "title": "What this does not prove",
           "runs": [
-            "Only 19 scored reviews had the reviewer on the same provider as the builder, so I cannot say whether a same-provider reviewer is softer. A FAIL can also be a second round on the same work. What the number does show: when a builder recorded a run as done, an outside check disagreed close to half the time."
+            "Only 19 scored reviews had the reviewer on the same provider as the builder, so I cannot say whether a same-provider reviewer is softer. These are review verdicts, not final outcomes: the 996 reviews cover 922 runs, and 50 of those runs got both a FAIL and a PASS across rounds. What the number does show: 48.7% of cross-provider reviews on runs recorded done returned FAIL."
           ]
         }
       ]
