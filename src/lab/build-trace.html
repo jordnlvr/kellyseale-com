@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en" data-palette="champagne" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recorded build trace · Kelly Seale</title>
+<meta name="description" content="Redacted build trace ledger for kellyseale.com: recorded spans, statuses, commits, and reviewer findings.">
+<link rel="canonical" href="https://kellyseale.com/lab/build-trace/">
+<meta name="author" content="Kelly Seale">
+<meta name="theme-color" content="#111111">
+<meta name="color-scheme" content="dark light">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="kellyseale.com">
+<meta property="og:url" content="https://kellyseale.com/lab/build-trace/">
+<meta property="og:title" content="Recorded build trace">
+<meta property="og:description" content="Redacted build trace ledger: recorded spans, statuses, commits, and reviewer findings.">
+<meta property="og:image" content="https://kellyseale.com/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" href="/assets/fonts/public-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/public-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  // Same palette and mode as the home page (URL param, then saved choice, then champagne + dark), set before first paint.
+  (function () {
+    var d = document.documentElement, p = null, t = null;
+    var palettes = ['champagne', 'ember', 'safety', 'lime', 'mint'], themes = ['dark', 'light'];
+    try { var q = new URLSearchParams(location.search); p = q.get('palette'); t = q.get('theme'); } catch (e) { /* old browser */ }
+    try {
+      if (palettes.indexOf(p) === -1) p = localStorage.getItem('ks-palette');
+      if (themes.indexOf(t) === -1) t = localStorage.getItem('ks-theme');
+    } catch (e) { /* storage blocked */ }
+    if (palettes.indexOf(p) !== -1) d.setAttribute('data-palette', p);
+    if (themes.indexOf(t) !== -1) d.setAttribute('data-theme', t);
+  })();
+</script>
+<link rel="stylesheet" href="/themes.css">
+<link rel="stylesheet" href="/lab/build-trace.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="cs-bar">
+  <div class="bt-wrap cs-bar-in">
+    <a class="cs-home" href="/#lab"><svg class="cs-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> kellyseale.com</a>
+    <div class="cs-bar-r">
+      <a class="cs-md" href="/lab/build-trace.json">Ledger file</a>
+      <button class="cs-mode" type="button" data-mode>Switch to light</button>
+    </div>
+  </div>
+</header>
+<main id="main" class="bt-wrap bt-main">
+  <header class="bt-head">
+    <h1>Recorded build trace</h1>
+    <p class="bt-honesty">These spans, statuses, commits, and findings are copied from the redacted build ledger. The layout is a visualization of that file. No agents are running on this page.</p>
+    <p class="bt-summary" id="bt-summary" hidden></p>
+  </header>
+
+  <div class="bt-controls" role="group" aria-label="Filter spans">
+    <button type="button" class="bt-filter" data-filter="all" aria-pressed="true">All</button>
+    <button type="button" class="bt-filter" data-filter="problems" aria-pressed="false">Problems</button>
+    <button type="button" class="bt-filter" data-filter="open-findings" aria-pressed="false">Open findings</button>
+  </div>
+
+  <p class="bt-error" id="bt-error" role="alert" hidden>The ledger file did not load.</p>
+
+  <div class="bt-rail" id="bt-rail">
+    <section class="bt-list-wrap" aria-labelledby="bt-spans-title">
+      <h2 class="sr-only" id="bt-spans-title">Recorded spans</h2>
+      <ul class="bt-list" id="bt-list"></ul>
+    </section>
+    <aside class="bt-detail" id="bt-detail" aria-label="Selected span details" aria-live="polite">
+      <p class="bt-empty">Loading ledger.</p>
+    </aside>
+  </div>
+
+  <section class="bt-findings" id="bt-findings-section" aria-labelledby="bt-findings-title" hidden>
+    <h2 id="bt-findings-title">Findings</h2>
+    <ul class="bt-finding-list" id="bt-findings-list"></ul>
+  </section>
+</main>
+<footer class="cs-foot">
+  <div class="bt-wrap"><p>Kelly Seale · <a href="/">kellyseale.com</a> · <a href="/lab/build-trace.json">Ledger file</a></p></div>
+</footer>
+<p class="sr-only" id="bt-status" role="status" aria-live="polite"></p>
+<script>
+  // Light/dark toggle, saved under the same key as the home page.
+  (function () {
+    var d = document.documentElement, b = document.querySelector('[data-mode]');
+    function sync() { var light = d.getAttribute('data-theme') === 'light'; b.textContent = light ? 'Switch to dark' : 'Switch to light'; }
+    b.addEventListener('click', function () {
+      var next = d.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      d.setAttribute('data-theme', next);
+      try { localStorage.setItem('ks-theme', next); } catch (e) { /* storage blocked */ }
+      sync();
+    });
+    new MutationObserver(sync).observe(d, { attributes: true, attributeFilter: ['data-theme'] });
+    sync();
+  })();
+</script>
+<script src="/lab/build-trace.js" defer></script>
+</body>
+</html>

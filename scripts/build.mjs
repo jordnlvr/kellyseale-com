@@ -240,7 +240,7 @@ const caseAssets = new Set([...[...commercial, ...projects].filter((p) => p.proo
 const caseMedia = new Set([...(ep.video ? [`/${ep.video.src}`, `/${ep.video.captions}`] : []), ...commercial.filter((c) => c.video).flatMap((c) => ['/' + c.video.src, '/' + c.video.captions])]);
 const CASES = [{ slug: 'merge-gates', vars: {} }, { slug: 'concord2', vars: { concordMetric: ep.metric } }, { slug: 'leaguemanage', vars: {} }];
 for (const href of Object.values(CASE_STUDY_FOR)) if (!CASES.some((c) => href === `/work/${c.slug}/`)) { console.error(`build: ${href} is linked from the home page but is not a case study`); process.exit(1); }
-let caseStudies, workCss;
+let caseStudies, workCss, labTrace;
 try {
   caseStudies = CASES.map(({ slug, vars }) => {
     const cs = renderCaseStudy(parseSpec(read(`work/${slug}.json`), vars), { template: read('work/case-study.html'), siteUrl: site.url, author: person.name, validAssets: caseAssets, validMedia: caseMedia });
@@ -255,6 +255,14 @@ try {
     return { slug, ...cs };
   });
   try { workCss = read('work/work.css'); } catch (e) { throw new Error(`src/work/work.css is missing or unreadable (${e.code || e.message})`); }
+  try {
+    labTrace = {
+      html: read('lab/build-trace.html'),
+      css: read('lab/build-trace.css'),
+      js: read('lab/build-trace.js'),
+      json: readFileSync(path.join(SRC, 'lab', 'build-trace.json')),
+    };
+  } catch (e) { throw new Error(`src/lab/build-trace.* is missing or unreadable (${e.code || e.message})`); }
 } catch (e) { console.error(`build: ${e.message}`); console.error('build: stopped before writing anything.'); process.exit(1); }
 
 const values = {
@@ -305,10 +313,15 @@ for (const cs of caseStudies) {
   write(`work/${cs.slug}.md`, cs.md);
 }
 write('work/work.css', workCss);
+mkdirSync(path.join(DIST, 'lab', 'build-trace'), { recursive: true });
+write('lab/build-trace/index.html', labTrace.html);
+write('lab/build-trace.css', labTrace.css);
+write('lab/build-trace.js', labTrace.js);
+write('lab/build-trace.json', labTrace.json);
 write('CNAME', 'kellyseale.com\n');
 write('.nojekyll', '');
 write('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${site.url}sitemap.xml\n`);
-write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${site.url}</loc></url>\n${caseStudies.map((cs) => `  <url><loc>${cs.url}</loc></url>\n`).join('')}</urlset>\n`);
+write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.w3.org/2000/svg">\n`.replace('http://www.w3.org/2000/svg', 'http://www.sitemaps.org/schemas/sitemap/0.9') + `  <url><loc>${site.url}</loc></url>\n${caseStudies.map((cs) => `  <url><loc>${cs.url}</loc></url>\n`).join('')}  <url><loc>${site.url}lab/build-trace/</loc></url>\n  <url><loc>${site.url}lab/build-trace.json</loc></url>\n</urlset>\n`);
 // Public claims ledger: every number and release on the page, with the digests the workstation check signed off.
 // verifiedAt is the newest verified fact date (benchmark run or release), so the same input always builds the same bytes.
 const claims = {
@@ -337,9 +350,11 @@ if (assets.pdf) {
   put(assets.pdf);
   try { verifyApprovedPdf(assets.pdf.dest, resumePdf); } catch (e) { pdfProblems.push(`approved PDF failed verification in dist/: ${e.message}`); }
 }
-// Shipped JS sanity check: the exact dist/app.js bytes must parse.
-const syntax = spawnSync(process.execPath, ['--check', path.join(DIST, 'app.js')], { encoding: 'utf8', timeout: 30000, windowsHide: true });
-if (syntax.status !== 0) pdfProblems.push(`dist/app.js fails node --check: ${(syntax.stderr || syntax.error || '').toString().trim().split('\n')[0]}`);
+// Shipped JS sanity check: the exact dist/app.js and dist/lab/build-trace.js bytes must parse.
+for (const jsRel of ['app.js', path.join('lab', 'build-trace.js')]) {
+  const syntax = spawnSync(process.execPath, ['--check', path.join(DIST, jsRel)], { encoding: 'utf8', timeout: 30000, windowsHide: true });
+  if (syntax.status !== 0) pdfProblems.push(`dist/${jsRel.replace(/\\/g, '/')} fails node --check: ${(syntax.stderr || syntax.error || '').toString().trim().split('\n')[0]}`);
+}
 
 // ---------- Policy & Confidentiality Gate ----------
 const problems = [...pdfProblems];

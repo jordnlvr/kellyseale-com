@@ -179,13 +179,13 @@
     "checks": ["Qwen3 30B-A3B at 73.0 tok/s", "Gemma 3 27B at 10.9 tok/s", "128 GB unified memory"],
     "privacyNote": "Hosts, prompts, and traces stay private.",
     "trace": {
-      "title": "One task through the rig",
-      "note": "A synthetic example. Real hosts, prompts, and traces stay private.",
+      "title": "Recorded build trace",
+      "note": "Opens the redacted ledger from this phase. Spans, findings, commits, and retries come from that file. Hosts and prompts stay off this site.",
       "steps": [
-        { "title": "Isolated worktree dispatch", "body": "The task runs in a disposable Git worktree, so a bad change never touches the main checkout.", "tools": ["agent-crew"] },
-        { "title": "Quote-backed memory", "body": "Prior lessons and constraints come back from local SQLite, each with the quote it was saved from.", "tools": ["agent-memory"] },
-        { "title": "Cross-provider review", "body": "A different model family reviews the diff and catches a dark-mode contrast regression and a stale commit SHA.", "tools": [] },
-        { "title": "Visual and commit-bound proof", "body": "Headless Chromium checks desktop and mobile in light and dark, evidence must match the exact head commit, and the run stays inside provider windows.", "tools": ["ui-gate", "pr-proof-gate", "ai-quota"] }
+        { "title": "Spans", "body": "Each mark is one recorded run or commit. Errors and retries stay in the list.", "tools": [] },
+        { "title": "Findings", "body": "A reviewer on another provider marks what has to change.", "tools": [] },
+        { "title": "Fixing commits", "body": "A finding names the short commit that closed it, or it stays open.", "tools": [] },
+        { "title": "Public tools", "body": "Two public tools still sit beside this trace.", "tools": ["agent-crew", "agent-memory"] }
       ]
     }
   },

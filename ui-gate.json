@@ -19,6 +19,11 @@
     { "name": "work-leaguemanage-ember", "path": "/work/leaguemanage/?palette=ember" },
     { "name": "work-leaguemanage-safety", "path": "/work/leaguemanage/?palette=safety" },
     { "name": "work-leaguemanage-lime", "path": "/work/leaguemanage/?palette=lime" },
-    { "name": "work-leaguemanage-mint", "path": "/work/leaguemanage/?palette=mint" }
+    { "name": "work-leaguemanage-mint", "path": "/work/leaguemanage/?palette=mint" },
+    { "name": "lab-build-trace-champagne", "path": "/lab/build-trace/?palette=champagne" },
+    { "name": "lab-build-trace-ember", "path": "/lab/build-trace/?palette=ember" },
+    { "name": "lab-build-trace-safety", "path": "/lab/build-trace/?palette=safety" },
+    { "name": "lab-build-trace-lime", "path": "/lab/build-trace/?palette=lime" },
+    { "name": "lab-build-trace-mint", "path": "/lab/build-trace/?palette=mint" }
   ]
 }

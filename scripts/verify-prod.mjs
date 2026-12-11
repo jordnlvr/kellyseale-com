@@ -261,13 +261,16 @@ for (const [w, h] of WIDTHS) {
       console: names('.snav button[data-sys]'), groups: names('.snav .snav-group'), tools: names('.tool h3 > span'), shipped: names('.shipped .n'),
       howIWork: !!document.getElementById('how'),
       pdf: pdf && { href: pdf.getAttribute('href'), status: res.status, type: res.headers.get('content-type'), inNav: !!document.querySelector('.nav a[href$=".pdf"]') },
-      rigImage: img.naturalWidth, portrait: portrait && { w: portrait.naturalWidth, alt: portrait.alt, loading: portrait.loading, shown: Math.round(portrait.parentElement.getBoundingClientRect().width) }, rigLinks: names('.trace-tools a'), nav: names('.nav a'),
+      rigImage: img.naturalWidth, portrait: portrait && { w: portrait.naturalWidth, alt: portrait.alt, loading: portrait.loading, shown: Math.round(portrait.parentElement.getBoundingClientRect().width) }, rigLinks: names('.trace-tools a'), traceOpen: !!document.querySelector('a[href="/lab/build-trace/"]'), traceText: (document.querySelector('.trace') || {}).textContent || '', nav: names('.nav a'),
     };
   });
   out.content = c;
   const rig = ['agent-crew', 'agent-memory'];
   if (rig.some((r) => [...c.console, ...c.tools, ...c.shipped].includes(r))) issues.push(`rig evidence leaked into the shipped roster: ${JSON.stringify(c)}`);
   if (!rig.every((r) => c.rigLinks.includes(r))) issues.push('rig trace is missing agent-crew or agent-memory');
+  if (!c.traceOpen) issues.push('home page is missing link to /lab/build-trace/');
+  if (/synthetic/i.test(c.traceText)) issues.push('.trace text must not contain "synthetic"');
+  delete c.traceText;
   // B1 faceplate: the hero carries three stat meters in place of the old shipped-systems count and hero list.
   if (!/^30\+ years\|[\d,]+\+\|Production$/.test(c.meters.join('|')) || c.meterHrefs.join(' ') !== '#builds #concord2 #work') issues.push(`hero stat meters wrong: ${JSON.stringify({ meters: c.meters, hrefs: c.meterHrefs })}`);
   if (c.howIWork) issues.push('How I work section is back');
@@ -862,6 +865,48 @@ for (const cfg of [
     await page.goto(BASE, { waitUntil: 'networkidle' });
     C2.homeLink = await page.evaluate((sel) => document.querySelector(sel)?.textContent.trim() || null, cfg.homeSel);
     if (C2.homeLink !== 'Case study') issues.push(`home ${cfg.homeName} should link to /work/${cfg.slug}/: ${JSON.stringify(C2.homeLink)}`);
+    await ctx.close();
+  }
+}
+
+// ---------- 4e. /lab/build-trace/ ----------
+{
+  const bt = out.buildTrace = {};
+  const HONESTY = 'These spans, statuses, commits, and findings are copied from the redacted build ledger. The layout is a visualization of that file. No agents are running on this page.';
+  for (const [w, h, theme] of [[1440, 900, 'dark'], [390, 844, 'light']]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w <= 430, hasTouch: w <= 430, reducedMotion: 'reduce' });
+    const page = await ctx.newPage();
+    const errs = [];
+    let ledgerRes = null;
+    page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+    page.on('pageerror', (e) => errs.push(String(e)));
+    page.on('request', (r) => { const u = r.url(); if (!u.startsWith(BASE) && !u.startsWith('data:')) thirdParty.add(u); });
+    page.on('response', (r) => { if (new URL(r.url()).pathname === '/lab/build-trace.json') ledgerRes = { status: r.status(), type: r.headers()['content-type'] || '' }; });
+    const res = await page.goto(BASE + `lab/build-trace/?palette=champagne&theme=${theme}`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForSelector('#bt-list .bt-row', { timeout: 5000 }).catch(() => {});
+    const honestyBox = await page.locator('.bt-honesty').boundingBox();
+    const honestyText = await page.locator('.bt-honesty').textContent().catch(() => '');
+    const errBtn = page.locator('#bt-list .bt-row', { hasText: 'error' }).first();
+    const errVisible = await errBtn.isVisible().catch(() => false);
+    if (errVisible && (await errBtn.getAttribute('aria-pressed')) !== 'true') await errBtn.click();
+    const detailText = await page.locator('#bt-detail').textContent().catch(() => '');
+    const hasCommitOrNone = /\b[0-9a-f]{12}\b/.test(detailText) || detailText.includes('No commit');
+    const a = await page.evaluate(AUDIT, w <= 768 ? 44 : 24);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    const bad = [];
+    if (!res || res.status() !== 200) bad.push(`status ${res && res.status()}`);
+    if (!ledgerRes || ledgerRes.status !== 200 || !ledgerRes.type.includes('application/json')) bad.push(`ledger response ${JSON.stringify(ledgerRes)}`);
+    if (honestyText.trim() !== HONESTY || !honestyBox || honestyBox.y + honestyBox.height > h) bad.push(`honesty sentence missing or below fold ${JSON.stringify(honestyBox)}`);
+    if (!errVisible) bad.push('no visible error span row');
+    if (!hasCommitOrNone) bad.push('detail well missing 12-hex commit or No commit');
+    if (overflow > 0 || a.overflow > 0) bad.push(`overflow ${Math.max(overflow, a.overflow)}px`);
+    if (a.fails.length) bad.push(`contrast ${JSON.stringify(a.fails.slice(0, 4))}`);
+    if (a.tiny.length) bad.push(`tiny or thin text ${JSON.stringify(a.tiny.slice(0, 4))}`);
+    if (a.small.length) bad.push(`tap targets ${a.small.join(', ')}`);
+    if (errs.length) bad.push(`errors ${errs.join(' | ')}`);
+    if (bad.length) issues.push(`build-trace ${w}x${h} ${theme}: ${bad.join('; ')}`);
+    bt[`${w}-${theme}`] = { ledger: ledgerRes, errVisible, hasCommitOrNone, overflow: Math.max(overflow, a.overflow), minContrast: a.min };
     await ctx.close();
   }
 }
