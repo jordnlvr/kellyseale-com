@@ -84,7 +84,7 @@
         { "type": "evidence", "caption": "First card: the real WebView2 content captured by the native self-test (fixture track, real host code path). Second card: eight settled states rendered from the shipped page with fictional demo data.", "cards": [
           {
             "title": "Native self-test on Windows 11",
-            "badge": "Real test run · 144 Hz monitor",
+            "badge": "Real test run · Windows 11",
             "status": "pass",
             "imgSrc": "/assets/proof-lintel-native.jpg",
             "imgW": 720,
@@ -95,7 +95,7 @@
               { "k": "Focus", "v": "Exstyle has no-activate, tool window and topmost. The app in front stayed in front when the island appeared, and when a real mouse click expanded it, on both monitors." },
               { "k": "Region", "v": "The OS window region matched the island in every state: 132 x 30, 348 x 38 with the bubble, 432 wide expanded." },
               { "k": "Media", "v": "A separate test process published a media session; the island showed its title, and the island's Pause button paused that process." },
-              { "k": "Frames", "v": "240 frames while morphing back and forth on a 144 Hz monitor: 122 to 143 fps on average with p95 under 16 ms on a quiet machine; 83 fps with builds running alongside. No run had a frame over 33 ms." }
+              { "k": "Frames", "v": "240 frames while morphing back and forth, on the build machine (240 Hz primary monitor): 106 to 166 fps on average with p95 at most 16.7 ms across quiet runs; 83 fps with builds running alongside. No run had a frame over 33 ms." }
             ]
           },
           {
