@@ -47,7 +47,7 @@
             { "title": "Seeds", "items": [
               { "name": "palettes.json", "detail": "A lightness ladder per mode, 8 worlds (hue, chroma), 10 accents, 4 status hues" },
               { "name": "WCAG targets", "detail": "Ink 12:1, muted 7:1, subtle 4.5:1, control edges 3:1, accent text 4.5:1" },
-              { "name": "components.css", "detail": "90 classes that only read tokens, lit from one --light-angle" }
+              { "name": "components.css", "detail": "90 classes that take every surface, text and accent color from tokens (only shadow tints and the white switch knob are fixed), lit from one --light-angle" }
             ] },
             { "title": "Solver and build", "items": [
               { "name": "1. OKLCH solver", "detail": "Binary-searches lightness away from the ground until a color clears its target on every surface of every world in that mode; chroma is reduced only to stay in sRGB gamut" },
@@ -85,7 +85,7 @@
               "summary": "2,024 pairs checked; 9 failed, all the same pair: text on the hovered primary button in light mode.",
               "facts": [
                 { "k": "Before", "v": "Hover mixed toward the text color. Light-mode text on the hovered fill measured 3.95 to 4.36:1 for 9 of 10 accents (gold and mint lowest at 3.95), under the 4.5:1 target." },
-                { "k": "Fix", "v": "A solved --accent-hover token that moves the fill away from its text: darker under white text, lighter under dark text." },
+                { "k": "Fix", "v": "An --accent-hover token that mixes the fill 10% away from its text: darker under white text, lighter under dark text. The pair stays in the matrix." },
                 { "k": "After", "v": "All 2,024 pairs pass, and the hover pair stays in the matrix so the regression cannot return silently." }
               ]
             }
