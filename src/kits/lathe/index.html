@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en" data-world="graphite" data-theme="dark" data-lathe-app="lathe-site">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lathe · an agent-ready design system</title>
+  <meta name="description" content="Contrast-solved palettes, tactile components and a drop-in rule pack for coding agents. 160 world, accent and mode combinations, every one checked by the test suite.">
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="dist/lathe.css">
+  <link rel="stylesheet" href="showcase.css">
+  <script defer src="dist/lathe.js"></script>
+  <script defer src="site.js"></script>
+</head>
+<body class="lt">
+<a class="lt-skip" href="#main">Skip to content</a>
+<header class="lt-topbar">
+  <a class="lt-brand" href="index.html"><span class="lt-brand__mark" aria-hidden="true"></span>Lathe</a>
+  <nav class="site-nav" aria-label="Sections">
+    <a href="#palettes">Palettes</a><a href="#components">Components</a><a href="#agents">Agent pack</a><a href="#install">Install</a>
+  </nav>
+  <div class="lt-topbar__end">
+    <button class="lt-btn lt-btn--ghost lt-btn--icon" type="button" id="mode" aria-label="Switch to light mode"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor"/></svg></button>
+    <a class="lt-btn lt-btn--sm" href="app.html">App demo</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="lt-hero is-split">
+    <div class="lt-container hero-split">
+      <div class="lt-stack">
+        <p class="lt-eyebrow">Lathe 0.1.0 · MIT · zero dependencies</p>
+        <h1 class="lt-display">A design system built to be <span class="lt-accent-word">handed</span> to an agent.</h1>
+        <p class="lt-lede">Contrast-solved palettes, tactile components and a drop-in rule pack for Claude Code, Codex and other coding agents. Pick a world, link one stylesheet, and the agent works inside rules it can check.</p>
+        <div class="lt-cluster">
+          <a class="lt-btn lt-btn--primary lt-btn--lg" href="app.html">Open the app demo</a>
+          <a class="lt-btn lt-btn--lg" href="agents/AGENTS.md">Read AGENTS.md</a>
+        </div>
+      </div>
+      <div class="lt-card lt-card--flush" aria-label="Preview of Lathe components">
+        <div class="mini-console">
+          <div class="lt-split"><span class="lt-card__title">Release health</span><span class="lt-badge lt-badge--ok">Passing</span></div>
+          <div class="lt-grid" style="--min: 120px">
+            <div class="lt-kpi"><span class="lt-kpi__label">Checks green</span><span class="lt-kpi__value">160<span class="lt-kpi__unit">/160</span></span></div>
+            <div class="lt-kpi"><span class="lt-kpi__label">Stylesheet</span><span class="lt-kpi__value">41<span class="lt-kpi__unit">KB</span></span></div>
+          </div>
+          <div class="lt-meter" role="meter" aria-label="Contrast checks passing" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" style="--value: 100%"><span></span></div>
+          <label class="lt-field"><span class="lt-label">World</span><select class="lt-select" id="hero-world"></select></label>
+          <div class="lt-cluster"><button class="lt-btn lt-btn--primary" type="button" id="hero-save">Save changes</button><button class="lt-btn lt-btn--ghost" type="button" id="hero-cancel">Cancel</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="lt-container" aria-label="By the numbers">
+    <div class="stats">
+      <div><strong>160</strong><span>world × accent × mode combinations, each contrast-checked in CI</span></div>
+      <div><strong>2,024</strong><span>individual WCAG contrast assertions in the test suite</span></div>
+      <div><strong>90</strong><span>component classes, all listed in the agent contract</span></div>
+      <div><strong>41 KB</strong><span>one stylesheet, no build step, no runtime dependencies</span></div>
+    </div>
+  </section>
+
+  <section class="lt-section lt-container" id="palettes" aria-labelledby="pal-title">
+    <div class="section-head">
+      <p class="lt-eyebrow">Palettes</p>
+      <h2 class="lt-h1" id="pal-title">Eight worlds, solved, not picked.</h2>
+      <p class="lt-lede">Each world is a hue and a chroma. Surfaces follow a fixed ladder; every ink, control edge and accent is solved in OKLCH until it clears its WCAG target against every surface, in dark and in light. Click one to re-skin this page.</p>
+    </div>
+    <div class="swatches" id="swatches"></div>
+  </section>
+
+  <section class="lt-section lt-container" id="components" aria-labelledby="comp-title">
+    <div class="section-head">
+      <p class="lt-eyebrow">Components</p>
+      <h2 class="lt-h1" id="comp-title">Machined surfaces, lit from one direction.</h2>
+      <p class="lt-lede">Cards, keycap buttons and inset wells all read one <code>--light-angle</code>. Rotate it and every rim and shadow re-lights together.</p>
+    </div>
+    <div class="gallery">
+      <div class="lt-card">
+        <span class="lt-eyebrow">Actions</span>
+        <div class="lt-cluster"><button class="lt-btn lt-btn--primary" type="button" data-toast="Changes saved.">Save changes</button><button class="lt-btn lt-btn--ghost" type="button">Cancel</button></div>
+        <div class="lt-cluster"><button class="lt-btn lt-btn--sm" type="button">Preview</button><button class="lt-btn lt-btn--danger lt-btn--sm" type="button">Delete draft</button><button class="lt-btn lt-btn--sm" type="button" disabled>Disabled</button><span class="lt-cluster" style="--gap: 4px"><span class="lt-kbd">Ctrl</span><span class="lt-kbd">K</span></span></div>
+      </div>
+      <div class="lt-card">
+        <span class="lt-eyebrow">Fields</span>
+        <label class="lt-field"><span class="lt-label">Workspace name</span><input class="lt-input" value="Clearwater Ops"></label>
+        <label class="lt-field" data-invalid><span class="lt-label">Billing email</span><input class="lt-input" value="ops@" aria-invalid="true" aria-describedby="email-hint"><span class="lt-hint" id="email-hint">Enter a full address, like ops@example.com.</span></label>
+      </div>
+      <div class="lt-card">
+        <span class="lt-eyebrow">Status and toggles</span>
+        <div class="lt-cluster"><span class="lt-badge lt-badge--ok">Healthy</span><span class="lt-badge lt-badge--warn">Degraded</span><span class="lt-badge lt-badge--danger">Down</span><span class="lt-badge lt-badge--info">Queued</span><span class="lt-badge lt-badge--accent lt-badge--plain">New</span></div>
+        <div class="lt-segmented" role="group" aria-label="View"><button type="button" aria-pressed="true">Board</button><button type="button" aria-pressed="false">List</button><button type="button" aria-pressed="false">Timeline</button></div>
+        <label class="lt-switch"><input type="checkbox" checked> Notify the on-call engineer</label>
+      </div>
+      <div class="lt-card lt-kpi lt-kpi--focal">
+        <span class="lt-kpi__label">Weekly active teams</span>
+        <span class="lt-kpi__value">2,418</span>
+        <span class="lt-kpi__delta" data-tone="up">+12.4% week over week · fixture data</span>
+        <div class="lt-meter" role="meter" aria-label="Quota used" aria-valuenow="64" aria-valuemin="0" aria-valuemax="100" style="--value: 64%"><span></span></div>
+      </div>
+      <div class="lt-card lt-card--flush">
+        <div class="lt-table-wrap">
+          <table class="lt-table">
+            <thead><tr><th scope="col">Service</th><th scope="col">Region</th><th scope="col" class="is-num">p95 ms</th></tr></thead>
+            <tbody>
+              <tr><td>Checkout</td><td>us-east</td><td class="is-num">182</td></tr>
+              <tr><td>Search</td><td>eu-west</td><td class="is-num">96</td></tr>
+              <tr><td>Billing</td><td>us-west</td><td class="is-num">241</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="lt-card">
+        <span class="lt-eyebrow">Inset well</span>
+        <pre class="lt-code"><span class="t-c">/* product CSS: layout + tokens only */</span>
+.invoice-total {
+  color: <span class="t-k">var(--ink)</span>;
+  border-top: 1px solid <span class="t-k">var(--line)</span>;
+}</pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="lt-section lt-container" id="agents" aria-labelledby="agents-title">
+    <div class="section-head">
+      <p class="lt-eyebrow">Agent pack</p>
+      <h2 class="lt-h1" id="agents-title">Rules an agent can actually check.</h2>
+      <p class="lt-lede">Agents drift when a design system lives in someone's head. Lathe ships its rules as files the agent reads, and a contract the agent can verify its own output against.</p>
+    </div>
+    <div class="pack">
+      <a class="lt-card lt-card--interactive" href="agents/AGENTS.md"><span class="lt-eyebrow">AGENTS.md</span><span class="lt-h3">Ten hard rules and every building block</span><p>No raw colors, a 60/30/10 color budget, one focal moment per screen, status never by color alone, both modes before done.</p></a>
+      <a class="lt-card lt-card--interactive" href="agents/contract.json"><span class="lt-eyebrow">contract.json</span><span class="lt-h3">The machine-readable source of truth</span><p>Every class, token, world and accent that exists, generated by the build. If a class is not in the contract, it does not exist.</p></a>
+      <a class="lt-card lt-card--interactive" href="agents/SKILL.md"><span class="lt-eyebrow">SKILL.md + CLAUDE.md</span><span class="lt-h3">Drop-in for Claude Code and friends</span><p>A skill that triggers on Lathe projects and a short CLAUDE.md that makes the agent grep its own diff before it says done.</p></a>
+    </div>
+  </section>
+
+  <section class="lt-section lt-container" id="install" aria-labelledby="install-title">
+    <div class="section-head">
+      <p class="lt-eyebrow">Install</p>
+      <h2 class="lt-h1" id="install-title">One stylesheet. Pick a world.</h2>
+    </div>
+    <pre class="lt-code">&lt;html lang="en" <span class="t-k">data-world="harbor" data-theme="system"</span>&gt;
+  &lt;link rel="stylesheet" href="/dist/lathe.css"&gt;
+  &lt;script defer src="/dist/lathe.js"&gt;&lt;/script&gt;
+  &lt;body class="lt"&gt; … &lt;/body&gt;
+
+<span class="t-c">// Switch at runtime. Unknown values return false and change nothing.</span>
+Lathe.set({ world: "moss", accent: null, theme: "light" });</pre>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="lt-container lt-split">
+    <span>Lathe 0.1.0. Code MIT, fonts OFL 1.1. Names in demos are fictional.</span>
+    <a href="https://kellyseale.com/work/lathe/">Built by Kelly Seale</a>
+  </div>
+</footer>
+<script type="application/json" id="palette-data">{"worlds":[{"id":"graphite","name":"Graphite","accent":"electric","note":"Neutral steel. The safe default for dense apps."},{"id":"ember","name":"Ember","accent":"ember","note":"Warm obsidian and plaster. Editorial sites."},{"id":"harbor","name":"Harbor","accent":"cyan","note":"Cool deep water. Ops consoles and telemetry."},{"id":"moss","name":"Moss","accent":"lime","note":"Forest ground. Field tools and dashboards."},{"id":"dune","name":"Dune","accent":"gold","note":"Sand and brass. Finance and ledgers."},{"id":"plum","name":"Plum","accent":"rose","note":"Dusk violet. Consumer and creative tools."},{"id":"oxide","name":"Oxide","accent":"coral","note":"Weathered iron. Industrial and hardware."},{"id":"arctic","name":"Arctic","accent":"violet","note":"Cold daylight. Documentation and AI copilots."}],"dark":{"worlds":{"graphite":{"bg":"#0d0e11","surface":"#141619","raised":"#1c1d20","line-strong":"#6b6e73"},"ember":{"bg":"#130d09","surface":"#1b1410","raised":"#231c17","line-strong":"#796c63"},"harbor":{"bg":"#051016","surface":"#0c181f","raised":"#131f26","line-strong":"#5c727f"},"moss":{"bg":"#0a100a","surface":"#121812","raised":"#191f19","line-strong":"#657265"},"dune":{"bg":"#120d06","surface":"#1a150d","raised":"#221d14","line-strong":"#766d5d"},"plum":{"bg":"#120c13","surface":"#1a131b","raised":"#211b23","line-strong":"#766a78"},"oxide":{"bg":"#160b09","surface":"#1e1311","raised":"#261a18","line-strong":"#7f6964"},"arctic":{"bg":"#081012","surface":"#101719","raised":"#171f21","line-strong":"#637174"}},"accents":{"electric":"#528dff","ember":"#fc7930","cyan":"#2ccceb","lime":"#b1ef4a","gold":"#f7c243","rose":"#f97096","coral":"#ff8068","violet":"#a785fc","mint":"#6ce5b5","safety":"#ffa752"}},"light":{"worlds":{"graphite":{"bg":"#f0f3f7","surface":"#f7fafe","raised":"#fbfdff","line-strong":"#81848a"},"ember":{"bg":"#faf0ea","surface":"#fff8f4","raised":"#fffcfa","line-strong":"#8f8279"},"harbor":{"bg":"#e6f5ff","surface":"#f4fbff","raised":"#fafdff","line-strong":"#728896"},"moss":{"bg":"#ecf6ec","surface":"#f3fdf3","raised":"#f8fff8","line-strong":"#7c887c"},"dune":{"bg":"#f9f1e5","surface":"#fff9ef","raised":"#fffcf8","line-strong":"#8d8373"},"plum":{"bg":"#f8effa","surface":"#fef7ff","raised":"#fefcff","line-strong":"#8d8090"},"oxide":{"bg":"#ffeeeb","surface":"#fff8f7","raised":"#fffcfb","line-strong":"#967f7a"},"arctic":{"bg":"#eaf5f7","surface":"#f1fcff","raised":"#f9feff","line-strong":"#79878b"}},"accents":{"electric":"#2867e4","ember":"#d55a00","cyan":"#007f95","lime":"#598000","gold":"#967000","rose":"#c13d67","coral":"#c74d38","violet":"#7550c2","mint":"#008660","safety":"#c16f00"}}}</script>
+</body>
+</html>

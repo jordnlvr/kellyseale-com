@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en" data-world="harbor" data-theme="dark" data-lathe-app="lathe-demo">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Northstar Logistics · Lathe app demo</title>
+  <meta name="description" content="A fictional logistics console built only from Lathe components and tokens. Fixture data.">
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="dist/lathe.css">
+  <link rel="stylesheet" href="showcase.css">
+  <script defer src="dist/lathe.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body class="lt">
+<a class="lt-skip" href="#main">Skip to content</a>
+<div class="lt-shell">
+  <nav class="lt-sidenav" aria-label="Primary">
+    <div class="lt-sidenav__head"><a class="lt-brand" href="app.html"><span class="lt-brand__mark" aria-hidden="true"></span>Northstar</a></div>
+    <a class="lt-navlink" href="#main" aria-current="page"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>Overview</a>
+    <a class="lt-navlink" href="#shipments"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1.5 4.5h8v6h-8zM9.5 6.5h3l2 2v2h-5"/><circle cx="4.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/></svg>Shipments<span class="lt-navlink__count">1,284</span></a>
+    <a class="lt-navlink" href="#exceptions"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 1.8 14.5 13.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></svg>Exceptions<span class="lt-navlink__count">6</span></a>
+    <a class="lt-navlink" href="#carriers"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="5" r="2.5"/><path d="M3 14c.6-2.8 2.6-4.2 5-4.2s4.4 1.4 5 4.2"/></svg>Carriers</a>
+    <div class="lt-sidenav__label">Workspace</div>
+    <a class="lt-navlink" href="#views"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 3.5h11M2.5 8h11M2.5 12.5h7"/></svg>Saved views</a>
+    <a class="lt-navlink" href="index.html"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9.5 3.5 5 8l4.5 4.5"/></svg>Back to Lathe</a>
+  </nav>
+
+  <header class="lt-topbar">
+    <button class="lt-btn lt-btn--ghost lt-btn--icon demo-mobile-only" type="button" data-open="menu" aria-label="Open menu"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></svg></button>
+    <a class="lt-brand demo-mobile-brand" href="app.html" aria-label="Northstar overview"><span class="lt-brand__mark" aria-hidden="true"></span><span class="demo-brand-name">Northstar</span></a>
+    <span class="lt-topbar__title demo-desk-only">Overview</span>
+    <span class="lt-badge lt-badge--plain demo-desk-only">Fixture data</span>
+    <div class="lt-topbar__end">
+      <button class="lt-btn lt-btn--ghost lt-btn--icon" type="button" data-open="appearance" aria-label="Appearance"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11" /><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor"/></svg></button>
+      <button class="lt-btn demo-desk-only" type="button" data-toast="Export queued. You will get a CSV of 1,284 shipments.">Export</button>
+      <button class="lt-btn lt-btn--primary" type="button" data-open="create">New shipment</button>
+    </div>
+  </header>
+
+  <main class="lt-main" id="main">
+    <div class="lt-split">
+      <div class="lt-stack" style="--gap: 6px">
+        <p class="lt-eyebrow">Week 49 · all lanes</p>
+        <h1 class="lt-h1">Good morning, Devon</h1>
+      </div>
+      <div class="lt-segmented" role="group" aria-label="Range">
+        <button type="button" aria-pressed="false">24 h</button>
+        <button type="button" aria-pressed="true">14 days</button>
+        <button type="button" aria-pressed="false">Quarter</button>
+      </div>
+    </div>
+
+    <section class="lt-grid demo-kpis" style="--min: 200px" aria-label="Key figures">
+      <div class="lt-card lt-kpi lt-kpi--focal">
+        <span class="lt-kpi__label">On-time delivery</span>
+        <span class="lt-kpi__value">96.4<span class="lt-kpi__unit">%</span></span>
+        <span class="lt-kpi__delta" data-tone="up">+1.8 pts vs last period</span>
+      </div>
+      <div class="lt-card lt-kpi">
+        <span class="lt-kpi__label">In transit</span>
+        <span class="lt-kpi__value">1,284</span>
+        <span class="lt-kpi__delta">312 arriving today</span>
+      </div>
+      <div class="lt-card lt-kpi">
+        <span class="lt-kpi__label">Open exceptions</span>
+        <span class="lt-kpi__value">6</span>
+        <span class="lt-kpi__delta" data-tone="down">2 past SLA</span>
+      </div>
+      <div class="lt-card lt-kpi">
+        <span class="lt-kpi__label">Median dock dwell</span>
+        <span class="lt-kpi__value">3.2<span class="lt-kpi__unit">h</span></span>
+        <span class="lt-kpi__delta">Target 4.0 h</span>
+      </div>
+    </section>
+
+    <div class="demo-cols">
+      <section class="lt-card" aria-labelledby="trend-title">
+        <div class="lt-card__head">
+          <h2 class="lt-card__title" id="trend-title">On-time delivery, last 14 days</h2>
+          <span class="lt-badge lt-badge--ok">Above target</span>
+        </div>
+        <svg class="lt-chart" id="trend" viewBox="0 0 640 220" role="img" aria-label="On-time delivery rose from 93.1% to 96.4% over 14 days, above the 95% target for the last 6 days."></svg>
+      </section>
+
+      <section class="lt-card" id="exceptions" aria-labelledby="exc-title">
+        <div class="lt-card__head">
+          <h2 class="lt-card__title" id="exc-title">Exceptions</h2>
+          <a href="#exceptions" class="lt-subtle">View all</a>
+        </div>
+        <ul class="lt-list">
+          <li><span class="lt-avatar">ER</span><div class="demo-grow"><div>NS-40417 · reefer temp drift</div><div class="lt-subtle">Elena R. · Memphis hub</div></div><span class="lt-badge lt-badge--danger">Past SLA</span></li>
+          <li><span class="lt-avatar">JM</span><div class="demo-grow"><div>NS-40388 · missed pickup</div><div class="lt-subtle">Jordan M. · Dallas DC</div></div><span class="lt-badge lt-badge--danger">Past SLA</span></li>
+          <li><span class="lt-avatar">MT</span><div class="demo-grow"><div>NS-40452 · address mismatch</div><div class="lt-subtle">Marcus T. · Denver</div></div><span class="lt-badge lt-badge--warn">At risk</span></li>
+          <li><span class="lt-avatar">DK</span><div class="demo-grow"><div>NS-40460 · customs hold</div><div class="lt-subtle">Devon K. · Laredo</div></div><span class="lt-badge lt-badge--info">Waiting</span></li>
+        </ul>
+      </section>
+    </div>
+
+    <section class="lt-card lt-card--flush" id="shipments" aria-labelledby="ship-title">
+      <div class="lt-card__head demo-pad">
+        <h2 class="lt-card__title" id="ship-title">Shipments</h2>
+        <label class="lt-field demo-search"><span class="lt-sr">Filter shipments</span><input class="lt-input" type="search" placeholder="Filter by ID or lane" id="filter"></label>
+      </div>
+      <div class="lt-table-wrap">
+        <table class="lt-table lt-table--stack">
+          <thead><tr><th scope="col">Shipment</th><th scope="col">Lane</th><th scope="col">Carrier</th><th scope="col">ETA</th><th scope="col">Status</th><th scope="col" class="is-num">Weight (kg)</th></tr></thead>
+          <tbody id="rows">
+            <tr><td data-label="Shipment">NS-40471</td><td data-label="Lane">Chicago → Atlanta</td><td data-label="Carrier">Bayline Freight</td><td data-label="ETA">Today 14:20</td><td data-label="Status"><span class="lt-badge lt-badge--ok">On time</span></td><td class="is-num" data-label="Weight (kg)">8,420</td></tr>
+            <tr><td data-label="Shipment">NS-40466</td><td data-label="Lane">Reno → Portland</td><td data-label="Carrier">Clearwater Haul</td><td data-label="ETA">Today 16:05</td><td data-label="Status"><span class="lt-badge lt-badge--ok">On time</span></td><td class="is-num" data-label="Weight (kg)">3,115</td></tr>
+            <tr><td data-label="Shipment">NS-40452</td><td data-label="Lane">Omaha → Denver</td><td data-label="Carrier">Summit Line</td><td data-label="ETA">Tomorrow 09:30</td><td data-label="Status"><span class="lt-badge lt-badge--warn">At risk</span></td><td class="is-num" data-label="Weight (kg)">12,780</td></tr>
+            <tr><td data-label="Shipment">NS-40417</td><td data-label="Lane">Fresno → Memphis</td><td data-label="Carrier">Bayline Freight</td><td data-label="ETA">Delayed 6 h</td><td data-label="Status"><span class="lt-badge lt-badge--danger">Delayed</span></td><td class="is-num" data-label="Weight (kg)">19,060</td></tr>
+            <tr><td data-label="Shipment">NS-40460</td><td data-label="Lane">Monterrey → Laredo</td><td data-label="Carrier">Cross Border Co.</td><td data-label="ETA">Hold</td><td data-label="Status"><span class="lt-badge lt-badge--info">Customs</span></td><td class="is-num" data-label="Weight (kg)">6,940</td></tr>
+            <tr><td data-label="Shipment">NS-40449</td><td data-label="Lane">Tampa → Charlotte</td><td data-label="Carrier">Summit Line</td><td data-label="ETA">Delivered</td><td data-label="Status"><span class="lt-badge">Delivered</span></td><td class="is-num" data-label="Weight (kg)">2,305</td></tr>
+          </tbody>
+        </table>
+        <div class="lt-empty" id="no-rows" hidden>
+          <p class="lt-empty__title">No shipments match that filter</p>
+          <p>Shipment IDs look like NS-40471. Lanes match on either city.</p>
+          <button class="lt-btn lt-btn--sm" type="button" id="clear-filter">Clear filter</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="lt-grid" style="--min: 280px">
+      <section class="lt-card" id="carriers" aria-labelledby="cap-title">
+        <div class="lt-card__head"><h2 class="lt-card__title" id="cap-title">Dock capacity</h2><span class="lt-subtle lt-mono">today</span></div>
+        <div class="lt-stack">
+          <div class="lt-stack" style="--gap: 6px"><div class="lt-split"><span>Memphis hub</span><span class="lt-mono lt-muted">92%</span></div><div class="lt-meter" data-tone="danger" role="meter" aria-label="Memphis hub" aria-valuenow="92" aria-valuemin="0" aria-valuemax="100" style="--value: 92%"><span></span></div></div>
+          <div class="lt-stack" style="--gap: 6px"><div class="lt-split"><span>Dallas DC</span><span class="lt-mono lt-muted">78%</span></div><div class="lt-meter" data-tone="warn" role="meter" aria-label="Dallas DC" aria-valuenow="78" aria-valuemin="0" aria-valuemax="100" style="--value: 78%"><span></span></div></div>
+          <div class="lt-stack" style="--gap: 6px"><div class="lt-split"><span>Denver</span><span class="lt-mono lt-muted">54%</span></div><div class="lt-meter" role="meter" aria-label="Denver" aria-valuenow="54" aria-valuemin="0" aria-valuemax="100" style="--value: 54%"><span></span></div></div>
+        </div>
+      </section>
+      <section class="lt-card" id="views" aria-labelledby="views-title">
+        <div class="lt-card__head"><h2 class="lt-card__title" id="views-title">Saved views</h2></div>
+        <div class="lt-empty">
+          <p class="lt-empty__title">No saved views yet</p>
+          <p>Save a filter on Shipments to pin it here for the whole team.</p>
+          <a class="lt-btn lt-btn--sm" href="#shipments">Go to shipments</a>
+        </div>
+      </section>
+      <section class="lt-card" aria-labelledby="alerts-title">
+        <div class="lt-card__head"><h2 class="lt-card__title" id="alerts-title">Alerts</h2></div>
+        <div class="lt-stack">
+          <label class="lt-switch"><input type="checkbox" checked> Text me when a reefer drifts</label>
+          <label class="lt-switch"><input type="checkbox"> Daily digest at 7:00</label>
+          <label class="lt-check"><input type="checkbox" checked> Include delivered loads</label>
+        </div>
+      </section>
+    </div>
+    <p class="lt-subtle demo-foot">Northstar Logistics is fictional. Every name, lane and number on this page is fixture data. Built only from Lathe classes and tokens.</p>
+  </main>
+</div>
+
+<dialog class="lt-dialog" id="create" aria-labelledby="create-title">
+  <form method="dialog" id="create-form">
+    <div class="lt-dialog__body">
+      <h2 class="lt-h3" id="create-title">New shipment</h2>
+      <p>Creates a draft. Nothing is booked until a carrier accepts.</p>
+      <label class="lt-field"><span class="lt-label">Origin</span><input class="lt-input" name="origin" placeholder="e.g. Chicago" required></label>
+      <label class="lt-field"><span class="lt-label">Destination</span><input class="lt-input" name="dest" placeholder="e.g. Atlanta" required></label>
+      <label class="lt-field"><span class="lt-label">Carrier</span><select class="lt-select" name="carrier"><option>Bayline Freight</option><option>Clearwater Haul</option><option>Summit Line</option></select><span class="lt-hint">Best on-time rate for this lane this month.</span></label>
+    </div>
+    <div class="lt-dialog__foot">
+      <button class="lt-btn" type="button" value="cancel" data-close>Cancel</button>
+      <button class="lt-btn lt-btn--primary" type="submit" value="ok">Create draft</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="lt-dialog" id="menu" aria-labelledby="menu-title">
+  <div class="lt-dialog__body">
+    <h2 class="lt-h3" id="menu-title">Northstar</h2>
+    <nav class="lt-stack" style="--gap: 2px" aria-label="Primary">
+      <a class="lt-navlink" href="#main" aria-current="page" data-close>Overview</a>
+      <a class="lt-navlink" href="#shipments" data-close>Shipments<span class="lt-navlink__count">1,284</span></a>
+      <a class="lt-navlink" href="#exceptions" data-close>Exceptions<span class="lt-navlink__count">6</span></a>
+      <a class="lt-navlink" href="#carriers" data-close>Carriers</a>
+      <a class="lt-navlink" href="#views" data-close>Saved views</a>
+      <a class="lt-navlink" href="index.html">Back to Lathe</a>
+    </nav>
+  </div>
+  <div class="lt-dialog__foot"><button class="lt-btn" type="button" data-toast="Export queued. You will get a CSV of 1,284 shipments.">Export</button><button class="lt-btn" type="button" data-close>Close</button></div>
+</dialog>
+
+<dialog class="lt-dialog" id="appearance" aria-labelledby="ap-title">
+  <div class="lt-dialog__body">
+    <h2 class="lt-h3" id="ap-title">Appearance</h2>
+    <p>Every combination is contrast-checked by the kit's tests.</p>
+    <div data-lathe-switcher></div>
+  </div>
+  <div class="lt-dialog__foot"><button class="lt-btn" type="button" data-close>Done</button></div>
+</dialog>
+</body>
+</html>

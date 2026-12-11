@@ -1,0 +1,49 @@
+/* Showcase-only layout glue. Tokens only, no raw colors (enforced by tests/kit.test.mjs). */
+.demo-cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--space-4); }
+@media (max-width: 1100px) { .demo-cols { grid-template-columns: minmax(0, 1fr); } }
+.demo-grow { flex: 1; min-width: 0; }
+.demo-grow > div:first-child { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.demo-pad { padding: var(--space-4) var(--space-5) 0; }
+.demo-search { width: min(260px, 100%); }
+.demo-foot { font-size: 13px; }
+.demo-mobile-brand, .demo-mobile-only { display: none; }
+@media (max-width: 900px) { .demo-mobile-brand, .demo-mobile-only { display: inline-flex; } .demo-desk-only { display: none; } }
+@media (max-width: 600px) { .demo-grow > div:first-child { white-space: normal; } .lt-list > li { align-items: flex-start; } .lt-list > li .lt-badge { margin-top: 2px; } }
+@media (max-width: 600px) { .lt-card__head.demo-pad { flex-wrap: wrap; } .demo-search { width: 100%; } }
+
+/* Landing */
+.site-nav { display: flex; align-items: center; gap: var(--space-5); }
+.site-nav a { display: inline-flex; align-items: center; min-height: 40px; color: var(--ink-muted); text-decoration: none; font-size: 14px; font-weight: 500; }
+.site-nav a:hover { color: var(--ink); }
+@media (max-width: 760px) { .site-nav { display: none; } }
+.hero-center { text-align: center; display: flex; flex-direction: column; align-items: center; gap: var(--space-5); }
+.hero-center .lt-lede { margin-inline: auto; }
+.lt-hero.is-split::before, .lt-hero.is-split::after { display: none; }
+.hero-split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: var(--space-7); align-items: center; }
+.hero-split > .lt-stack { --gap: var(--space-5); }
+@media (max-width: 980px) { .hero-split { grid-template-columns: minmax(0, 1fr); } }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; border-radius: var(--radius-lg); overflow: hidden; background-color: var(--line); border: 1px solid var(--line); }
+.stats > div { background-color: var(--surface); padding: var(--space-5); display: flex; flex-direction: column; gap: 6px; }
+.stats strong { font-size: clamp(26px, 3vw, 36px); line-height: 1; letter-spacing: -.03em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stats span { color: var(--ink-muted); font-size: 13.5px; }
+@media (max-width: 760px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.section-head { display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-6); max-width: 720px; }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: var(--space-4); }
+.swatch { padding: 0; overflow: hidden; display: flex; flex-direction: column; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.swatch[aria-pressed="true"] { border-color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
+.swatch__strip { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1.2fr; height: 64px; }
+.swatch__meta { padding: var(--space-3) var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: 2px; }
+.swatch__meta span:last-child { color: var(--ink-muted); font-size: 13px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-4); }
+.gallery .lt-card { display: flex; flex-direction: column; gap: var(--space-4); }
+.pack { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--space-4); }
+.pack .lt-card { display: flex; flex-direction: column; gap: var(--space-3); }
+.pack .lt-card p { color: var(--ink-muted); }
+.mini-console { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-4); }
+.mini-console .lt-kpi__value { font-size: 30px; }
+.site-foot { border-top: 1px solid var(--line); padding-block: var(--space-6); color: var(--ink-muted); font-size: 14px; }
+@media (max-width: 600px) { .demo-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .demo-kpis .lt-card { padding: var(--space-4); } }
+.demo-chart { width: 100%; }
+.site-foot a { display: inline-flex; align-items: center; min-height: 40px; }
+@media (pointer: coarse) { .site-foot a { min-height: 44px; } }
+@media (max-width: 380px) { .demo-brand-name { display: none; } .demo-mobile-brand { min-width: 44px; justify-content: center; } }

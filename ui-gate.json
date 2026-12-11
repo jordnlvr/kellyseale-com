@@ -1,39 +1,172 @@
 {
   "routes": [
-    { "name": "champagne", "path": "/?palette=champagne" },
-    { "name": "ember", "path": "/?palette=ember" },
-    { "name": "safety", "path": "/?palette=safety" },
-    { "name": "lime", "path": "/?palette=lime" },
-    { "name": "mint", "path": "/?palette=mint" },
-    { "name": "work-merge-gates-champagne", "path": "/work/merge-gates/?palette=champagne" },
-    { "name": "work-merge-gates-ember", "path": "/work/merge-gates/?palette=ember" },
-    { "name": "work-merge-gates-safety", "path": "/work/merge-gates/?palette=safety" },
-    { "name": "work-merge-gates-lime", "path": "/work/merge-gates/?palette=lime" },
-    { "name": "work-merge-gates-mint", "path": "/work/merge-gates/?palette=mint" },
-    { "name": "work-concord2-champagne", "path": "/work/concord2/?palette=champagne" },
-    { "name": "work-concord2-ember", "path": "/work/concord2/?palette=ember" },
-    { "name": "work-concord2-safety", "path": "/work/concord2/?palette=safety" },
-    { "name": "work-concord2-lime", "path": "/work/concord2/?palette=lime" },
-    { "name": "work-concord2-mint", "path": "/work/concord2/?palette=mint" },
-    { "name": "work-leaguemanage-champagne", "path": "/work/leaguemanage/?palette=champagne" },
-    { "name": "work-leaguemanage-ember", "path": "/work/leaguemanage/?palette=ember" },
-    { "name": "work-leaguemanage-safety", "path": "/work/leaguemanage/?palette=safety" },
-    { "name": "work-leaguemanage-lime", "path": "/work/leaguemanage/?palette=lime" },
-    { "name": "work-leaguemanage-mint", "path": "/work/leaguemanage/?palette=mint" },
-    { "name": "lab-build-trace-champagne", "path": "/lab/build-trace/?palette=champagne" },
-    { "name": "lab-build-trace-ember", "path": "/lab/build-trace/?palette=ember" },
-    { "name": "lab-build-trace-safety", "path": "/lab/build-trace/?palette=safety" },
-    { "name": "lab-build-trace-lime", "path": "/lab/build-trace/?palette=lime" },
-    { "name": "lab-build-trace-mint", "path": "/lab/build-trace/?palette=mint" },
-    { "name": "notes-crew-run-length-champagne", "path": "/notes/crew-run-length/?palette=champagne" },
-    { "name": "notes-crew-run-length-ember", "path": "/notes/crew-run-length/?palette=ember" },
-    { "name": "notes-crew-run-length-safety", "path": "/notes/crew-run-length/?palette=safety" },
-    { "name": "notes-crew-run-length-lime", "path": "/notes/crew-run-length/?palette=lime" },
-    { "name": "notes-crew-run-length-mint", "path": "/notes/crew-run-length/?palette=mint" },
-    { "name": "notes-cross-provider-review-champagne", "path": "/notes/cross-provider-review/?palette=champagne" },
-    { "name": "notes-cross-provider-review-ember", "path": "/notes/cross-provider-review/?palette=ember" },
-    { "name": "notes-cross-provider-review-safety", "path": "/notes/cross-provider-review/?palette=safety" },
-    { "name": "notes-cross-provider-review-lime", "path": "/notes/cross-provider-review/?palette=lime" },
-    { "name": "notes-cross-provider-review-mint", "path": "/notes/cross-provider-review/?palette=mint" }
+    {
+      "name": "champagne",
+      "path": "/?palette=champagne"
+    },
+    {
+      "name": "ember",
+      "path": "/?palette=ember"
+    },
+    {
+      "name": "safety",
+      "path": "/?palette=safety"
+    },
+    {
+      "name": "lime",
+      "path": "/?palette=lime"
+    },
+    {
+      "name": "mint",
+      "path": "/?palette=mint"
+    },
+    {
+      "name": "work-merge-gates-champagne",
+      "path": "/work/merge-gates/?palette=champagne"
+    },
+    {
+      "name": "work-merge-gates-ember",
+      "path": "/work/merge-gates/?palette=ember"
+    },
+    {
+      "name": "work-merge-gates-safety",
+      "path": "/work/merge-gates/?palette=safety"
+    },
+    {
+      "name": "work-merge-gates-lime",
+      "path": "/work/merge-gates/?palette=lime"
+    },
+    {
+      "name": "work-merge-gates-mint",
+      "path": "/work/merge-gates/?palette=mint"
+    },
+    {
+      "name": "work-concord2-champagne",
+      "path": "/work/concord2/?palette=champagne"
+    },
+    {
+      "name": "work-concord2-ember",
+      "path": "/work/concord2/?palette=ember"
+    },
+    {
+      "name": "work-concord2-safety",
+      "path": "/work/concord2/?palette=safety"
+    },
+    {
+      "name": "work-concord2-lime",
+      "path": "/work/concord2/?palette=lime"
+    },
+    {
+      "name": "work-concord2-mint",
+      "path": "/work/concord2/?palette=mint"
+    },
+    {
+      "name": "work-leaguemanage-champagne",
+      "path": "/work/leaguemanage/?palette=champagne"
+    },
+    {
+      "name": "work-leaguemanage-ember",
+      "path": "/work/leaguemanage/?palette=ember"
+    },
+    {
+      "name": "work-leaguemanage-safety",
+      "path": "/work/leaguemanage/?palette=safety"
+    },
+    {
+      "name": "work-leaguemanage-lime",
+      "path": "/work/leaguemanage/?palette=lime"
+    },
+    {
+      "name": "work-leaguemanage-mint",
+      "path": "/work/leaguemanage/?palette=mint"
+    },
+    {
+      "name": "lab-build-trace-champagne",
+      "path": "/lab/build-trace/?palette=champagne"
+    },
+    {
+      "name": "lab-build-trace-ember",
+      "path": "/lab/build-trace/?palette=ember"
+    },
+    {
+      "name": "lab-build-trace-safety",
+      "path": "/lab/build-trace/?palette=safety"
+    },
+    {
+      "name": "lab-build-trace-lime",
+      "path": "/lab/build-trace/?palette=lime"
+    },
+    {
+      "name": "lab-build-trace-mint",
+      "path": "/lab/build-trace/?palette=mint"
+    },
+    {
+      "name": "notes-crew-run-length-champagne",
+      "path": "/notes/crew-run-length/?palette=champagne"
+    },
+    {
+      "name": "notes-crew-run-length-ember",
+      "path": "/notes/crew-run-length/?palette=ember"
+    },
+    {
+      "name": "notes-crew-run-length-safety",
+      "path": "/notes/crew-run-length/?palette=safety"
+    },
+    {
+      "name": "notes-crew-run-length-lime",
+      "path": "/notes/crew-run-length/?palette=lime"
+    },
+    {
+      "name": "notes-crew-run-length-mint",
+      "path": "/notes/crew-run-length/?palette=mint"
+    },
+    {
+      "name": "notes-cross-provider-review-champagne",
+      "path": "/notes/cross-provider-review/?palette=champagne"
+    },
+    {
+      "name": "notes-cross-provider-review-ember",
+      "path": "/notes/cross-provider-review/?palette=ember"
+    },
+    {
+      "name": "notes-cross-provider-review-safety",
+      "path": "/notes/cross-provider-review/?palette=safety"
+    },
+    {
+      "name": "notes-cross-provider-review-lime",
+      "path": "/notes/cross-provider-review/?palette=lime"
+    },
+    {
+      "name": "notes-cross-provider-review-mint",
+      "path": "/notes/cross-provider-review/?palette=mint"
+    },
+    {
+      "name": "work-lathe-champagne",
+      "path": "/work/lathe/?palette=champagne"
+    },
+    {
+      "name": "work-lathe-ember",
+      "path": "/work/lathe/?palette=ember"
+    },
+    {
+      "name": "work-lathe-safety",
+      "path": "/work/lathe/?palette=safety"
+    },
+    {
+      "name": "work-lathe-lime",
+      "path": "/work/lathe/?palette=lime"
+    },
+    {
+      "name": "work-lathe-mint",
+      "path": "/work/lathe/?palette=mint"
+    },
+    {
+      "name": "kit-lathe-home",
+      "path": "/kits/lathe/"
+    },
+    {
+      "name": "kit-lathe-app",
+      "path": "/kits/lathe/app.html"
+    }
   ]
 }
