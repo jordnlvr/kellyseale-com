@@ -167,7 +167,7 @@
         var btn = el('button', 'bt-jump', 'Reverified by ' + roleLabel(spanById[id].role) + ' span');
         btn.type = 'button';
         btn.addEventListener('click', function () {
-          selectSpan(id, { scrollToRow: true });
+          selectSpan(id, { scrollToRow: true, focusRow: true });
         });
         return btn;
       }
@@ -190,6 +190,10 @@
         statusEl.textContent = 'Selected ' + roleLabel(s.role) + ' span, status ' + s.status;
       }
       if (opts && opts.scrollToRow) revealRow(id);
+      if (opts && opts.focusRow) {
+        var focusBtn = rowSelector(id);
+        if (focusBtn) focusBtn.focus({ preventScroll: true });
+      }
     }
 
     function rowSelector(id) {
@@ -317,7 +321,7 @@
             var jump = el('button', 'bt-jump', 'Select ' + roleLabel(spanById[f.fromSpan].role) + ' span');
             jump.type = 'button';
             jump.addEventListener('click', function () {
-              selectSpan(f.fromSpan, { scrollToRow: true });
+              selectSpan(f.fromSpan, { scrollToRow: true, focusRow: true });
             });
             item.appendChild(jump);
           }
