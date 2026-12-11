@@ -761,7 +761,7 @@ let lastDeckIndex;
         const over = [...document.querySelectorAll('body *')].filter((el) => { const b = el.getBoundingClientRect(); return b.width && (b.right > innerWidth + 0.5 || b.left < -0.5) && !el.closest('pre, .sr-only, .skip'); }).map((el) => el.className || el.tagName).slice(0, 4);
         const bars = [...document.querySelectorAll('.cs-bars li')].map((li) => {
           const t = li.querySelector('.cs-bar-track').getBoundingClientRect(), f = li.querySelector('.cs-bar-fill').getBoundingClientRect();
-          return { v: li.querySelector('.cs-bar-v').textContent, ratio: t.width ? (f.width / (t.width - 2)) * 100 : -1 };
+          return { v: li.querySelector('.cs-bar-v').textContent, ratio: t.width ? (f.width / (t.width - 2)) * 100 : -1, track: t.width - 2 };
         });
         return { over: document.documentElement.scrollWidth - innerWidth, outside: over, small, sections: document.querySelectorAll('.cs-text section').length, toc: document.querySelectorAll('.cs-toc a').length,
           bars, md: document.querySelector('link[rel=alternate][type="text/markdown"]')?.getAttribute('href'), home: document.querySelector('.cs-home')?.getAttribute('href'),
@@ -779,8 +779,9 @@ let lastDeckIndex;
       if (k.palette !== pal || k.theme !== theme) bad.push(`palette/theme not applied: wanted ${pal}/${theme}, got ${k.palette}/${k.theme}`);
       if (k.cls > 0) bad.push(`layout shift ${k.cls}`);
       if (k.sections !== spec.sections.length || k.toc !== spec.sections.length || k.md !== `/notes/${slug}.md` || k.home !== '/#lab') bad.push(JSON.stringify({ sections: k.sections, toc: k.toc, md: k.md, home: k.home }));
-      // Bar fill is a percentage of the track's inner width (track has a 1px border each side); allow 1.5 points for subpixel rounding.
-      if (k.bars.length !== wantBars.length || k.bars.some((b, i) => b.v !== wantBars[i].v || Math.abs(b.ratio - wantBars[i].w) > 1.5)) bad.push(`bars differ from the spec ${JSON.stringify(k.bars)}`);
+      // Bar fill is a percentage of the track's inner width (track has a 1px border each side). Tolerance: half a point, or
+      // one device pixel on a narrow track, whichever is larger, so a bar one tenth off on a wide screen still fails.
+      if (k.bars.length !== wantBars.length || k.bars.some((b, i) => b.v !== wantBars[i].v || Math.abs(b.ratio - wantBars[i].w) > Math.max(0.5, 100 / Math.max(1, b.track)))) bad.push(`bars differ from the spec ${JSON.stringify(k.bars)}`);
       if (bad.length) issues.push(`field note /notes/${slug}/ at ${w}x${h} ${theme} ${pal}: ${bad.join('; ')}`);
       N.views++; N.maxOverflow = Math.max(N.maxOverflow, k.over); N.minContrast = Math.min(N.minContrast, a.min); N.maxCls = Math.max(N.maxCls, k.cls);
       await ctx.close();

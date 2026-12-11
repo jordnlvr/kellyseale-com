@@ -599,16 +599,16 @@ test('both field-note specs validate, use bars, link each other and their own Ma
     for (const other of NOTE_SLUGS.filter((x) => x !== slug)) assert.ok(links.includes(`"/notes/${other}/"`), `${slug} links ${other}`);
     const barBlocks = s.sections.flatMap((x) => x.blocks).filter((b) => b.type === 'bars');
     assert.ok(barBlocks.length >= 1);
-    // "a of b runs/reviews" detail must round to the bar value (one decimal), so the bar cannot drift from the count.
+    // Every bar's "a of b runs|reviews" detail must round to its value (one decimal), so the bar cannot drift from the count.
     for (const r of barBlocks.flatMap((b) => b.rows)) {
-      const m = /^([\d,]+) of ([\d,]+) runs$/.exec(r.detail);
-      if (m) assert.equal(Math.round((1000 * +m[1].replace(/,/g, '')) / +m[2].replace(/,/g, '')) / 10, r.value, `${slug}: ${r.label}`);
+      const m = /^([\d,]+) of ([\d,]+) (runs|reviews)$/.exec(r.detail);
+      assert.ok(m, `${slug}: ${r.label} detail is "a of b runs|reviews"`);
+      assert.equal(Math.round((1000 * +m[1].replace(/,/g, '')) / +m[2].replace(/,/g, '')) / 10, r.value, `${slug}: ${r.label}`);
     }
   }
+  // The review cohorts add up to the cross-provider total the note quotes.
   const rev = note('cross-provider-review').sections.flatMap((x) => x.blocks).find((b) => b.type === 'bars').rows;
-  const total = rev.reduce((a, r) => a + +/^([\d,]+) reviews$/.exec(r.detail)[1].replace(/,/g, ''), 0);
-  assert.equal(total, 1262);
-  for (const r of rev) assert.equal(Math.round((1000 * +/^([\d,]+)/.exec(r.detail)[1].replace(/,/g, '')) / total) / 10, r.value, r.label);
+  assert.equal(rev.reduce((a, r) => a + +/ of ([\d,]+) /.exec(r.detail)[1].replace(/,/g, ''), 0), 1263);
 });
 
 test('build writes /notes/<slug>/ and .md, lists them in llms.txt, mcp.json, the Ctrl K commands and the sitemap', () => {

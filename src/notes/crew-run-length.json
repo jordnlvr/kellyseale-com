@@ -6,7 +6,7 @@
   "description": "Aggregate counts from the run ledger of my own multi-agent crew, 2026-09-24 to 2026-12-11: how often a run finished as done at each run length, what that changed in how I size work, and why every run now ends at a cross-provider review.",
   "datePublished": "2026-12-11",
   "lead": [
-    ["My agent crew writes one ledger row for every run: role, provider, duration, and the outcome the runner recorded. Between 2026-09-24 and 2026-12-11 that ledger reached ", { "strong": "17,921 runs" }, " across 37 roles and five model providers."],
+    ["My agent crew's runner writes one ledger row for each run it records: role, provider, duration, and the outcome it recorded. Between 2026-09-24 and 2026-12-11 that ledger reached ", { "strong": "17,921 runs" }, " across 37 roles and five model providers."],
     ["This note is aggregate counts only, pulled from that ledger on the day it was published. No prompts, file paths, hosts, or names. The one pattern that changed how I work: the longer a run went, the less often it finished."]
   ],
   "badges": ["17,921 runs", "2026-09-24 to 2026-12-11", "37 roles", "5 model providers", "Aggregate counts only"],
@@ -19,7 +19,7 @@
       "id": "the-ledger",
       "title": "What the ledger records",
       "blocks": [
-        { "type": "p", "runs": ["Every specialist on the crew (builder, reviewer, designer, researcher, and so on) runs through one runner. When a run ends, the runner appends a row with how long it took and an outcome: ", { "code": "done" }, ", ", { "code": "partial" }, ", ", { "code": "failed" }, ", or ", { "code": "unknown" }, " when it could not tell."] },
+        { "type": "p", "runs": ["Specialists on the crew (builder, reviewer, designer, researcher, and so on) are dispatched through one runner. When a recorded run ends, the runner appends a row with how long it took and an outcome: ", { "code": "done" }, ", ", { "code": "partial" }, ", ", { "code": "failed" }, ", or ", { "code": "unknown" }, " when it could not tell."] },
         { "type": "p", "runs": ["Across all 17,921 runs, 14,733 recorded ", { "code": "done" }, " (82.2%), 1,993 ", { "code": "partial" }, ", 940 ", { "code": "failed" }, ", and 255 ", { "code": "unknown" }, ". Most runs are short: the median is 4.3 minutes, 90% end within 16.1 minutes, and 99% within 39.9 minutes."] }
       ]
     },
@@ -48,9 +48,9 @@
       "title": "What I changed because of it",
       "blocks": [
         { "type": "list", "ordered": false, "items": [
-          [{ "strong": "A run-size budget." }, " Each worker run now has a soft budget of 25 minutes or 40 turns. When it hits the budget it writes a structured ", { "code": "progress.json" }, " and hands off to a fresh run, up to three hops, instead of grinding on in a stale context."],
-          [{ "strong": "Smaller slices." }, " Work is cut so one slice fits inside that budget, with its own acceptance list that a different agent verifies against the exact commit."],
-          [{ "strong": "Review outside the builder." }, " A run that says ", { "code": "done" }, " is a claim. A reviewer on a different model provider checks it before anything merges, and the merge gates check the receipts name the commit being merged."]
+          [{ "strong": "A run-size budget." }, " The runner now has an opt-in soft budget, 25 minutes or 40 tool calls by default. I turn it on for long build work. A run that hits it writes a structured ", { "code": "progress.json" }, " and hands off to a fresh run, up to three hops, instead of grinding on in a stale context."],
+          [{ "strong": "Smaller slices." }, " Site and tooling work is cut into slices sized for that budget, each with an acceptance list that is verified against the exact commit."],
+          [{ "strong": "Review outside the builder." }, " A run that says ", { "code": "done" }, " is a claim. On those slices, a reviewer on a different model provider checks it before it merges, and the merge gates check that the receipts name the commit being merged."]
         ] },
         { "type": "p", "runs": ["The second field note covers what those reviews found: ", { "link": { "label": "Why a model should not grade its own pull request", "href": "/notes/cross-provider-review/" } }, "."] }
       ]
@@ -59,8 +59,8 @@
       "id": "data",
       "title": "The numbers as data",
       "blocks": [
-        { "type": "p", "runs": ["The same counts, in the shape the pull script writes them. Runs are bucketed by recorded duration; each bucket includes its lower bound."] },
-        { "type": "code", "label": "Run length buckets, pulled 2026-12-11", "lang": "json", "copyable": true, "code": "[\n  { \"length\": \"0-5 min\", \"runs\": 9951,\n    \"done\": 8654, \"partial\": 643, \"failed\": 572, \"unknown\": 82 },\n  { \"length\": \"5-15 min\", \"runs\": 5924,\n    \"done\": 4825, \"partial\": 867, \"failed\": 162, \"unknown\": 70 },\n  { \"length\": \"15-30 min\", \"runs\": 1638,\n    \"done\": 1086, \"partial\": 413, \"failed\": 76, \"unknown\": 63 },\n  { \"length\": \"30-60 min\", \"runs\": 383,\n    \"done\": 162, \"partial\": 65, \"failed\": 122, \"unknown\": 34 },\n  { \"length\": \"60+ min\", \"runs\": 25,\n    \"done\": 6, \"partial\": 5, \"failed\": 8, \"unknown\": 6 }\n]" },
+        { "type": "p", "runs": ["The same counts, in the shape the pull script writes them. The snapshot holds every row recorded up to 2026-12-11 11:40 UTC. Runs are bucketed by recorded duration; each bucket includes its lower bound."] },
+        { "type": "code", "label": "Run length buckets (snapshot)", "lang": "json", "copyable": true, "code": "[\n  { \"length\": \"0-5 min\", \"runs\": 9951,\n    \"done\": 8654, \"partial\": 643, \"failed\": 572, \"unknown\": 82 },\n  { \"length\": \"5-15 min\", \"runs\": 5924,\n    \"done\": 4825, \"partial\": 867, \"failed\": 162, \"unknown\": 70 },\n  { \"length\": \"15-30 min\", \"runs\": 1638,\n    \"done\": 1086, \"partial\": 413, \"failed\": 76, \"unknown\": 63 },\n  { \"length\": \"30-60 min\", \"runs\": 383,\n    \"done\": 162, \"partial\": 65, \"failed\": 122, \"unknown\": 34 },\n  { \"length\": \"60+ min\", \"runs\": 25,\n    \"done\": 6, \"partial\": 5, \"failed\": 8, \"unknown\": 6 }\n]" },
         { "type": "p", "runs": ["Also available as ", { "link": { "label": "this page in Markdown", "href": "/notes/crew-run-length.md" } }, "."] }
       ]
     }

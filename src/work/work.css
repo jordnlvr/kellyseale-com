@@ -186,7 +186,7 @@ a:hover { text-decoration-thickness: 2px; }
 .cs-text .cs-bars-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .cs-text .cs-bars-list li { margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; align-items: baseline; }
 .cs-bar-k { font: 600 15px/1.35 var(--sans); color: var(--ink); }
-.cs-bar-v { font: 600 15px/1.35 var(--mono); color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.cs-bar-v { font: 500 15px/1.35 var(--mono); color: var(--accent-text); font-variant-numeric: tabular-nums; }
 [data-theme="light"] .cs-bar-v { color: var(--ink); }
 .cs-bar-track { grid-column: 1 / -1; display: block; height: 10px; border-radius: 5px; background: var(--well); border: 1px solid var(--line); overflow: hidden; }
 .cs-bar-fill { display: block; height: 100%; background: var(--accent); }
