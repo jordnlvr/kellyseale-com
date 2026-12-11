@@ -121,6 +121,16 @@ a:hover { text-decoration-thickness: 2px; }
 .cs-status.is-compare { color: var(--ink); }
 .cs-ev-frame { overflow: hidden; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--well); aspect-ratio: 720 / 450; }
 .cs-ev-frame img { display: block; width: 100%; height: auto; }
+/* Keep the complete, portrait-shaped Tab Gate panel readable in its evidence card. */
+.cs-ev-frame:has(> img[src="/assets/proof-tab-gate-panel.jpg"]) {
+  width: min(100%, 420px);
+  aspect-ratio: auto;
+  margin-inline: auto;
+}
+:root:has(link[rel="alternate"][href="/work/tab-gate.md"]) .cs-toc ol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .cs-ev-sum { margin: 12px 0 10px; font-size: 15.5px; line-height: 1.55; color: var(--ink); }
 .cs-facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; }
 .cs-facts > div { display: grid; grid-template-columns: minmax(0, 15em) minmax(0, 1fr); gap: 4px 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
@@ -159,6 +169,7 @@ a:hover { text-decoration-thickness: 2px; }
 @media (max-width: 768px) {
   /* Every contents link and Copy button stays a full 44px tap target on tablets and phones. */
   .cs-toc ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+  :root:has(link[rel="alternate"][href="/work/tab-gate.md"]) .cs-toc ol { grid-template-columns: minmax(0, 1fr); }
   .cs-toc a { min-height: 44px; }
   .cs-copy { min-height: 44px; min-width: 76px; }
   .cs-code-h { min-height: 54px; }
@@ -174,6 +185,17 @@ a:hover { text-decoration-thickness: 2px; }
   .arch-grid { padding: 12px; }
   .cs-ev-card { padding: 10px; }
   .cs-code pre { padding: 12px; font-size: 13px; }
+  :root:has(link[rel="alternate"][href="/work/tab-gate.md"]) {
+    & .cs-bar-in { gap: 8px; }
+    & .cs-bar-r { gap: 4px; }
+    & :is(.cs-home, .cs-jump, .cs-mode) {
+      min-width: 44px;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    & .cs-home { padding-right: 4px; }
+    & :is(.cs-jump, .cs-mode) { padding-inline: 6px; }
+  }
 }
 
 .cs-foot { border-top: 1px solid var(--line); padding: 24px 0 40px; }
