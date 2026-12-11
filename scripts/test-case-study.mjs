@@ -463,6 +463,16 @@ test('leaguemanage: zero glued inline runs', () => {
   assert.deepEqual(gluedRuns(c2()), [], 'concord2 holds the same rule');
 });
 
+// Public clean-copy hygiene, shared between the real output scan and the negative-sample test.
+const LM_HYGIENE = [
+  ['em dash', /\u2014/],
+  ['email address', /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i],
+  ['Windows drive path', /\b[A-Z]:[\\/](?!\/)/i],
+  ['user home path', /(?:^|[^A-Za-z])(?:Users|home)[\\/]\w/],
+  ['internal codename', /\b(OneSource|MarketHub|MoneyManager|LifeManager|EvoBrain)\b/i],
+  ['banned venue term', /\bPratt\b/i],
+];
+
 test('leaguemanage renders HTML and Markdown with full content parity and clean copy', () => {
   const s = lm();
   const { html, md } = renderCaseStudy(s, LM_OPTS);
@@ -473,17 +483,8 @@ test('leaguemanage renders HTML and Markdown with full content parity and clean 
   }
   assert.doesNotMatch(md, HTML_TAG);
   assert.doesNotMatch(html + md, /\p{Extended_Pictographic}/u);
-  // Public clean-copy hygiene, checked on the source spec and on both rendered outputs.
-  const HYGIENE = [
-    ['em dash', /\u2014/],
-    ['email address', /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i],
-    ['Windows drive path', /\b[A-Z]:[\\/](?!\/)/i],
-    ['user home path', /(?:^|[^A-Za-z])(?:Users|home)[\\/]\w/],
-    ['internal codename', /\b(OneSource|MarketHub|MoneyManager|LifeManager|EvoBrain)\b/i],
-    ['banned venue term', /\bPratt\b/i],
-  ];
   for (const [where, text] of [['spec', readFileSync(LM_PATH, 'utf8')], ['html', html], ['md', md]]) {
-    for (const [what, re] of HYGIENE) assert.doesNotMatch(text, re, `${what} in leaguemanage ${where}`);
+    for (const [what, re] of LM_HYGIENE) assert.doesNotMatch(text, re, `${what} in leaguemanage ${where}`);
   }
   assert.doesNotMatch(html, /\{\{\w+\}\}/);
   assert.equal((html.match(/<section id=/g) || []).length, 7);
@@ -500,9 +501,8 @@ test('leaguemanage renders HTML and Markdown with full content parity and clean 
 
 test('leaguemanage hygiene patterns catch each banned form', () => {
   const samples = ['a \u2014 b', 'mail me at x.y@example.org', 'C:\\Workspace\\x', 'c:/repo', 'see /Users/kel', 'Users\\kel', 'the OneSource app', 'evobrain notes', 'the Pratt courts'];
-  const res = [/\u2014/, /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i, /\b[A-Z]:[\\/](?!\/)/i, /(?:^|[^A-Za-z])(?:Users|home)[\\/]\w/, /\b(OneSource|MarketHub|MoneyManager|LifeManager|EvoBrain)\b/i, /\bPratt\b/i];
-  for (const s of samples) assert.ok(res.some((re) => re.test(s)), `no hygiene pattern catches: ${s}`);
-  assert.ok(!res.some((re) => re.test('https://league-manage-production.up.railway.app/guide')), 'a URL is not a drive path');
+  for (const s of samples) assert.ok(LM_HYGIENE.some(([, re]) => re.test(s)), `no hygiene pattern catches: ${s}`);
+  assert.ok(!LM_HYGIENE.some(([, re]) => re.test('https://league-manage-production.up.railway.app/guide')), 'a URL is not a drive path');
 });
 
 test('only the LeagueManage poster letterboxes; every other case-study poster keeps object-fit: cover', () => {
