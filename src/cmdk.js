@@ -105,7 +105,10 @@
     if (c.act === 'theme') return setTheme();
     if (c.act === 'copy') return copy(c.text, c.done || 'Copied');
     if (!c.href) return;
-    if (/^https?:/.test(c.href)) { var w = window.open(c.href, '_blank', 'noopener'); if (!w) location.href = c.href; return; }
+    if (/^https?:/.test(c.href)) {
+      // A real link click: one navigation, new tab, no opener. (window.open with noopener returns null even on success.)
+      var a = d.createElement('a'); a.href = c.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; d.body.appendChild(a); a.click(); a.remove(); return;
+    }
     var here = location.pathname, hash = c.href.indexOf('#');
     if (hash !== -1 && c.href.slice(0, hash) === here) {
       var t = d.getElementById(c.href.slice(hash + 1));

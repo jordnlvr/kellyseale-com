@@ -917,11 +917,19 @@ for (const cfg of [
   const get = async (p) => { const r = await fetch(BASE + p.replace(/^\//, '')); return { status: r.status, type: r.headers.get('content-type') || '', body: await r.text() }; };
   const llms = await get('/llms.txt');
   if (llms.status !== 200 || !llms.type.startsWith('text/plain') || !/^# \S/.test(llms.body) || !/\n> \S/.test(llms.body)) issues.push(`llms.txt: ${llms.status} ${llms.type}`);
-  const llmsLinks = [...llms.body.matchAll(/\]\((https:\/\/kellyseale\.com\/[^)]*)\)/g)].map((m) => new URL(m[1]).pathname);
+  // Every site link in llms.txt and every manifest URI must be on the site origin, then resolve locally.
+  const ORIGIN = 'https://kellyseale.com';
+  const llmsAll = [...llms.body.matchAll(/\]\(([^)]*)\)/g)].map((m) => m[1]);
+  const llmsLinks = llmsAll.filter((u) => u.startsWith(ORIGIN + '/')).map((u) => new URL(u).pathname);
+  const llmsForeign = llmsAll.filter((u) => !u.startsWith(ORIGIN + '/') && !/^https:\/\/(github\.com|www\.linkedin\.com)\//.test(u));
+  if (llmsForeign.length) issues.push(`llms.txt links outside the site, GitHub, and LinkedIn: ${llmsForeign.join(', ')}`);
   const mcp = await get('/mcp.json');
   let manifest = null;
   try { manifest = JSON.parse(mcp.body); } catch { issues.push('mcp.json does not parse'); }
-  const mcpPaths = (manifest?.resources || []).map((r) => new URL(r.uri).pathname);
+  const mcpUris = (manifest?.resources || []).map((r) => r.uri);
+  const mcpForeign = mcpUris.filter((u) => typeof u !== 'string' || !u.startsWith(ORIGIN + '/'));
+  if (mcpForeign.length) issues.push(`mcp.json resources off the site origin: ${mcpForeign.join(', ')}`);
+  const mcpPaths = mcpUris.filter((u) => !mcpForeign.includes(u)).map((u) => new URL(u).pathname);
   if (mcp.status !== 200 || !mcp.type.includes('application/json') || !mcpPaths.length || !/No MCP server runs at this address/.test(manifest?.description || '')) issues.push(`mcp.json: ${mcp.status} ${mcp.type} ${mcpPaths.length} resources`);
   const deadLinks = [];
   for (const p of [...new Set([...llmsLinks, ...mcpPaths])]) { const r = await fetch(BASE + p.replace(/^\//, '')); if (r.status !== 200) deadLinks.push(`${p} ${r.status}`); }
@@ -957,9 +965,26 @@ for (const cfg of [
     if (a.fails.length) bad.push(`contrast with palette open ${JSON.stringify(a.fails.slice(0, 4))}`);
     const tag = `${route || 'home'}-${w}-${theme}`;
     await page.screenshot({ path: path.join(OUT, `cmdk-${tag.replace(/\//g, '')}.png`) });
-    // Escape closes and returns focus to where it was.
+    // Escape closes. Opened from the button, focus must come back to that button.
     await page.keyboard.press('Escape');
     if (await dlg.isVisible()) bad.push('Escape did not close');
+    await opener.click();
+    await dlg.waitFor({ state: 'visible', timeout: 4000 }).catch(() => {});
+    await page.keyboard.press('Escape');
+    const focusBack = await page.evaluate(() => !!document.activeElement && document.activeElement.hasAttribute('data-cmdk'));
+    if (!focusBack) bad.push('focus did not return to the Jump to button after Escape');
+    // An external command opens one new tab and leaves this tab where it is.
+    const before = page.url();
+    await opener.click();
+    await page.keyboard.type('GitHub profile');
+    const popup = ctx.waitForEvent('page', { timeout: 4000 }).catch(() => null);
+    await ctx.route(/^https:\/\/github\.com\//, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
+    await page.keyboard.press('Enter');
+    const pop = await popup;
+    await page.waitForTimeout(300);
+    if (!pop) bad.push('external command opened no new tab');
+    else { const opener2 = await pop.evaluate(() => window.opener === null).catch(() => true); if (!opener2) bad.push('new tab kept window.opener'); await pop.close(); }
+    if (page.url() !== before) bad.push(`external command also navigated this tab to ${page.url()}`);
     // Theme action through the palette flips data-theme.
     await opener.click();
     await page.keyboard.type('light or dark');

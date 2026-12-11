@@ -331,7 +331,7 @@ const llms = [
   ...caseList.map((c) => `- [${c.title}](${c.md}): ${c.description}`), '',
   '## Lab', '',
   `- [Recorded build trace](${abs('/lab/build-trace.json')}): redacted ledger behind ${abs('/lab/build-trace/')}. Spans, findings, and fixing commits from one build phase. No prompts or hosts.`,
-  `- [Claims ledger](${abs('/proof.json')}): every number and release on the home page, with the digests the prepublish check signed.`, '',
+  `- [Claims ledger](${abs('/proof.json')}): the figures and releases the home page quotes, with the SHA-256 hashes the prepublish check recorded.`, '',
   '## Open source', '',
   ...projects.map((p) => `- [${p.name}](${p.repo}): ${p.summary}`), '',
   '## Optional', '',
@@ -350,7 +350,7 @@ const mcpManifest = {
     { uri: abs('/llms.txt'), name: 'llms.txt', title: 'Site index for language models', mimeType: 'text/plain', description: 'Short index of everything below.' },
     ...caseList.map((c) => ({ uri: c.md, name: c.md.split('/').pop(), title: c.title, mimeType: 'text/markdown', description: c.description })),
     { uri: abs('/lab/build-trace.json'), name: 'build-trace.json', title: 'Recorded build trace', mimeType: 'application/json', description: 'Redacted build ledger: spans, findings, fixing commits.' },
-    { uri: abs('/proof.json'), name: 'proof.json', title: 'Claims ledger', mimeType: 'application/json', description: 'Every number and release on the home page.' },
+    { uri: abs('/proof.json'), name: 'proof.json', title: 'Claims ledger', mimeType: 'application/json', description: 'Figures and releases the home page quotes, with the SHA-256 hashes the prepublish check recorded.' },
   ],
 };
 const cmds = [
