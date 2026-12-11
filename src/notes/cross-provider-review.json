@@ -1,0 +1,69 @@
+{
+  "slug": "cross-provider-review",
+  "anchor": "lab",
+  "eyebrow": "Field note · Measured on my own agent runs",
+  "title": "Why a model should not grade its own pull request",
+  "description": "In 1,262 reviews where a model from a different provider checked an agent's work, 625 came back FAIL. What those findings look like in a public build ledger, one real catch with its fixing commit, and the review rules I run because of it.",
+  "datePublished": "2026-12-11",
+  "lead": [
+    ["When an agent finishes, it tells you it is done. Between 2026-09-24 and 2026-12-11 my crew logged ", { "strong": "1,262 reviews" }, " where a model from a different provider checked that claim. ", { "strong": "625 of them (49.5%)" }, " came back FAIL."],
+    ["Half. That number is why no agent on my crew grades its own work, and why the merge decision rests on receipts tied to the exact commit."]
+  ],
+  "badges": ["1,282 scored reviews", "1,262 cross-provider", "49.5% FAIL", "30 findings in the public ledger"],
+  "links": [
+    { "label": "Recorded build trace", "href": "/lab/build-trace/" },
+    { "label": "Merge gates case study", "href": "/work/merge-gates/" }
+  ],
+  "sections": [
+    {
+      "id": "the-number",
+      "title": "Half the reviewed work was sent back",
+      "blocks": [
+        { "type": "p", "runs": ["The crew's review log holds 1,312 reviews from the same window. 1,282 ended with a clear verdict (the rest timed out, errored, or returned no clear verdict). Of those, 1,262 had the reviewer on a different model provider than the builder."] },
+        {
+          "type": "bars",
+          "caption": "Verdicts from 1,262 cross-provider reviews, 2026-09-24 to 2026-12-11. One row per review round.",
+          "rows": [
+            { "label": "PASS", "value": 50.5, "detail": "637 reviews" },
+            { "label": "FAIL", "value": 49.5, "detail": "625 reviews" }
+          ]
+        },
+        { "type": "callout", "title": "What this does not prove", "runs": ["Only 20 reviews in the log had a same-provider reviewer, so I cannot say whether a same-provider reviewer is softer. A FAIL can also be a second round on the same work. What the number does show: when a builder said a change was ready, an outside check disagreed about half the time."] }
+      ]
+    },
+    {
+      "id": "public-ledger",
+      "title": "What the findings look like",
+      "blocks": [
+        { "type": "p", "runs": ["The ", { "link": { "label": "recorded build trace", "href": "/lab/build-trace/" } }, " publishes the redacted ledger from one build phase of this site: 62 spans and 30 review findings, each linked to the commit that fixed it."] },
+        { "type": "list", "ordered": false, "items": [
+          [{ "strong": "30 findings" }, " from reviewers on three different providers: 9 must-fix, 15 should-fix, 6 nits."],
+          [{ "strong": "27 linked to a fixing commit" }, ", across 3 commits. 3 have no fixing commit yet."],
+          [{ "strong": "0 re-verification spans recorded yet." }, " The ledger links a finding to its fix, but not yet to the later run that checked the fix. That link is the next thing to add."]
+        ] }
+      ]
+    },
+    {
+      "id": "real-catch",
+      "title": "One real catch: two navigations from one keypress",
+      "blocks": [
+        { "type": "p", "runs": ["This site's Ctrl K command palette was built by one model and reviewed by another. The builder reported it ready. The reviewer's first round came back FAIL with 7 findings. The top one: pressing Enter on an external link (GitHub, LinkedIn) opened the new tab ", { "em": "and" }, " navigated the current page, because a click handler and a manual ", { "code": "location.href" }, " both fired."] },
+        { "type": "p", "runs": ["The fix keeps one navigation path: the palette clicks a real anchor and does nothing else. It shipped in ", { "link": { "label": "commit 64084a3", "href": "https://github.com/jordnlvr/kellyseale-com/commit/64084a3c1cfad2e5428452d49affda251a6de16b" } }, ". The production check now confirms an external command opens exactly one new tab with no opener, and planting the old bug back makes that check fail on all four palette views it tests."] },
+        { "type": "p", "runs": ["The builder was not looking for that bug. A model from a different provider, reading the change cold, found it on the first pass."] }
+      ]
+    },
+    {
+      "id": "rules",
+      "title": "The review rules I run",
+      "blocks": [
+        { "type": "list", "ordered": true, "items": [
+          ["The builder never reviews its own change. The reviewer runs on a different model provider."],
+          ["Two review rounds at most. If the second round still disagrees, a third provider breaks the tie, so a slice cannot loop forever."],
+          ["Every finding gets a fixing commit or stays visibly open. The build ledger links them."],
+          ["Merge only on receipts that name the exact commit being merged. ", { "link": { "label": "pr-proof-gate", "href": "/work/merge-gates/" } }, " fails the merge on a stale or same-provider review receipt."]
+        ] },
+        { "type": "p", "runs": ["The first field note covers the other half of the setup, how long a run should be: ", { "link": { "label": "What 17,921 recorded agent runs say about run length", "href": "/notes/crew-run-length/" } }, ". Also available as ", { "link": { "label": "this page in Markdown", "href": "/notes/cross-provider-review.md" } }, "."] }
+      ]
+    }
+  ]
+}

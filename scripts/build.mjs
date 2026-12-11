@@ -240,7 +240,9 @@ const caseAssets = new Set([...[...commercial, ...projects].filter((p) => p.proo
 const caseMedia = new Set([...(ep.video ? [`/${ep.video.src}`, `/${ep.video.captions}`] : []), ...commercial.filter((c) => c.video).flatMap((c) => ['/' + c.video.src, '/' + c.video.captions])]);
 const CASES = [{ slug: 'merge-gates', vars: {} }, { slug: 'concord2', vars: { concordMetric: ep.metric } }, { slug: 'leaguemanage', vars: {} }];
 for (const href of Object.values(CASE_STUDY_FOR)) if (!CASES.some((c) => href === `/work/${c.slug}/`)) { console.error(`build: ${href} is linked from the home page but is not a case study`); process.exit(1); }
-let caseStudies, workCss, labTrace;
+// Field notes (/notes/<slug>/ + .md) use the same validated spec, template and stylesheet as the case studies.
+const NOTES = ['crew-run-length', 'cross-provider-review'];
+let caseStudies, fieldNotes, workCss, labTrace;
 try {
   caseStudies = CASES.map(({ slug, vars }) => {
     const spec = parseSpec(read(`work/${slug}.json`), vars);
@@ -254,6 +256,12 @@ try {
       if (n > max || n < min) throw new Error(`the Concord2 download figure ${fig} appears ${n} times in ${rel}; allowed ${min} to ${max}`);
     }
     return { slug, title: spec.title, description: spec.description, ...cs };
+  });
+  fieldNotes = NOTES.map((slug) => {
+    const spec = parseSpec(read(`notes/${slug}.json`));
+    const n = renderCaseStudy(spec, { template: read('work/case-study.html'), siteUrl: site.url, author: person.name, validAssets: caseAssets, validMedia: caseMedia, base: 'notes' });
+    if (n.mdHref !== `/notes/${slug}.md`) throw new Error(`field note slug must be "${slug}" to match its dist/ paths (got ${JSON.stringify(n.mdHref)})`);
+    return { slug, title: spec.title, description: spec.description, ...n };
   });
   try { workCss = read('work/work.css'); } catch (e) { throw new Error(`src/work/work.css is missing or unreadable (${e.code || e.message})`); }
   try {
@@ -314,6 +322,11 @@ for (const cs of caseStudies) {
   write(`work/${cs.slug}.md`, cs.md);
 }
 write('work/work.css', workCss);
+for (const n of fieldNotes) {
+  mkdirSync(path.join(DIST, 'notes', n.slug), { recursive: true });
+  write(`notes/${n.slug}/index.html`, n.html);
+  write(`notes/${n.slug}.md`, n.md);
+}
 mkdirSync(path.join(DIST, 'lab', 'build-trace'), { recursive: true });
 write('lab/build-trace/index.html', labTrace.html);
 write('lab/build-trace.css', labTrace.css);
@@ -323,19 +336,22 @@ write('lab/build-trace.json', labTrace.json);
 // All three are generated from the same data as the pages, so a new case study or tool shows up everywhere at once.
 const abs = (p) => new URL(p.replace(/^\//, ''), site.url).href;
 const caseList = caseStudies.map((cs) => ({ title: cs.title, description: cs.description, page: cs.url, md: abs(cs.mdHref) }));
+const noteList = fieldNotes.map((n) => ({ title: n.title, description: n.description, page: n.url, md: abs(n.mdHref) }));
 const llms = [
   `# ${person.name}`, '',
   `> ${person.headline}. ${site.thesis}`, '',
   `${site.workNote} The site files below are Markdown or JSON, so an agent can read them without a browser. Each case study Markdown view is generated from the same spec as its page.`, '',
   '## Case studies', '',
   ...caseList.map((c) => `- [${c.title}](${c.md}): ${c.description}`), '',
+  '## Field notes', '',
+  ...noteList.map((c) => `- [${c.title}](${c.md}): ${c.description}`), '',
   '## Lab', '',
   `- [Recorded build trace](${abs('/lab/build-trace.json')}): redacted ledger behind ${abs('/lab/build-trace/')}. Spans, findings, and fixing commits from one build phase. No prompts or hosts.`,
   `- [Claims ledger](${abs('/proof.json')}): the figures and releases the home page quotes, with the SHA-256 hashes the prepublish check recorded.`, '',
   '## Open source', '',
   ...projects.map((p) => `- [${p.name}](${p.repo}): ${p.summary}`), '',
   '## Optional', '',
-  `- [Resource manifest](${abs('/mcp.json')}): this index, the case-study Markdown, the build ledger, and the claims ledger in the shape of an MCP resources list. Static and read-only; no server runs there.`,
+  `- [Resource manifest](${abs('/mcp.json')}): this index, the case-study and field-note Markdown, the build ledger, and the claims ledger in the shape of an MCP resources list. Static and read-only; no server runs there.`,
   `- [Home page](${site.url}): the full site, with a Ctrl K command palette.`,
   `- [GitHub](${person.github})`,
   `- [LinkedIn](${person.linkedin})`, '',
@@ -348,7 +364,7 @@ const mcpManifest = {
   transport: 'none (static file)',
   resources: [
     { uri: abs('/llms.txt'), name: 'llms.txt', title: 'Site index for language models', mimeType: 'text/plain', description: 'Short index of everything below.' },
-    ...caseList.map((c) => ({ uri: c.md, name: c.md.split('/').pop(), title: c.title, mimeType: 'text/markdown', description: c.description })),
+    ...[...caseList, ...noteList].map((c) => ({ uri: c.md, name: c.md.split('/').pop(), title: c.title, mimeType: 'text/markdown', description: c.description })),
     { uri: abs('/lab/build-trace.json'), name: 'build-trace.json', title: 'Recorded build trace', mimeType: 'application/json', description: 'Redacted build ledger: spans, findings, fixing commits.' },
     { uri: abs('/proof.json'), name: 'proof.json', title: 'Claims ledger', mimeType: 'application/json', description: 'Figures and releases the home page quotes, with the SHA-256 hashes the prepublish check recorded.' },
   ],
@@ -358,6 +374,8 @@ const cmds = [
     .map(([label, href, keys]) => ({ label, kind: 'Section', href, keys })),
   ...caseList.map((c) => ({ label: c.title, kind: 'Case study', href: new URL(c.page).pathname, keys: 'work' })),
   ...caseList.map((c) => ({ label: `${c.title} as Markdown`, kind: 'File', href: new URL(c.md).pathname, keys: 'md text agent' })),
+  ...noteList.map((c) => ({ label: c.title, kind: 'Field note', href: new URL(c.page).pathname, keys: 'notes data measured' })),
+  ...noteList.map((c) => ({ label: `${c.title} as Markdown`, kind: 'File', href: new URL(c.md).pathname, keys: 'notes md text agent' })),
   { label: 'Recorded build trace', kind: 'Lab', href: '/lab/build-trace/', keys: 'ledger spans findings' },
   { label: 'Build ledger JSON', kind: 'File', href: '/lab/build-trace.json', keys: 'trace data agent' },
   { label: 'llms.txt', kind: 'File', href: '/llms.txt', keys: 'agent ai index' },
@@ -376,7 +394,7 @@ write('cmdk-boot.js', read('cmdk-boot.js'));
 write('CNAME', 'kellyseale.com\n');
 write('.nojekyll', '');
 write('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${site.url}sitemap.xml\n`);
-write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.w3.org/2000/svg">\n`.replace('http://www.w3.org/2000/svg', 'http://www.sitemaps.org/schemas/sitemap/0.9') + `  <url><loc>${site.url}</loc></url>\n${caseStudies.map((cs) => `  <url><loc>${cs.url}</loc></url>\n`).join('')}  <url><loc>${site.url}lab/build-trace/</loc></url>\n  <url><loc>${site.url}lab/build-trace.json</loc></url>\n</urlset>\n`);
+write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.w3.org/2000/svg">\n`.replace('http://www.w3.org/2000/svg', 'http://www.sitemaps.org/schemas/sitemap/0.9') + `  <url><loc>${site.url}</loc></url>\n${[...caseStudies, ...fieldNotes].map((cs) => `  <url><loc>${cs.url}</loc></url>\n`).join('')}  <url><loc>${site.url}lab/build-trace/</loc></url>\n  <url><loc>${site.url}lab/build-trace.json</loc></url>\n</urlset>\n`);
 // Public claims ledger: every number and release on the page, with the digests the workstation check signed off.
 // verifiedAt is the newest verified fact date (benchmark run or release), so the same input always builds the same bytes.
 const claims = {
@@ -473,6 +491,7 @@ if (problems.length) {
 console.log(`build: dist/ ready · ${files.length} files · ${systems.length} deck systems · ${commercial.length} commercial · ${projects.length} MIT tools`);
 console.log('build: prepublish receipt PASS · profile and PDF SHA-256 match the workstation zero-hit check');
 console.log(`build: policy gate PASS (0 hits) · Concord2 figure ${figure} in the hero meter, the hero console and the work card only (max 3 in HTML) · Concord2 case study page and .md (max 2 each) · zero third-party URLs`);
+for (const n of fieldNotes) console.log(`build: field note PASS · /notes/${n.slug}/ (${n.words} words) + ${n.mdHref} from one validated spec`);
 for (const cs of caseStudies) console.log(`build: case study PASS · ${cs.mdHref.replace(/\.md$/, '/')} (${cs.words} words) + ${cs.mdHref} from one validated spec`);
 console.log(`build: proof.json PASS · parses, 0 policy hits · ${commercial.length} commercial · ${projects.length} flagships · verifiedAt ${claims.verifiedAt}`);
 if (resumePdf) console.log(`build: approved PDF PASS · ${resumePdf.path} · sha256 ${resumePdf.sha256} · ${resumePdf.pages} page · both extractors · 0 unlisted PDFs`);

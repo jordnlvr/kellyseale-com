@@ -133,6 +133,18 @@ function block(b, where, ctx) {
       assertSafeMedia(b.src, ctx.validMedia, 'mp4', `${where}.src`);
       assertSafeMedia(b.captions, ctx.validMedia, 'vtt', `${where}.captions`);
       break;
+    case 'bars':
+      // Measured shares as horizontal bars. Values are percentages (0 to 100, one decimal at most); the printed value is
+      // derived from the number, so the bar length and its label cannot disagree.
+      keys(b, where, ['type', 'caption', 'rows']);
+      text(b.caption, `${where}.caption`);
+      arr(b.rows, `${where}.rows`, { min: 2 }).forEach((r, i) => {
+        const w = `${where}.rows[${i}]`;
+        keys(r, w, ['label', 'value', 'detail']);
+        text(r.label, `${w}.label`); text(r.detail, `${w}.detail`);
+        if (typeof r.value !== 'number' || !Number.isFinite(r.value) || r.value < 0 || r.value > 100 || Math.round(r.value * 10) !== r.value * 10) fail(`${w}.value`, 'must be a percentage from 0 to 100 with at most one decimal');
+      });
+      break;
     default: fail(where, `unknown block type ${JSON.stringify(b.type)}`);
   }
 }
@@ -177,6 +189,7 @@ export function runHtml(r) {
   return linkHtml(r.link.label, r.link.href);
 }
 const runsHtml = (rs) => rs.map(runHtml).join('');
+export const pctText = (v) => `${v.toFixed(1)}%`;
 const STATUS_LABEL = { fail: 'Fail', pass: 'Pass', compare: 'Fail, then pass' };
 const PLAY = '<svg class="cs-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -211,6 +224,11 @@ function blockHtml(b, sid, n) {
         `<img src="${esc(b.poster)}" width="${b.posterW}" height="${b.posterH}" alt="${esc(b.posterAlt)}" loading="eager" decoding="async"></div>` +
         `<button type="button" class="cs-demo-play" data-cs-play data-src="${esc(b.src)}" data-captions="${esc(b.captions)}" data-label="${esc(b.label)}">${PLAY}<span>Play the ${esc(b.label)}</span><span class="sr-only">, ${fmtDur(b.seconds)}, with audio and English captions</span></button></div>` +
         `<figcaption id="${id}-cap">${esc(b.caption)}</figcaption></figure>`;
+    case 'bars':
+      return `<figure class="cs-bars" aria-labelledby="${id}-cap"><ul class="cs-bars-list">${b.rows.map((r) =>
+        `<li><span class="cs-bar-k">${esc(r.label)}</span><span class="cs-bar-v">${pctText(r.value)}</span>` +
+        `<span class="cs-bar-track" aria-hidden="true"><span class="cs-bar-fill" style="width:${r.value}%"></span></span><span class="cs-bar-d">${esc(r.detail)}</span></li>`).join('')}</ul>` +
+        `<figcaption id="${id}-cap">${esc(b.caption)}</figcaption></figure>`;
     case 'callout': return `<div class="cs-callout" role="note" aria-labelledby="${id}-t"><p class="cs-callout-t" id="${id}-t">${esc(b.title)}</p><p>${runsHtml(b.runs)}</p></div>`;
     default: throw new SpecError(`unknown block type ${b.type}`);
   }
@@ -228,8 +246,13 @@ export function fillTemplate(template, values) {
   return outStr;
 }
 
-export function renderHtml(spec, { template, siteUrl, author }) {
-  const url = `${siteUrl}work/${spec.slug}/`, mdHref = `/work/${spec.slug}.md`;
+/** Pages live under /work/ (case studies) or /notes/ (field notes); both use the same spec, template and stylesheet. */
+export const BASES = ['work', 'notes'];
+const baseOf = (base) => { if (!BASES.includes(base)) throw new SpecError(`base must be one of ${BASES.join(', ')} (got ${JSON.stringify(base)})`); return base; };
+
+export function renderHtml(spec, { template, siteUrl, author, base = 'work' }) {
+  baseOf(base);
+  const url = `${siteUrl}${base}/${spec.slug}/`, mdHref = `/${base}/${spec.slug}.md`;
   const sections = spec.sections.map((s, i) =>
     `<section id="${s.id}" aria-labelledby="${s.id}-h"><h2 id="${s.id}-h"><span class="n" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>${esc(s.title)}</h2>\n` +
     s.blocks.map((b, j) => blockHtml(b, s.id, j + 1)).join('\n') + '\n</section>').join('\n');
@@ -290,15 +313,17 @@ function blockMd(b) {
         c.facts.map((f) => `- **${mdText(f.k)}**: ${mdText(f.v)}`).join('\n')).join('\n\n') + `\n\n*${mdText(b.caption)}*`;
     case 'video':
       return `![${mdText(b.posterAlt)}](${mdHref(b.poster)})\n\n[${mdText(`Watch the ${b.label} (${fmtDur(b.seconds)}, MP4)`)}](${mdHref(b.src)}) · [English captions (WebVTT)](${mdHref(b.captions)})\n\n*${mdText(b.caption)}*`;
+    case 'bars': return b.rows.map((r) => `- **${mdText(r.label)}**: ${pctText(r.value)} (${mdText(r.detail)})`).join('\n') + `\n\n*${mdText(b.caption)}*`;
     case 'callout': return `> **${mdText(b.title)}**\n>\n> ${b.runs.map(runMd).join('')}`;
     default: throw new SpecError(`unknown block type ${b.type}`);
   }
 }
 
-export function renderMarkdown(spec, { siteUrl }) {
+export function renderMarkdown(spec, { siteUrl, base = 'work' }) {
+  baseOf(base);
   const parts = [
     `# ${mdText(spec.title)}`,
-    `*${mdText(spec.eyebrow)}* · Published ${spec.datePublished} · ${siteUrl}work/${spec.slug}/`,
+    `*${mdText(spec.eyebrow)}* · Published ${spec.datePublished} · ${siteUrl}${base}/${spec.slug}/`,
     ...spec.lead.map(runsMd),
     spec.badges.map(mdText).join(' · '),
     spec.links.map((l) => `- [${mdText(l.label)}](${mdHref(l.href)})`).join('\n'),
@@ -324,6 +349,7 @@ export function textsOf(spec) {
       else if (b.type === 'architecture') { outArr.push(b.caption, ...b.connectors); for (const c of b.columns) { outArr.push(c.title); for (const it of c.items) outArr.push(it.name, it.detail); } }
       else if (b.type === 'evidence') { outArr.push(b.caption); for (const c of b.cards) { outArr.push(c.title, c.badge, c.summary, c.imgAlt); for (const f of c.facts) outArr.push(f.k, f.v); } }
       else if (b.type === 'callout') { outArr.push(b.title); runsT(b.runs); }
+      else if (b.type === 'bars') { outArr.push(b.caption); for (const r of b.rows) outArr.push(r.label, pctText(r.value), r.detail); }
       else if (b.type === 'video') outArr.push(b.label, b.caption, b.posterAlt);
     }
   }
@@ -343,10 +369,11 @@ export function parseSpec(raw, vars = {}) {
 }
 
 /** Validate, then render both outputs from the same object. */
-export function renderCaseStudy(spec, { template, siteUrl, author, validAssets, validMedia }) {
+export function renderCaseStudy(spec, { template, siteUrl, author, validAssets, validMedia, base = 'work' }) {
+  baseOf(base);
   validateSpec(spec, { validAssets, validMedia });
-  const html = renderHtml(spec, { template, siteUrl, author });
-  const md = renderMarkdown(spec, { siteUrl });
+  const html = renderHtml(spec, { template, siteUrl, author, base });
+  const md = renderMarkdown(spec, { siteUrl, base });
   const words = textsOf(spec).join(' ').split(/\s+/).filter(Boolean).length;
-  return { html, md, words, url: `${siteUrl}work/${spec.slug}/`, mdHref: `/work/${spec.slug}.md` };
+  return { html, md, words, url: `${siteUrl}${base}/${spec.slug}/`, mdHref: `/${base}/${spec.slug}.md` };
 }
