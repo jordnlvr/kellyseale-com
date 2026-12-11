@@ -27,6 +27,8 @@ button { font: inherit; color: inherit; }
 .cs-home, .cs-md, .cs-mode { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 6px; font: 600 15px/1.2 var(--sans); color: var(--ink); text-decoration: none; }
 .cs-home { padding-left: 0; }
 .cs-md { color: var(--ink-2); }
+.cs-jump { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: none; font: 600 15px/1 var(--sans); color: var(--ink-2); cursor: pointer; }
+.cs-jump:hover { color: var(--accent-text); }
 .cs-mode { border: 1px solid var(--line-strong); background: var(--surface); cursor: pointer; }
 .cs-home:hover, .cs-md:hover { color: var(--accent-text); }
 .cs-mode:hover { border-color: var(--accent-text); }

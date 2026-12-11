@@ -911,6 +911,123 @@ for (const cfg of [
   }
 }
 
+// ---------- 4f. agent-native files, Ctrl K palette, and the contact block (B4) ----------
+{
+  const an = out.agentNative = {};
+  const get = async (p) => { const r = await fetch(BASE + p.replace(/^\//, '')); return { status: r.status, type: r.headers.get('content-type') || '', body: await r.text() }; };
+  const llms = await get('/llms.txt');
+  if (llms.status !== 200 || !llms.type.startsWith('text/plain') || !/^# \S/.test(llms.body) || !/\n> \S/.test(llms.body)) issues.push(`llms.txt: ${llms.status} ${llms.type}`);
+  // Every site link in llms.txt and every manifest URI must be on the site origin, then resolve locally.
+  const ORIGIN = 'https://kellyseale.com';
+  const llmsAll = [...llms.body.matchAll(/\]\(([^)]*)\)/g)].map((m) => m[1]);
+  const llmsLinks = llmsAll.filter((u) => u.startsWith(ORIGIN + '/')).map((u) => new URL(u).pathname);
+  const llmsForeign = llmsAll.filter((u) => !u.startsWith(ORIGIN + '/') && !/^https:\/\/(github\.com|www\.linkedin\.com)\//.test(u));
+  if (llmsForeign.length) issues.push(`llms.txt links outside the site, GitHub, and LinkedIn: ${llmsForeign.join(', ')}`);
+  const mcp = await get('/mcp.json');
+  let manifest = null;
+  try { manifest = JSON.parse(mcp.body); } catch { issues.push('mcp.json does not parse'); }
+  const mcpUris = (manifest?.resources || []).map((r) => r.uri);
+  const mcpForeign = mcpUris.filter((u) => typeof u !== 'string' || !u.startsWith(ORIGIN + '/'));
+  if (mcpForeign.length) issues.push(`mcp.json resources off the site origin: ${mcpForeign.join(', ')}`);
+  const mcpPaths = mcpUris.filter((u) => !mcpForeign.includes(u)).map((u) => new URL(u).pathname);
+  if (mcp.status !== 200 || !mcp.type.includes('application/json') || !mcpPaths.length || !/No MCP server runs at this address/.test(manifest?.description || '')) issues.push(`mcp.json: ${mcp.status} ${mcp.type} ${mcpPaths.length} resources`);
+  const deadLinks = [];
+  for (const p of [...new Set([...llmsLinks, ...mcpPaths])]) { const r = await fetch(BASE + p.replace(/^\//, '')); if (r.status !== 200) deadLinks.push(`${p} ${r.status}`); }
+  if (deadLinks.length) issues.push(`llms.txt or mcp.json links that do not resolve: ${deadLinks.join(', ')}`);
+  an.files = { llms: llms.status, llmsLinks: llmsLinks.length, mcp: mcp.status, mcpResources: mcpPaths.length, deadLinks };
+
+  for (const [w, h, theme, route] of [[1440, 900, 'dark', ''], [390, 844, 'light', ''], [1440, 900, 'light', 'work/concord2/'], [390, 844, 'dark', 'lab/build-trace/']]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w <= 430, hasTouch: w <= 430, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] });
+    const page = await ctx.newPage();
+    const errs = [], cmdkLoads = [];
+    page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+    page.on('pageerror', (e) => errs.push(String(e)));
+    page.on('request', (r) => { const u = r.url(); if (!u.startsWith(BASE) && !u.startsWith('data:')) thirdParty.add(u); if (new URL(u).pathname === '/cmdk.js') cmdkLoads.push(u); });
+    await page.goto(BASE + `${route}?palette=champagne&theme=${theme}`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => document.fonts.ready);
+    const bad = [];
+    if (cmdkLoads.length) bad.push('cmdk.js loaded before any press');
+    // Open: keyboard on desktop, the visible button on the phone.
+    const opener = page.locator('[data-cmdk]').first();
+    if (!(await opener.isVisible())) bad.push('no visible Jump to button');
+    if (w > 430) { await page.locator('body').click({ position: { x: 5, y: 300 } }).catch(() => {}); await page.keyboard.press('Control+k'); } else await opener.click();
+    const dlg = page.locator('dialog.ks-cmdk');
+    await dlg.waitFor({ state: 'visible', timeout: 4000 }).catch(() => bad.push('palette did not open'));
+    const focusRole = await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('role'));
+    if (focusRole !== 'combobox') bad.push(`focus is on ${focusRole}, not the combobox`);
+    const total = await page.locator('dialog.ks-cmdk [role="option"]').count();
+    await page.keyboard.type('build trace');
+    const first = (await page.locator('dialog.ks-cmdk [role="option"][aria-selected="true"]').textContent().catch(() => '')) || '';
+    if (!first.startsWith('Recorded build trace')) bad.push(`top match for "build trace" is "${first}"`);
+    const active = await page.locator('dialog.ks-cmdk input').getAttribute('aria-activedescendant');
+    if (!active) bad.push('no aria-activedescendant');
+    const a = await page.evaluate(AUDIT, w <= 768 ? 44 : 24);
+    if (a.fails.length) bad.push(`contrast with palette open ${JSON.stringify(a.fails.slice(0, 4))}`);
+    const tag = `${route || 'home'}-${w}-${theme}`;
+    await page.screenshot({ path: path.join(OUT, `cmdk-${tag.replace(/\//g, '')}.png`) });
+    // Escape closes. Opened from the button, focus must come back to that button.
+    await page.keyboard.press('Escape');
+    if (await dlg.isVisible()) bad.push('Escape did not close');
+    await opener.click();
+    const reopened = await dlg.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false);
+    if (!reopened) bad.push('palette did not reopen from the Jump to button');
+    const focusInside = await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('dialog.ks-cmdk'));
+    if (!focusInside) bad.push('focus was not inside the reopened palette');
+    await page.keyboard.press('Escape');
+    if (await dlg.isVisible()) bad.push('Escape did not close the reopened palette');
+    const focusBack = await opener.evaluate((el) => el === document.activeElement);
+    if (!(reopened && focusInside && focusBack)) bad.push('focus did not move into the palette and back to the clicked Jump to button');
+    // An external command opens one new tab and leaves this tab where it is.
+    const before = page.url();
+    await opener.click();
+    await page.keyboard.type('GitHub profile');
+    const opened = [];
+    const onPage = (pg) => opened.push(pg);
+    ctx.on('page', onPage);
+    await ctx.route(/^https:\/\/github\.com\//, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(1200);
+    ctx.off('page', onPage);
+    if (opened.length !== 1) bad.push(`external command opened ${opened.length} new tabs, expected exactly 1`);
+    for (const pop of opened) {
+      await pop.waitForLoadState('domcontentloaded').catch(() => {});
+      const noOpener = await pop.evaluate(() => window.opener === null).then((v) => v === true, () => false);
+      if (!noOpener) bad.push('new tab kept window.opener, or the opener check could not run');
+      await pop.close();
+    }
+    if (page.url() !== before) { bad.push(`external command also navigated this tab to ${page.url()}`); await page.goto(before, { waitUntil: 'networkidle' }); }
+    // Theme action through the palette flips data-theme.
+    await opener.click();
+    await page.keyboard.type('light or dark');
+    await page.keyboard.press('Enter');
+    const themeAfter = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+    if (themeAfter === theme) bad.push('theme action did not switch mode');
+    // Enter on a page command navigates.
+    await opener.click();
+    await page.keyboard.type('build trace');
+    await Promise.all([page.waitForURL(/\/lab\/build-trace\/$/, { timeout: 5000 }).catch(() => bad.push('Enter did not open /lab/build-trace/')), page.keyboard.press('Enter')]);
+    if (!route) {
+      // Contact block on the home page: visible title, three topics, and a working copy button.
+      await page.goto(BASE + `?palette=champagne&theme=${theme}`, { waitUntil: 'networkidle' });
+      const title = await page.locator('#contact h2').textContent().catch(() => '');
+      const topics = await page.locator('#contact .contact-topics li').count();
+      await page.locator('#contact .copy-email').scrollIntoViewIfNeeded();
+      await page.locator('#contact .copy-email').click();
+      await page.waitForTimeout(150);
+      const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
+      const mail = (await page.locator('#contact a.primary').getAttribute('href') || '').replace(/^mailto:/, '');
+      if (!title.trim() || topics !== 3) bad.push(`contact title "${title}" with ${topics} topics`);
+      if (!mail || clip !== mail) bad.push(`copy email put "${clip}" on the clipboard, expected the mailto address`);
+      await page.locator('#contact').screenshot({ path: path.join(OUT, `contact-${w}-${theme}.png`) });
+      an[`contact-${w}-${theme}`] = { title: title.trim(), topics, copied: clip === mail };
+    }
+    if (errs.length) bad.push(`errors ${errs.join(' | ')}`);
+    if (bad.length) issues.push(`Ctrl K ${tag}: ${bad.join('; ')}`);
+    an[tag] = { commands: total, topMatch: first.trim(), themeAfter, cmdkLoadedLazily: true };
+    await ctx.close();
+  }
+}
+
 // ---------- 5. screenshots for review ----------
 // A full-page capture never scrolls, so Chromium can rasterize far-below images before their async decode finishes
 // (black boxes in the shot, never on screen). Scroll through once and decode every image before any capture.

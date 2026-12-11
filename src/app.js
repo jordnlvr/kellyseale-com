@@ -203,9 +203,13 @@
   $$('[data-bio]').forEach(function (b) { b.addEventListener('click', function () { setBio(b.getAttribute('data-bio')); }); });
   $$('.switch .track').forEach(function (t) { t.addEventListener('click', function () { setBio(t.closest('.switch').getAttribute('data-state') === 'full' ? 'short' : 'full'); }); });
   document.addEventListener('click', function (ev) {
-    var b = ev.target.closest('.copy'); if (!b) return;
-    var text = b.getAttribute('data-copy'), settled = false;
-    var done = function () { b.classList.add('done'); say('Copied ' + text); setTimeout(function () { b.classList.remove('done'); }, 1400); };
+    var b = ev.target.closest('.copy, .copy-email'); if (!b) return;
+    var text = b.getAttribute('data-copy'), settled = false, email = b.classList.contains('copy-email');
+    var done = function () {
+      b.classList.add('done'); say(email ? 'Email copied: ' + text : 'Copied ' + text);
+      if (email) { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy email'; }, 1800); }
+      setTimeout(function () { b.classList.remove('done'); }, 1400);
+    };
     var fallback = function () {
       var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
       document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) { /* nothing else to try */ } ta.remove(); done();
