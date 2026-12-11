@@ -335,7 +335,7 @@ const llms = [
   '## Open source', '',
   ...projects.map((p) => `- [${p.name}](${p.repo}): ${p.summary}`), '',
   '## Optional', '',
-  `- [Resource manifest](${abs('/mcp.json')}): the same files in the shape of an MCP resources list. Static and read-only.`,
+  `- [Resource manifest](${abs('/mcp.json')}): this index, the case-study Markdown, the build ledger, and the claims ledger in the shape of an MCP resources list. Static and read-only; no server runs there.`,
   `- [Home page](${site.url}): the full site, with a Ctrl K command palette.`,
   `- [GitHub](${person.github})`,
   `- [LinkedIn](${person.linkedin})`, '',
