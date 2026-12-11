@@ -732,8 +732,9 @@ let lastDeckIndex;
 
 // ---------- 4c + 4d. click-to-play case studies: /work/concord2/ (build-time metric) and /work/leaguemanage/ (commercial tour) ----------
 // Same 70-view sweep as 4b (status, palette/theme, errors, overflow, contrast, clipped text, tap targets, fonts, CLS),
-// plus: 7 sections + 7 contents links, the poster decoded and shown whole (object-fit: contain; a 16:9 poster fills the
-// 16:9 frame exactly), zero MP4/VTT requests before Play, and the Concord2 metric sentence from profile.public.json in the
+// plus: 7 sections + 7 contents links, the poster decoded and fitted per case study (Concord2's 16:9 poster keeps the
+// baseline object-fit: cover and fills the 16:9 frame exactly; LeagueManage's wider poster shows whole with object-fit:
+// contain on #0E0E0D), zero MP4/VTT requests before Play, and the Concord2 metric sentence from profile.public.json in the
 // lead and the result (zero times on LeagueManage). Then Play swaps in a <video> with the MP4 source and an English
 // captions track, removes the button, focuses the video, plays past 0.25s, loads every cue in the shipped VTT and reports
 // the profile's duration. The .md is byte-identical to dist/ and to a fresh render, and the home card links to the case study.
@@ -743,9 +744,11 @@ const vttCues = (rel) => (readFileSync(path.join(DIST, ...rel.split('/').filter(
 for (const cfg of [
   { key: 'concord2', slug: 'concord2', vars: { concordMetric: PROFILE.employerProduct.metric }, poster: '/' + PROFILE.employerProduct.video.poster,
     mp4: '/' + PROFILE.employerProduct.video.src, vtt: '/' + PROFILE.employerProduct.video.captions, seconds: PROFILE.employerProduct.video.seconds, metric: 2,
+    fit: { fit: 'cover', bg: 'rgba(0, 0, 0, 0)' },
     home: '/#concord2', homeSel: '#concord2 .concord-acts a[href="/work/concord2/"]', homeName: 'Concord2 card',
     faces: ['Newsreader 600 normal', 'Public Sans 400 normal', 'Public Sans 600 normal'] },
   { key: 'leaguemanage', slug: 'leaguemanage', vars: {}, poster: '/' + LM.proof.src, mp4: '/' + LM.video.src, vtt: '/' + LM.video.captions, seconds: LM.video.seconds, metric: 0,
+    fit: { fit: 'contain', bg: 'rgb(14, 14, 13)' },
     home: '/#league-manage', homeSel: '#league-manage .lm-links > a:first-child[href="/work/leaguemanage/"]', homeName: '#league-manage spotlight (first action)',
     faces: ['Newsreader 600 normal', 'Public Sans 400 normal', 'Public Sans 600 normal', 'JetBrains Mono 400 normal'] },
 ]) {
@@ -799,7 +802,7 @@ for (const cfg of [
     if (media.length || k.videos) bad.push(`video or captions loaded before Play: ${JSON.stringify(media)}`);
     if (k.sections !== 7 || k.toc !== 7 || k.imgs.length !== 1 || !k.imgs.every((i) => i.w > 0) || k.imgs[0].src !== cfg.poster || k.metric !== cfg.metric || k.md !== `/work/${cfg.slug}.md` || k.home !== cfg.home) bad.push(JSON.stringify({ ...k, faces: undefined }));
     // The poster shows whole on the media-black letterbox; a poster with the frame's own 16:9 ratio needs no letterbox at all.
-    if (!k.fit || k.fit.fit !== 'contain' || k.fit.bg !== 'rgb(14, 14, 13)' || (Math.abs(k.fit.natural - 16 / 9) < 0.01 && Math.abs(k.fit.frame - k.fit.natural) > 0.02)) bad.push(`poster fit ${JSON.stringify(k.fit)}`);
+    if (!k.fit || k.fit.fit !== cfg.fit.fit || k.fit.bg !== cfg.fit.bg || (Math.abs(k.fit.natural - 16 / 9) < 0.01 && Math.abs(k.fit.frame - k.fit.natural) > 0.02)) bad.push(`poster fit ${JSON.stringify(k.fit)}, wanted ${JSON.stringify(cfg.fit)}`);
     if (bad.length) issues.push(`case study /work/${cfg.slug}/ at ${w}x${h} ${theme} ${pal}: ${bad.join('; ')}`);
     C2.views++; C2.maxOverflow = Math.max(C2.maxOverflow, k.over); C2.minContrast = Math.min(C2.minContrast, a.min); C2.maxCls = Math.max(C2.maxCls, k.cls);
     await ctx.close();

@@ -472,8 +472,19 @@ test('leaguemanage renders HTML and Markdown with full content parity and clean 
     assert.ok(plain.includes(t), `Markdown is missing: ${t}`);
   }
   assert.doesNotMatch(md, HTML_TAG);
-  assert.doesNotMatch(html + md, /\u2014|\p{Extended_Pictographic}|[A-Z]:[\\/](Workspace|Users)|\/(home|Users)\/\w|\bPratt\b/iu);
-  assert.doesNotMatch(readFileSync(LM_PATH, 'utf8'), /\u2014|\bPratt\b|\b[A-Za-z]:[\\/](?!\/)/, 'no em dash, Pratt or drive path in the source spec');
+  assert.doesNotMatch(html + md, /\p{Extended_Pictographic}/u);
+  // Public clean-copy hygiene, checked on the source spec and on both rendered outputs.
+  const HYGIENE = [
+    ['em dash', /\u2014/],
+    ['email address', /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i],
+    ['Windows drive path', /\b[A-Z]:[\\/](?!\/)/i],
+    ['user home path', /(?:^|[^A-Za-z])(?:Users|home)[\\/]\w/],
+    ['internal codename', /\b(OneSource|MarketHub|MoneyManager|LifeManager|EvoBrain)\b/i],
+    ['banned venue term', /\bPratt\b/i],
+  ];
+  for (const [where, text] of [['spec', readFileSync(LM_PATH, 'utf8')], ['html', html], ['md', md]]) {
+    for (const [what, re] of HYGIENE) assert.doesNotMatch(text, re, `${what} in leaguemanage ${where}`);
+  }
   assert.doesNotMatch(html, /\{\{\w+\}\}/);
   assert.equal((html.match(/<section id=/g) || []).length, 7);
   assert.equal((html.match(/<img /g) || []).length, 1);
@@ -485,6 +496,21 @@ test('leaguemanage renders HTML and Markdown with full content parity and clean 
   assert.doesNotMatch(body, /\s(src|href|poster)="[^"]*\.(mp4|vtt)"/i, 'nothing fetchable points at the tour before the click');
   assert.ok(md.includes(`](/${LM_PRODUCT.video.src}) · [English captions (WebVTT)](/${LM_PRODUCT.video.captions})`));
   assert.deepEqual(renderCaseStudy(lm(), LM_OPTS), renderCaseStudy(lm(), LM_OPTS));
+});
+
+test('leaguemanage hygiene patterns catch each banned form', () => {
+  const samples = ['a \u2014 b', 'mail me at x.y@example.org', 'C:\\Workspace\\x', 'c:/repo', 'see /Users/kel', 'Users\\kel', 'the OneSource app', 'evobrain notes', 'the Pratt courts'];
+  const res = [/\u2014/, /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i, /\b[A-Z]:[\\/](?!\/)/i, /(?:^|[^A-Za-z])(?:Users|home)[\\/]\w/, /\b(OneSource|MarketHub|MoneyManager|LifeManager|EvoBrain)\b/i, /\bPratt\b/i];
+  for (const s of samples) assert.ok(res.some((re) => re.test(s)), `no hygiene pattern catches: ${s}`);
+  assert.ok(!res.some((re) => re.test('https://league-manage-production.up.railway.app/guide')), 'a URL is not a drive path');
+});
+
+test('only the LeagueManage poster letterboxes; every other case-study poster keeps object-fit: cover', () => {
+  const css = readFileSync(path.join(REPO, 'src', 'work', 'work.css'), 'utf8');
+  assert.match(css, /\.cs-demo-frame img, \.cs-demo-frame video \{[^}]*object-fit: cover;/);
+  assert.match(css, /\.cs-demo-frame img\[src\*="proof-leaguemanage"\] \{ object-fit: contain; background: #0E0E0D; \}/);
+  assert.ok(LM_PRODUCT.proof.src.includes('proof-leaguemanage'), 'the selector matches the shipped poster path');
+  assert.doesNotMatch(css, /\.cs-demo-frame img \{[^}]*contain/, 'no unscoped contain rule on every poster');
 });
 
 test('leaguemanage validation fails closed when the tour MP4 or captions are not in the validated media set', () => {

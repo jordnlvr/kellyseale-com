@@ -69,7 +69,7 @@
           [{ "strong": "Player hub and league pages." }, " Zero-login, mobile-first, dark by default with a light toggle. Find your court, standings, a shareable player card, and a lobby TV board."],
           [{ "strong": "Director PWA." }, " An installable iPhone app for match night, scan and scores, sending updates, and rules, with named staff PINs."],
           [{ "strong": "Printable documents." }, " Color score sheets (one per court), QR posters, rules handouts and a desk binder PDF."],
-          [{ "strong": "Visual Field Guide." }, " A public, zero-database staff playbook: 12 chapters, 23 annotated screenshots and 6 captioned micro-videos, all made from fictional demo data."],
+          [{ "strong": "Visual Field Guide." }, " A public, zero-database staff playbook: 12 chapters, with 23 annotated screenshots and 6 captioned micro-videos made from fictional demo data."],
           [{ "strong": "Private REST API and remote MCP server." }, " Scoped bearer tokens, nine REST operations, and 24 MCP tools, so an AI agent can operate the league with the same guards as a person."]
         ] },
         { "type": "p", "runs": ["Model calls are optional and off until an AI provider is configured. When one is, the service calls out for photo OCR (Gemini or OpenAI) and the Ask AI assistant (Gemini), each with a timeout and a manual fallback."] }
@@ -95,11 +95,11 @@
         { "type": "list", "ordered": true, "items": [
           [{ "strong": "The sheet knows what it is." }, " Every printed sheet carries a deterministic code for league, week, court and revision (format ", { "code": "LEAGUE-W2-C4-R1" }, ")."],
           [{ "strong": "The model returns structure, not prose." }, " The photo goes to a vision model with a strict JSON schema: sheet code, week, revision, court, players, and one entry per game with its own confidence. The prompt asks for that confidence from 0 to 1, says to return null for anything missing or ambiguous, and says never to estimate."],
-          [{ "strong": "Bind before trusting." }, " The server matches the code, week, revision and court against the sheet it actually issued. If the code is unreadable, it falls back to the court number plus every printed player name, matched in row order against that court's lineup (ignoring only case, dots and spaces). That fallback still has to match the current week and revision, and it only works on courts whose physical number matches their ladder position. If anything does not match (an old sheet, the wrong court), it refuses the scan and opens manual entry."],
+          [{ "strong": "Bind before trusting." }, " The server matches the code, week, revision and court against the sheet it actually issued. If the code is unreadable, it falls back to the court number plus every printed player name, matched in row order against that court's lineup. Names are compared after Unicode NFKC normalization, ignoring case, dots and spaces, and each row may carry either the scheduled player or the regular player a substitute is covering. That fallback still has to match the current week and revision, and it only works on courts whose physical number matches their ladder position. If anything does not match (an old sheet, the wrong court), it refuses the scan and opens manual entry."],
           [{ "strong": "Gate every game." }, " A game is pre-filled clean only if its confidence is at least 0.85 and the score is legal under the league's rules. Everything else is flagged: \"Check this game against the paper sheet.\""],
           [{ "strong": "A person publishes." }, " Scans land in the score worksheet; saving writes a private draft. A flagged game blocks Publish until the director checks it and saves again. Clean games need no separate sign-off, but nothing goes public until the director presses Save and then Publish. The model never publishes anything."]
         ] },
-        { "type": "callout", "title": "Ask AI follows the same rule", "runs": ["Player names in the text of a request are swapped for aliases before it leaves the server, and every change the assistant suggests comes back as a server-validated preview card that a person confirms before anything is saved. A photo attached to a question goes to the model as an image, so it is the one input that is not aliased."] }
+        { "type": "callout", "title": "Ask AI follows the same rule", "runs": ["Every change the assistant suggests comes back as a server-validated preview card that a person confirms before anything is saved. Before a request leaves the server, the names of players on the selected league's roster are swapped for aliases, and email addresses, phone numbers, numbers of nine or more digits and credentials are scrubbed. Nothing else is aliased: a name that is not on that roster stays in the text, and a photo attached to a question goes to the model as an image."] }
       ]
     },
     {
@@ -120,7 +120,7 @@
       "title": "One real failure, caught before league night",
       "blocks": [
         { "type": "p", "runs": ["An architecture audit before a league night found a bug the test suite had missed. A routine roster change (someone checking in late) could reissue a week's score sheets while a manager had already saved scores for a court on that week. The saved draft was left stranded: the next edit got a conflict, and the ordinary recovery path was gone."] },
-        { "type": "p", "runs": ["The fix changed the rule, not just the symptom. Any lineup, enrollment or rules change that would reissue a sheet now checks for entered scores first and refuses with ", { "code": "SCORES_IN_PROGRESS" }, ", naming the week that holds saved scores. The MCP tools return the same error with a recovery hint, and the Ask AI assistant answers with the same message and a shortcut to Scan & Scores, so an agent cannot route around the guard."] },
+        { "type": "p", "runs": ["The fix changed the rule, not just the symptom. A lineup, enrollment, game or scoring-rule change that would invalidate the games on a frozen sheet now checks for entered scores first and refuses with ", { "code": "SCORES_IN_PROGRESS" }, ", naming the week that holds saved scores. Safe changes that leave the games intact, such as moving the play date or updating which physical court numbers the ladder uses, still reissue the sheet and carry the saved draft forward to it. The MCP tools return the same error with a recovery hint, and the Ask AI assistant answers with the same message and a shortcut to Scan & Scores, so an agent cannot route around the guard."] },
         { "type": "p", "runs": ["The same audit caught a second issue: in later weeks, two leagues sharing a night could have been sent to the same physical courts, because a week without its own court map fell back to tier numbers. A week without its own map now inherits from the nearest earlier week that has the same number of courts and a valid explicit court map."] }
       ]
     },
@@ -139,7 +139,7 @@
           ["See it live: the ", { "link": { "label": "Live Club Hub", "href": "https://league-manage-production.up.railway.app/" } }, " for players, and the ", { "link": { "label": "Visual Field Guide (12 chapters)", "href": "https://league-manage-production.up.railway.app/guide" } }, " for staff."],
           ["This page as plain Markdown: ", { "link": { "label": "/work/leaguemanage.md", "href": "/work/leaguemanage.md" } }, "."]
         ] },
-        { "type": "p", "runs": [{ "em": "The screens and the product tour on this page, and the videos in the Field Guide, use fictional demo players. Real players are shown as first name and last initial only, and no real player data appears here." }] }
+        { "type": "p", "runs": [{ "em": "The screens and the product tour on this page, and the screenshots and videos in the Field Guide, use fictional demo players. On the live club hub, players appear under short roster labels rather than full names, and no real player data appears on this page." }] }
       ]
     }
   ]
