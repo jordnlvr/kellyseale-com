@@ -30,7 +30,9 @@ const APPROVED_PDF_PATHS = ['/assets/resume/Kelly-Seale-Startup-Brief-1Page.pdf'
 // number against real browser responses. v3.7: the Concord2 demo poster is the default console's visible stage, so it counts.
 // The tour MP4s/VTTs and the other console-*.jpg screenshots must stay at 0 bytes until clicked.
 const BUDGET_KB = 550;
-const CASE_PROOFS = ['assets/proof-lathe-console.jpg', 'assets/proof-lathe-worlds.jpg'];
+const CASE_PROOFS = ['assets/proof-lathe-console.jpg', 'assets/proof-lathe-worlds.jpg', 'assets/proof-lintel-native.jpg', 'assets/proof-lintel-states.jpg', 'assets/proof-lintel-poster.jpg'];
+// Case-study-only click-to-play media (not on the home page, so never in the cold load): explicit allowlist.
+const CASE_MEDIA = ['assets/lintel-demo.mp4', 'assets/lintel-demo.vtt'];
 const KIT_FONTS = ['kits/lathe/fonts/Geist-Variable.woff2', 'kits/lathe/fonts/GeistMono-Variable.woff2', 'kits/lathe/fonts/InstrumentSerif-Italic.woff2'];
 const walkRel = (dir, pre = '') => readdirSync(dir).sort().flatMap((f) => statSync(path.join(dir, f)).isDirectory() ? walkRel(path.join(dir, f), `${pre}${f}/`) : [`${pre}${f}`]);
 const read = (p) => readFileSync(path.join(SRC, p), 'utf8');
@@ -70,6 +72,7 @@ try {
     fonts: readdirSync(path.join(SRC, 'assets', 'fonts')).sort().map((f) => resolveAsset(`assets/fonts/${f}`, { srcDir: SRC, distDir: DIST, prefix: 'assets/fonts/', extensions: ['.woff2', '.txt'] })),
     // Case-study-only proof screenshots (not on the home page, so not in the cold load): explicit allowlist.
     caseProofs: CASE_PROOFS.map((rel) => resolveAsset(rel, { srcDir: SRC, distDir: DIST, prefix: 'assets/proof-', extensions: ['.jpg'], allowlist: CASE_PROOFS })),
+    caseMedia: CASE_MEDIA.map((rel) => resolveAsset(rel, { srcDir: SRC, distDir: DIST, prefix: 'assets/', extensions: ['.mp4', '.vtt'], allowlist: CASE_MEDIA })),
     // Hosted kit showcase (/kits/lathe/): the built site of the MIT Lathe kit, every file contained, capped and sniffed.
     // Its three OFL variable fonts are allowlisted at a 96 KB cap; everything else is UTF-8 text under 128 KB.
     kit: walkRel(path.join(SRC, 'kits', 'lathe')).map((r) => `kits/lathe/${r}`).map((rel) => KIT_FONTS.includes(rel)
@@ -247,8 +250,8 @@ const appData = { from: fromYear, to: toYear, palettes: PALETTES, systems: syste
 // Each spec's slug must name the paths written below, and work.css is read here, so a wrong slug or a missing or
 // unreadable stylesheet stops the build before the existing dist/ is removed.
 const caseAssets = new Set([...[...commercial, ...projects].filter((p) => p.proof).map((p) => `/${p.proof.src}`), ...(ep.video ? [`/${ep.video.poster}`] : []), ...CASE_PROOFS.map((r) => `/${r}`)]);
-const caseMedia = new Set([...(ep.video ? [`/${ep.video.src}`, `/${ep.video.captions}`] : []), ...commercial.filter((c) => c.video).flatMap((c) => ['/' + c.video.src, '/' + c.video.captions])]);
-const CASES = [{ slug: 'merge-gates', vars: {} }, { slug: 'concord2', vars: { concordMetric: ep.metric } }, { slug: 'leaguemanage', vars: {} }, { slug: 'lathe', vars: {} }];
+const caseMedia = new Set([...(ep.video ? [`/${ep.video.src}`, `/${ep.video.captions}`] : []), ...commercial.filter((c) => c.video).flatMap((c) => ['/' + c.video.src, '/' + c.video.captions]), ...CASE_MEDIA.map((r) => `/${r}`)]);
+const CASES = [{ slug: 'merge-gates', vars: {} }, { slug: 'concord2', vars: { concordMetric: ep.metric } }, { slug: 'leaguemanage', vars: {} }, { slug: 'lathe', vars: {} }, { slug: 'lintel', vars: {} }];
 for (const href of Object.values(CASE_STUDY_FOR)) if (!CASES.some((c) => href === `/work/${c.slug}/`)) { console.error(`build: ${href} is linked from the home page but is not a case study`); process.exit(1); }
 // Field notes (/notes/<slug>/ + .md) use the same validated spec, template and stylesheet as the case studies.
 const NOTES = ['crew-run-length', 'cross-provider-review'];
@@ -425,7 +428,7 @@ const claims = {
 write('proof.json', JSON.stringify(claims, null, 2) + '\n');
 // Every binary is written from the exact bytes the pre-write checks validated (never re-read from src/).
 const put = (a) => { mkdirSync(path.dirname(a.dest), { recursive: true }); writeFileSync(a.dest, a.bytes); };
-[...assets.fonts, assets.og, assets.rig, ...(assets.portrait ? [assets.portrait] : []), ...assets.proofs, ...assets.media, ...assets.caseProofs, ...assets.kit].forEach(put);
+[...assets.fonts, assets.og, assets.rig, ...(assets.portrait ? [assets.portrait] : []), ...assets.proofs, ...assets.media, ...assets.caseProofs, ...assets.caseMedia, ...assets.kit].forEach(put);
 // The one approved PDF: written by exact path, then re-verified in dist/ as defense in depth (digest, pages, both extractors, links, metadata).
 const allowedPdfPaths = resumePdf ? [resumePdf.path] : [];
 const pdfProblems = [];

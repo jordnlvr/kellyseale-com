@@ -1188,6 +1188,95 @@ for (const cfg of [
   }
 }
 
+// ---------- 4i. /work/lintel/ case study (C2) ----------
+// 7 widths x 2 modes x 5 palettes with the same view checks as 4h, all three proof images decoded, no video or captions
+// fetched before Play; then a real click-to-play of the silent 60 fps demo (its label must not promise audio), and the
+// Markdown view byte-identical to dist/ and to a fresh render.
+{
+  const LI = out.lintel = { views: 0, maxOverflow: 0, minContrast: 99, maxCls: 0 };
+  const site = JSON.parse(readFileSync(path.join(ROOT, 'data', 'profile.public.json'), 'utf8')).site;
+  const spec = validateSpec(JSON.parse(readFileSync(path.join(ROOT, 'src', 'work', 'lintel.json'), 'utf8')), {
+    validAssets: new Set(['/assets/proof-lintel-native.jpg', '/assets/proof-lintel-states.jpg', '/assets/proof-lintel-poster.jpg']),
+    validMedia: new Set(['/assets/lintel-demo.mp4', '/assets/lintel-demo.vtt']) });
+  const vid = spec.sections.flatMap((x) => x.blocks).find((b) => b.type === 'video');
+  const wantFaces = ['Newsreader 600 normal', 'Public Sans 400 normal', 'Public Sans 600 normal', 'JetBrains Mono 400 normal'];
+  for (const [w, h] of WIDTHS) for (const theme of ['dark', 'light']) for (const pal of PALS) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w <= 430, hasTouch: w <= 430, reducedMotion: 'reduce' });
+    const page = await ctx.newPage(); const errs = []; const media = []; const minTap = w <= 768 ? 44 : 24;
+    page.on('console', (m) => m.type() === 'error' && errs.push(m.text())); page.on('pageerror', (e) => errs.push(e.message));
+    page.on('request', (r) => { const u = r.url(); if (!u.startsWith(BASE) && !u.startsWith('data:')) thirdParty.add(u); if (/\.(mp4|vtt)(\?|$)/.test(u)) media.push(new URL(u).pathname); });
+    await page.addInitScript(() => { window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true }); });
+    const r = await page.goto(BASE + `work/lintel/?palette=${pal}&theme=${theme}`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(async () => { for (const i of document.images) { i.loading = 'eager'; try { await i.decode(); } catch {} } });
+    const a = await page.evaluate(AUDIT, minTap);
+    const k = await page.evaluate((minTap) => {
+      const vis = (el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+      const ctrls = [...document.querySelectorAll('a[href], button')].filter((el) => vis(el) && !el.closest('.skip, .cs-text p, .cs-text li, .cs-foot p, figcaption'));
+      const small = ctrls.filter((el) => { const b = el.getBoundingClientRect(); return b.height < minTap - 0.5 || b.width < minTap - 0.5; }).map((el) => el.textContent.trim().slice(0, 30));
+      const over = [...document.querySelectorAll('body *')].filter((el) => { const b = el.getBoundingClientRect(); return b.width && (b.right > innerWidth + 0.5 || b.left < -0.5) && !el.closest('pre, .sr-only, .skip'); }).map((el) => el.className || el.tagName).slice(0, 4);
+      return { over: document.documentElement.scrollWidth - innerWidth, outside: over, small, sections: document.querySelectorAll('.cs-text section').length, toc: document.querySelectorAll('.cs-toc a').length,
+        imgs: [...document.querySelectorAll('.cs-text img')].map((i) => ({ src: i.getAttribute('src'), w: i.naturalWidth })), videos: document.querySelectorAll('video').length,
+        md: document.querySelector('link[rel=alternate][type="text/markdown"]')?.getAttribute('href'), home: document.querySelector('.cs-home')?.getAttribute('href'),
+        cls: +window.__cls.toFixed(4), faces: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family.replace(/"/g, '')} ${f.weight} ${f.style}`),
+        palette: document.documentElement.dataset.palette, theme: document.documentElement.dataset.theme };
+    }, minTap);
+    const bad = [];
+    if (r.status() !== 200 || errs.length) bad.push(`status ${r.status()} errors ${JSON.stringify(errs)}`);
+    if (k.over > 0 || a.overflow > 0 || k.outside.length) bad.push(`overflow ${Math.max(k.over, a.overflow)}px ${JSON.stringify(k.outside)}`);
+    if (a.fails.length) bad.push(`contrast ${JSON.stringify(a.fails.slice(0, 4))}`);
+    if (a.tiny.length) bad.push(`tiny or thin text ${JSON.stringify(a.tiny.slice(0, 4))}`);
+    if (a.clipped.length) bad.push(`clipped text ${JSON.stringify(a.clipped.slice(0, 4))}`);
+    if (k.small.length) bad.push(`tap targets under ${minTap}px ${JSON.stringify(k.small)}`);
+    if (!wantFaces.every((f) => k.faces.includes(f))) bad.push(`self-hosted fonts not loaded: ${JSON.stringify(k.faces)}`);
+    if (k.palette !== pal || k.theme !== theme) bad.push(`palette/theme not applied: wanted ${pal}/${theme}, got ${k.palette}/${k.theme}`);
+    if (k.cls > 0) bad.push(`layout shift ${k.cls}`);
+    if (media.length || k.videos) bad.push(`video or captions loaded before Play: ${JSON.stringify(media)}`);
+    if (k.sections !== spec.sections.length || k.toc !== spec.sections.length || k.md !== '/work/lintel.md' || k.home !== '/#work') bad.push(JSON.stringify({ sections: k.sections, toc: k.toc, md: k.md, home: k.home }));
+    if (k.imgs.length !== 3 || !k.imgs.every((i) => i.w > 0)) bad.push(`proof images ${JSON.stringify(k.imgs)}`);
+    if (bad.length) issues.push(`case study /work/lintel/ at ${w}x${h} ${theme} ${pal}: ${bad.join('; ')}`);
+    LI.views++; LI.maxOverflow = Math.max(LI.maxOverflow, k.over); LI.minContrast = Math.min(LI.minContrast, a.min); LI.maxCls = Math.max(LI.maxCls, k.cls);
+    await ctx.close();
+  }
+  for (const [w, h, theme] of [[1440, 900, 'dark'], [390, 844, 'light']]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w <= 430, hasTouch: w <= 430, reducedMotion: 'reduce' });
+    const page = await ctx.newPage(); const errs = []; const media = [];
+    page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+    page.on('request', (r) => { if (/\.(mp4|vtt)(\?|$)/.test(r.url())) media.push(new URL(r.url()).pathname); });
+    await page.goto(BASE + `work/lintel/?theme=${theme}`, { waitUntil: 'networkidle' });
+    const btn = page.locator('[data-cs-play]');
+    const pre = await btn.evaluate((b) => ({ silent: b.hasAttribute('data-silent'), sr: b.querySelector('.sr-only')?.textContent }));
+    await btn.evaluate((b) => b.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const before = media.length;
+    if (w <= 430) await btn.tap(); else await btn.click();
+    await page.waitForSelector('.cs-demo-frame video', { timeout: 3000 }).catch(() => {});
+    const canPlay = /probably|maybe/.test(await page.evaluate(() => document.createElement('video').canPlayType('video/mp4; codecs="avc1.64001F"')));
+    if (canPlay) await page.waitForFunction(() => { const v = document.querySelector('.cs-demo-frame video'); return v && v.currentTime > 0.25 && v.textTracks[0]?.cues?.length > 0; }, null, { timeout: 8000 }).catch(() => {});
+    const v = await page.evaluate(() => { const x = document.querySelector('.cs-demo-frame video'); return x ? { label: x.getAttribute('aria-label'), source: x.querySelector('source')?.getAttribute('src'), track: x.querySelector('track')?.getAttribute('src'),
+      time: x.currentTime, cues: x.textTracks[0]?.cues?.length || 0, duration: Math.round(x.duration), error: x.error ? x.error.code : null } : null; });
+    await page.evaluate(() => document.querySelector('.cs-demo-frame video')?.pause());
+    const want = `${vid.label}, no audio, with English captions`;
+    if (before || !v || !pre.silent || !/no audio/.test(pre.sr || '') || v.label !== want || v.source !== vid.src || v.track !== vid.captions || v.error !== null
+      || (canPlay && (!(v.time > 0.25) || v.cues !== 7 || v.duration !== vid.seconds)) || !media.includes(vid.src) || !media.includes(vid.captions))
+      issues.push(`lintel demo ${w}x${h} ${theme}: click-to-play failed ${JSON.stringify({ before, pre, v, media, canPlay })}`);
+    if (errs.filter((e) => !/play\(\)|NotAllowedError|AbortError/.test(e)).length) issues.push(`lintel demo ${w}: errors ${JSON.stringify(errs)}`);
+    LI[`play-${w}`] = { requestsBeforePlay: before, video: v, canPlay };
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext(); const page = await ctx.newPage();
+    const res = await page.request.get(BASE + 'work/lintel.md');
+    const body = await res.text(), type = res.headers()['content-type'];
+    const built = readFileSync(path.join(DIST, 'work', 'lintel.md'), 'utf8');
+    const fresh = renderMarkdown(spec, { siteUrl: site.url });
+    const prose = body.replace(/^(`{3,})[^\n]*\n[\s\S]*?^\1[ \t]*$/gm, '');
+    const tags = (prose.match(/(?<!\\)<\/?[a-z][^>]*>/gi) || []).length;
+    if (res.status() !== 200 || type !== 'text/markdown; charset=utf-8' || tags || body !== built || body !== fresh || /\r|\u2014/.test(body)) issues.push(`work/lintel.md wrong: ${JSON.stringify({ status: res.status(), type, tags, matchesBuilt: body === built, matchesSpec: body === fresh })}`);
+    LI.md = { status: res.status(), type, tags, matchesBuilt: body === built, matchesSpec: body === fresh, bytes: Buffer.byteLength(body) };
+    await ctx.close();
+  }
+}
+
 // ---------- 5. screenshots for review ----------
 // A full-page capture never scrolls, so Chromium can rasterize far-below images before their async decode finishes
 // (black boxes in the shot, never on screen). Scroll through once and decode every image before any capture.

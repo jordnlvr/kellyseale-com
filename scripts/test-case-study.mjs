@@ -693,3 +693,63 @@ test('build refuses a kit file with an extension outside the kit allowlist, or a
     assert.equal(existsSync(path.join(dir, 'dist')), false);
   }
 });
+
+// ---------- C2: /work/lintel/ case study (silent 60 fps demo video, native proof images) ----------
+const LINTEL_ASSETS = new Set(['/assets/proof-lintel-native.jpg', '/assets/proof-lintel-states.jpg', '/assets/proof-lintel-poster.jpg']);
+const LINTEL_MEDIA = new Set(['/assets/lintel-demo.mp4', '/assets/lintel-demo.vtt']);
+const lintel = () => JSON.parse(readFileSync(path.join(REPO, 'src', 'work', 'lintel.json'), 'utf8'));
+
+test('the shipped lintel spec validates, covers constraints, architecture, real catches, a limits callout and a silent demo video', () => {
+  const s = validateSpec(lintel(), { validAssets: LINTEL_ASSETS, validMedia: LINTEL_MEDIA });
+  assert.equal(s.slug, 'lintel');
+  const types = s.sections.flatMap((x) => x.blocks.map((b) => b.type));
+  for (const t of ['p', 'list', 'architecture', 'evidence', 'callout', 'video', 'code']) assert.ok(types.includes(t), `spec uses block type ${t}`);
+  const video = s.sections.flatMap((x) => x.blocks).find((b) => b.type === 'video');
+  assert.equal(video.silent, true, 'the demo has no audio track, so the spec says so');
+  assert.ok(s.links.every((l) => l.href.startsWith('/work/lintel/#')), 'links point at sections of this page');
+  assert.throws(() => validateSpec(lintel(), { validAssets: LINTEL_ASSETS, validMedia: new Set() }), /lintel-demo\.mp4/);
+});
+
+test('a silent video never promises audio; a voiced one still does; silent must be literally true', () => {
+  const OPTS_L = { ...OPTS, validAssets: LINTEL_ASSETS, validMedia: LINTEL_MEDIA };
+  const html = renderCaseStudy(lintel(), OPTS_L).html;
+  assert.match(html, /data-silent>/);
+  assert.match(html, /<span class="sr-only">, 19 seconds, no audio, with English captions<\/span>/);
+  assert.doesNotMatch(html, /class="sr-only">[^<]*with audio/, "the silent player never says it has audio");
+  const voiced = lintel();
+  delete voiced.sections.find((x) => x.id === 'see-it').blocks.find((b) => b.type === 'video').silent;
+  assert.match(renderCaseStudy(voiced, OPTS_L).html, /with audio and English captions/);
+  const bad = lintel();
+  bad.sections.find((x) => x.id === 'see-it').blocks.find((b) => b.type === 'video').silent = 'yes';
+  assert.throws(() => validateSpec(bad, { validAssets: LINTEL_ASSETS, validMedia: LINTEL_MEDIA }), /silent: must be true when present/);
+});
+
+test('lintel: copy hygiene and zero glued inline runs', () => {
+  const md = renderCaseStudy(lintel(), { ...OPTS, validAssets: LINTEL_ASSETS, validMedia: LINTEL_MEDIA }).md;
+  assert.doesNotMatch(md, /\u2014|\r/);
+  for (const sec of lintel().sections) for (const b of sec.blocks) {
+    const lists = b.type === 'p' ? [b.runs] : b.type === 'list' ? b.items : [];
+    for (const runs of lists) runs.forEach((r, i) => {
+      if (i === 0 || typeof r !== 'object' || typeof runs[i - 1] !== 'string') return;
+      assert.match(runs[i - 1], /[\s(\-"/]$/, `glued run before ${JSON.stringify(r)}`);
+    });
+  }
+});
+
+test('build ships /work/lintel/ with its proofs and click-to-play media, and lists it everywhere', () => {
+  const dir = siteCopy('lintel');
+  const r = build(dir);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const dist = (...p) => readFileSync(path.join(dir, 'dist', ...p), 'utf8');
+  const profile = JSON.parse(readFileSync(path.join(dir, 'data', 'profile.public.json'), 'utf8'));
+  const site = profile.site.url;
+  const expected = renderCaseStudy(lintel(), { ...OPTS, validAssets: LINTEL_ASSETS, validMedia: LINTEL_MEDIA, siteUrl: site, author: profile.person.name });
+  assert.equal(dist('work', 'lintel', 'index.html'), expected.html);
+  assert.equal(dist('work', 'lintel.md'), expected.md);
+  for (const p of [...LINTEL_ASSETS, ...LINTEL_MEDIA]) assert.ok(readFileSync(path.join(dir, 'dist', ...p.slice(1).split('/'))).equals(readFileSync(path.join(REPO, 'src', ...p.slice(1).split('/')))), `${p} ships unmodified`);
+  assert.ok(dist('sitemap.xml').includes(`<url><loc>${site}work/lintel/</loc></url>`));
+  assert.ok(dist('llms.txt').includes(`(${site}work/lintel.md)`));
+  assert.ok(JSON.parse(dist('mcp.json')).resources.some((x) => x.uri === `${site}work/lintel.md`));
+  assert.ok(dist('cmdk.js').includes('"href":"/work/lintel/"'));
+  assert.match(r.stdout, /case study PASS · \/work\/lintel\//);
+});
