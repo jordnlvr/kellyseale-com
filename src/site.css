@@ -454,6 +454,8 @@ h2.sec em { font-style: italic; font-weight: 500; }
 .trace-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
 .trace-head h3 { font: 600 20px/1.25 var(--sans); letter-spacing: -0.01em; margin: 0; }
 .trace-head p { margin: 0; font-size: 14px; color: var(--ink-3); }
+.trace-open { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--well); font: 600 15px/1.2 var(--sans); color: var(--ink); text-decoration: none; max-width: 100%; }
+.trace-open:hover { border-color: var(--accent-text); color: var(--accent-text); }
 .trace-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .trace-steps li { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 16px 16px 14px; border-radius: 10px; background: var(--well); border: 1px solid var(--line); }
 .trace-steps li:not(:last-child)::after { content: ""; position: absolute; right: -11px; top: 27px; width: 10px; height: 2px; background: var(--accent); }
