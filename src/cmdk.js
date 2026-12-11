@@ -16,30 +16,31 @@
     '.ks-cmdk input{flex:1;min-width:0;min-height:56px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:17px;outline:none}' +
     '.ks-cmdk input::placeholder{color:var(--ink-3)}' +
     '.ks-cmdk-in:focus-within{box-shadow:inset 0 -2px 0 var(--accent)}' +
+    '.ks-cmdk-x{display:none;flex:none;min-height:44px;padding:0 12px;border:1px solid var(--line-strong);border-radius:6px;background:none;color:var(--ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}' +
     '.ks-cmdk ul{list-style:none;margin:0;padding:8px;overflow-y:auto;flex:1;overscroll-behavior:contain}' +
     '.ks-cmdk li{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;padding:8px 12px;border-left:2px solid transparent;border-radius:0 8px 8px 0;cursor:pointer;font-size:15px;line-height:1.35}' +
     '.ks-cmdk li .k{color:var(--ink-2);font-size:13px;flex:none}' +
     '.ks-cmdk li[aria-selected="true"]{background:var(--well);border-left-color:var(--accent)}' +
-    '.ks-cmdk li[aria-selected="true"] .k{color:var(--ink)}' +
     '.ks-cmdk .ks-cmdk-none{padding:20px 12px;color:var(--ink-2);font-size:15px}' +
     '.ks-cmdk-foot{display:flex;gap:16px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--line);color:var(--ink-2);font-size:13px}' +
     '.ks-cmdk kbd{font:inherit;border:1px solid var(--line-strong);border-radius:4px;padding:0 5px;color:var(--ink)}' +
     '.ks-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:15px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.3)}' +
     '.ks-sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}' +
-    '@media (max-width:640px){.ks-cmdk{margin-top:12px;max-height:calc(100vh - 24px)}.ks-cmdk-foot{display:none}}';
-  var style = d.createElement('style'); style.textContent = css; d.head.appendChild(style);
+    '@media (max-width:640px){.ks-cmdk{margin-top:12px;max-height:calc(100vh - 24px)}.ks-cmdk-foot{display:none}.ks-cmdk-x{display:inline-flex;align-items:center}}';
+  var style = d.createElement('style'); style.setAttribute('data-ks-cmdk', ''); style.textContent = css; d.head.appendChild(style);
 
   var dlg = d.createElement('dialog');
   dlg.className = 'ks-cmdk';
   dlg.setAttribute('aria-label', 'Jump to');
   dlg.innerHTML =
     '<div class="ks-cmdk-in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
-    '<input type="text" role="combobox" aria-expanded="true" aria-controls="ks-cmdk-list" aria-autocomplete="list" aria-label="Jump to a page, file, or action" placeholder="Jump to a page, file, or action" autocomplete="off" spellcheck="false"></div>' +
+    '<input type="text" role="combobox" aria-expanded="true" aria-controls="ks-cmdk-list" aria-autocomplete="list" aria-label="Jump to a page, file, or action" placeholder="Jump to a page, file, or action" autocomplete="off" spellcheck="false"><button type="button" class="ks-cmdk-x">Close</button></div>' +
     '<ul id="ks-cmdk-list" role="listbox" aria-label="Results"></ul>' +
     '<div class="ks-cmdk-foot" aria-hidden="true"><span><kbd>Up</kbd> <kbd>Down</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></div>';
   d.body.appendChild(dlg);
   var live = d.createElement('p'); live.className = 'ks-sr'; live.setAttribute('role', 'status'); d.body.appendChild(live);
   var input = dlg.querySelector('input'), list = dlg.querySelector('ul');
+  dlg.querySelector('.ks-cmdk-x').addEventListener('click', function () { dlg.close(); });
   var shown = [], sel = 0;
 
   function norm(s) { return String(s).toLowerCase(); }

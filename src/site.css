@@ -479,7 +479,7 @@ h2.sec em { font-style: italic; font-weight: 500; }
 .contact-topics li:first-child { border-left-color: var(--accent); }
 .contact-topics strong { font-weight: 600; font-size: 17px; }
 .contact-topics span { color: var(--ink-2); font-size: 16px; line-height: 1.5; }
-.contact-links { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; }
+.contact-links { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-start; }
 .contact-links a { display: inline-flex; align-items: center; gap: 9px; min-height: 48px; padding: 0 20px; border-radius: 8px; border: 1px solid var(--line-strong); text-decoration: none; font-weight: 500; }
 .contact-links a.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .contact-links a:hover { border-color: var(--accent); }

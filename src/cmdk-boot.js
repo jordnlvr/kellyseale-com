@@ -4,6 +4,9 @@
   var waiting = null;
   function fail() {
     if (waiting) { waiting.remove(); waiting = null; }
+    // Drop a broken instance so the next press loads a fresh copy.
+    try { delete window.ksCmdk; } catch (e) { window.ksCmdk = undefined; }
+    Array.prototype.forEach.call(document.querySelectorAll('dialog.ks-cmdk, style[data-ks-cmdk]'), function (n) { n.remove(); });
     var old = document.querySelector('.ks-boot-msg'); if (old) old.remove();
     var p = document.createElement('p');
     p.className = 'ks-boot-msg'; p.setAttribute('role', 'alert');

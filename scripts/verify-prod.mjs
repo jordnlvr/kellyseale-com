@@ -969,22 +969,33 @@ for (const cfg of [
     await page.keyboard.press('Escape');
     if (await dlg.isVisible()) bad.push('Escape did not close');
     await opener.click();
-    await dlg.waitFor({ state: 'visible', timeout: 4000 }).catch(() => {});
+    const reopened = await dlg.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false);
+    if (!reopened) bad.push('palette did not reopen from the Jump to button');
+    const focusInside = await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('dialog.ks-cmdk'));
+    if (!focusInside) bad.push('focus was not inside the reopened palette');
     await page.keyboard.press('Escape');
-    const focusBack = await page.evaluate(() => !!document.activeElement && document.activeElement.hasAttribute('data-cmdk'));
-    if (!focusBack) bad.push('focus did not return to the Jump to button after Escape');
+    if (await dlg.isVisible()) bad.push('Escape did not close the reopened palette');
+    const focusBack = await opener.evaluate((el) => el === document.activeElement);
+    if (!(reopened && focusInside && focusBack)) bad.push('focus did not move into the palette and back to the clicked Jump to button');
     // An external command opens one new tab and leaves this tab where it is.
     const before = page.url();
     await opener.click();
     await page.keyboard.type('GitHub profile');
-    const popup = ctx.waitForEvent('page', { timeout: 4000 }).catch(() => null);
+    const opened = [];
+    const onPage = (pg) => opened.push(pg);
+    ctx.on('page', onPage);
     await ctx.route(/^https:\/\/github\.com\//, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
     await page.keyboard.press('Enter');
-    const pop = await popup;
-    await page.waitForTimeout(300);
-    if (!pop) bad.push('external command opened no new tab');
-    else { const opener2 = await pop.evaluate(() => window.opener === null).catch(() => true); if (!opener2) bad.push('new tab kept window.opener'); await pop.close(); }
-    if (page.url() !== before) bad.push(`external command also navigated this tab to ${page.url()}`);
+    await page.waitForTimeout(1200);
+    ctx.off('page', onPage);
+    if (opened.length !== 1) bad.push(`external command opened ${opened.length} new tabs, expected exactly 1`);
+    for (const pop of opened) {
+      await pop.waitForLoadState('domcontentloaded').catch(() => {});
+      const noOpener = await pop.evaluate(() => window.opener === null).then((v) => v === true, () => false);
+      if (!noOpener) bad.push('new tab kept window.opener, or the opener check could not run');
+      await pop.close();
+    }
+    if (page.url() !== before) { bad.push(`external command also navigated this tab to ${page.url()}`); await page.goto(before, { waitUntil: 'networkidle' }); }
     // Theme action through the palette flips data-theme.
     await opener.click();
     await page.keyboard.type('light or dark');
