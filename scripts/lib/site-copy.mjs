@@ -19,10 +19,11 @@ const str = (v, where) => { if (typeof v !== 'string') throw new Error(`${where}
 const strings = (o, where) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, str(v, `${where}.${k}`)]));
 const list = (v, where, fn) => { if (!Array.isArray(v)) throw new Error(`${where} must be an array`); return v.map((x, i) => fn(x, `${where}[${i}]`)); };
 
-/** site-copy.json "site" -> { stats, bio, heroProofLink?, notes, spinouts } with only approved keys at every level. */
+/** site-copy.json "site" -> { byline, stats, bio, heroProofLink?, notes, spinouts } with only approved keys at every level. */
 export function projectHeroCopy(site) {
   const s = plain(site) ? site : (() => { throw new Error('site must be an object'); })();
   const out = {
+    byline: str(s.byline, 'site.byline'),
     stats: list(s.stats, 'site.stats', (t, w) => strings(only(t, ['value', 'label', 'note', 'href'], w, ['note']), w)),
     bio: strings(only(s.bio, ['short', 'full', 'aside'], 'site.bio'), 'site.bio'),
   };

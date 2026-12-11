@@ -932,6 +932,8 @@ test('each field may only quote the source it links: namespaces are bound per me
   assert.equal(ok.site.stats[2].value, '{figure}+', 'the Concord2 meter keeps its build-time placeholder for the metric step');
   assert.equal(ok.site.notes.cards[1].figureNote, 'recorded agent runs: 87.0% of under-5-minute runs done, 24.0% of runs at 60 minutes or more (6 of 25)');
   const bad = [
+    ['byline types a figure', (d) => { d.site.byline = 'Architect with 20 years'; }, /site\.byline types the figure "20"/],
+    ['byline contains a placeholder', (d) => { d.site.byline = '{{headline}}'; }, /site\.byline has a malformed placeholder/],
     ['meter quotes the other note', (d) => { d.site.stats[0].note = '{crl.total} reviews on done runs.'; }, /site\.stats\[0\]\.note may not use \{crl\.total\}; allowed namespaces: cpr/],
     ['meter relinked to the other note', (d) => { d.site.stats[0].href = '/notes/crew-run-length/'; }, /site\.stats\[0\] links its source but quotes none of its \{crl\.\*\} claims/],
     ['meter linked nowhere with claims', (d) => { d.site.stats[0].href = '/notes/nope/'; }, /not a field note with claims/],
@@ -1000,8 +1002,12 @@ test('hero copy projection keeps only approved keys at every nesting level and r
   const clean = projectHeroCopy(site);
   // The committed public snapshot carries exactly the projection: nothing extra at any level.
   const pub = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8')).site;
-  assert.deepEqual({ stats: pub.stats, bio: pub.bio, heroProofLink: pub.heroProofLink, notes: pub.notes, spinouts: pub.spinouts }, clean);
+  assert.deepEqual({ byline: pub.byline, stats: pub.stats, bio: pub.bio, heroProofLink: pub.heroProofLink, notes: pub.notes, spinouts: pub.spinouts }, clean);
   assert.deepEqual(projectHeroCopy(pub), clean, 'the public snapshot re-projects to itself');
+  const { byline, ...withoutByline } = site;
+  assert.equal(clean.byline, byline);
+  assert.throws(() => projectHeroCopy(withoutByline), /site\.byline must be a string/);
+  assert.throws(() => projectHeroCopy({ ...site, byline: 42 }), /site\.byline must be a string/);
   const inject = [
     ['heroProofLink', (s) => { s.heroProofLink.secret = 'x'; }],
     ['notes', (s) => { s.notes.secret = 'x'; }],

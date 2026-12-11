@@ -904,6 +904,10 @@ button.btn-line { font: inherit; font-weight: 600; cursor: pointer; }
 .bio { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); max-width: 46ch; min-width: 0; }
 .byline { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
 .byline b { color: var(--ink); font-weight: 600; }
+@media (min-width: 1280px) {
+  .bio { margin-top: 16px; max-width: none; }
+  .byline { font-size: 14px; line-height: 1.4; }
+}
 .switch { display: inline-flex; align-items: center; gap: 2px; margin-left: -10px; }
 .switch button { min-height: 44px; min-width: 44px; padding: 0 10px; border: 0; background: none; color: var(--ink-3); font: 600 15px/1 var(--sans); cursor: pointer; transition: color .15s; }
 .switch button:hover { color: var(--ink-2); }

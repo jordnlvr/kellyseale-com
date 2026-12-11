@@ -126,6 +126,7 @@ const mustUse = (text, ns, where) => { if (!new RegExp(`\\{${ns}\\.`).test(text)
  */
 export function fillSiteClaims({ site, commercial = [] }, claims) {
   const fill = (o, keys, where, opts) => { for (const k of keys) if (o[k] !== undefined) o[k] = fillClaims(o[k], claims, `${where}.${k}`, opts); };
+  site.byline = fillClaims(site.byline, claims, 'site.byline');
   site.stats.forEach((st, i) => {
     const w = `site.stats[${i}]`;
     if (st.href === '#concord2') { fill(st, ['label'], w); return fill(st, ['value', 'note'], w, { allow: ['figure', 'monthYear'] }); }

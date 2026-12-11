@@ -7,7 +7,8 @@
   "site": {
     "url": "https://kellyseale.com/",
     "title": "Kelly Seale · AI Systems Architect & Software Engineer",
-    "description": "Kelly Seale, AI Systems Architect & Software Engineer at Mendix (Siemens): Concord2 Terminal, autonomous AI systems, and production software.",
+    "description": "Kelly Seale · AI Systems Architect & Software Engineer at Mendix (Siemens) · Agent Harnesses, Multi-Model Systems & Enterprise AI · Former Field CTO",
+    "byline": "AI Systems Architect & Software Engineer at Mendix (Siemens) · Agent Harnesses, Multi-Model Systems & Enterprise AI · Former Field CTO",
     "thesis": "AI is changing what one person can build, and that will change the software the world runs on. I want to be one of the people who takes it there: agents that do real work, products people depend on, and the systems around them. I have been building software since 1994. This is the change I want my hands on.",
     "stats": [
       { "value": "{cpr.pct} fail", "label": "cross-provider review verdicts", "note": "{cpr.ratio} reviews on done runs.", "href": "/notes/cross-provider-review/" },

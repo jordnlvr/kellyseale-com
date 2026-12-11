@@ -617,6 +617,7 @@ test('build writes /notes/<slug>/ and .md, lists them in llms.txt, mcp.json, the
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const dist = (...p) => readFileSync(path.join(dir, 'dist', ...p), 'utf8');
   const profile = JSON.parse(readFileSync(path.join(dir, 'data', 'profile.public.json'), 'utf8'));
+  assert.ok(dist('index.html').includes('<p class="byline"><b>Kelly Seale</b> · AI Systems Architect &amp; Software Engineer at Mendix (Siemens) · Agent Harnesses, Multi-Model Systems &amp; Enterprise AI · Former Field CTO</p>'));
   const site = profile.site.url;
   const mcp = JSON.parse(dist('mcp.json'));
   const cmds = dist('cmdk.js');

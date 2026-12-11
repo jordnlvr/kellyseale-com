@@ -325,7 +325,7 @@ const spinoutsHtml = site.spinouts.items.map((s) => `<article class="card spin">
 const values = {
   title: esc(site.title), description: esc(site.description), siteUrl: esc(site.url),
   ogAlt: esc(`kellyseale.com: ${heroLead}`),
-  name: esc(person.name), headline: esc(person.headline), employer: esc(person.affiliation.replace(/^At /, '')), location: esc(person.location),
+  name: esc(person.name), byline: esc(site.byline), headline: esc(person.headline), employer: esc(person.affiliation.replace(/^At /, '')), location: esc(person.location),
   sinceYear: person.sinceYear, fromYear, toYear, github: esc(person.github), linkedin: esc(person.linkedin), email: esc(person.email),
   heroLeadA: esc(heroLeadA), heroLeadB: esc(heroLeadB), heroRest: esc(heroRest), stats: statsHtml,
   badgeProduction: KSR.badge('Production'), badgeLab: KSR.badge('Lab'), bioShort: esc(site.bio.short), bioFull: esc(site.bio.full), bioAside: esc(site.bio.aside), workTitle: esc(site.workTitle), workNote: esc(site.workNote), contactTitle: esc(site.contact.title), contactLead: esc(site.contact.lead), contactTopics: site.contact.topics.map((t) => `<li><strong>${esc(t.title)}</strong><span>${esc(t.body)}</span></li>`).join(''),
