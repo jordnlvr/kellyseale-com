@@ -1,0 +1,146 @@
+{
+  "slug": "leaguemanage",
+  "anchor": "league-manage",
+  "eyebrow": "Case study · Production · Live at Diadem Emerald Coast",
+  "title": "LeagueManage: running league night from a phone",
+  "description": "LeagueManage runs pickleball ladder league night from a phone. Players find their court with no login, and the director runs the night from courtside, turning photographed paper score sheets into published scores with a person pressing Publish every time. Live in production at Diadem Emerald Coast.",
+  "datePublished": "2026-12-11",
+  "lead": [
+    ["LeagueManage runs pickleball ladder league night from a phone: the players on court see where they play and how they moved, and the league director runs the night from courtside. It is live in production at Diadem Emerald Coast."],
+    ["The source is private; the club hub and the Visual Field Guide are public. Below: the problem, the constraints, how one small service is built, how a paper score sheet becomes published scores without the model ever publishing, and one real failure caught before league night."]
+  ],
+  "badges": ["Live in production", "Node.js 24 + Fastify 5", "PostgreSQL 18", "REST + remote MCP"],
+  "links": [
+    { "label": "Live Club Hub", "href": "https://league-manage-production.up.railway.app/" },
+    { "label": "Visual Field Guide (12 chapters)", "href": "https://league-manage-production.up.railway.app/guide" }
+  ],
+  "sections": [
+    {
+      "id": "problem",
+      "title": "The problem",
+      "blocks": [
+        { "type": "p", "runs": ["Ladder leagues usually run on clipboards. Each court gets a handwritten score sheet. At the end of the night someone types every game into a spreadsheet, works out who moves up a court and who moves down, and texts everyone where they play next week. Subs arrive late. A court ends up with five players instead of four. One wrong digit moves the wrong person."] },
+        { "type": "p", "runs": ["The director needed one place to run the night, and players needed to find their court without logging in."] }
+      ]
+    },
+    {
+      "id": "constraints",
+      "title": "Constraints",
+      "blocks": [
+        { "type": "list", "ordered": false, "items": [
+          [{ "strong": "The paper stays." }, " Players write scores on paper courtside. The software has to meet the paper, not replace it."],
+          [{ "strong": "One phone, bad signal." }, " The director runs the night from an iPhone in a building with patchy coverage."],
+          [{ "strong": "Zero-login for players." }, " Players tap their name. No accounts, no passwords."],
+          [{ "strong": "Several staff at once." }, " More than one manager can be editing the same night."],
+          [{ "strong": "AI is optional." }, " Every AI feature has a full manual path, and the app still works when the AI provider is down or switched off."],
+          [{ "strong": "Small club budget." }, " One service, one database, no fleet of microservices."]
+        ] }
+      ]
+    },
+    {
+      "id": "architecture",
+      "title": "Architecture",
+      "blocks": [
+        { "type": "p", "runs": ["One stateless Node.js 24 + Fastify 5 service owns every read and every transactional write to one managed PostgreSQL 18 database, hosted on Railway. A pure, deterministic ladder engine (rotations for 4- and 5-player courts, score validation, standings, movement) sits under a thin service layer."] },
+        {
+          "type": "architecture",
+          "caption": "Five channels, one service, one database. The live channels (hub, director app, documents, REST and MCP) work from the same game IDs, sheet revisions and publication records. Printed sheets and saved offline views can lag behind, which is why every sheet carries its revision and a scan of an older one is refused. The staff playbook runs on fictional demo data, not the live league.",
+          "columns": [
+            { "title": "Who uses it", "items": [
+              { "name": "Players and lobby TV", "detail": "Zero-login hub, league pages, court card" },
+              { "name": "Director PWA", "detail": "iPhone app, named staff PINs, CSRF" },
+              { "name": "Staff playbook", "detail": "Public guide, zero database" },
+              { "name": "AI agents", "detail": "REST and MCP, scoped bearer tokens" }
+            ] },
+            { "title": "One stateless service · Node.js 24 + Fastify 5", "items": [
+              { "name": "Channels", "detail": "Hub, director API, documents and PDFs, guide, REST, MCP" },
+              { "name": "Services", "detail": "League and week mutations, scan, Ask AI, audit log, reports" },
+              { "name": "Ladder engine", "detail": "Pure and deterministic: rotations, score rules, standings, movement" }
+            ] },
+            { "title": "Data and models", "items": [
+              { "name": "PostgreSQL 18", "detail": "Managed. Row locks, versioned migrations, a revision per week" },
+              { "name": "Vision and Ask AI", "detail": "Optional model calls. Timeouts and a manual path when off" }
+            ] }
+          ],
+          "connectors": ["HTTPS", "SQL + AI"]
+        },
+        { "type": "p", "runs": ["The five channels:"] },
+        { "type": "list", "ordered": true, "items": [
+          [{ "strong": "Player hub and league pages." }, " Zero-login, mobile-first, dark by default with a light toggle. Find your court, standings, a shareable player card, and a lobby TV board."],
+          [{ "strong": "Director PWA." }, " An installable iPhone app for match night, scan and scores, sending updates, and rules, with named staff PINs."],
+          [{ "strong": "Printable documents." }, " Color score sheets (one per court), QR posters, rules handouts and a desk binder PDF."],
+          [{ "strong": "Visual Field Guide." }, " A public, zero-database staff playbook: 12 chapters, 23 annotated screenshots and 6 captioned micro-videos, all made from fictional demo data."],
+          [{ "strong": "Private REST API and remote MCP server." }, " Scoped bearer tokens, nine REST operations, and 24 MCP tools, so an AI agent can operate the league with the same guards as a person."]
+        ] },
+        { "type": "p", "runs": ["Model calls are optional and off until an AI provider is configured. When one is, the service calls out for photo OCR (Gemini or OpenAI) and the Ask AI assistant (Gemini), each with a timeout and a manual fallback."] }
+      ]
+    },
+    {
+      "id": "paper-to-published",
+      "title": "From a paper sheet to published scores",
+      "blocks": [
+        { "type": "p", "runs": ["The OCR is built so the model can never publish a score on its own, and anything it is unsure of lands in front of a person. The short product tour below shows both sides of league night: the player's court pass and the director's score worksheet."] },
+        {
+          "type": "video",
+          "label": "43-second product tour",
+          "caption": "Fictional demo screens. The voiced LeagueManage product tour runs 43 seconds with English captions, and the video loads only when you press play.",
+          "poster": "/assets/proof-leaguemanage.jpg",
+          "posterW": 1200,
+          "posterH": 562,
+          "posterAlt": "Two LeagueManage screens with fictional demo players: a player's Find your court pass showing Court 3, confirmed, up from Court 4, and the director's score worksheet flagging one game where a digit is faint on the demo sheet, with Save and Publish below",
+          "src": "/assets/leaguemanage-tour.mp4",
+          "captions": "/assets/leaguemanage-tour.vtt",
+          "seconds": 43
+        },
+        { "type": "list", "ordered": true, "items": [
+          [{ "strong": "The sheet knows what it is." }, " Every printed sheet carries a deterministic code for league, week, court and revision (format ", { "code": "LEAGUE-W2-C4-R1" }, ")."],
+          [{ "strong": "The model returns structure, not prose." }, " The photo goes to a vision model with a strict JSON schema: sheet code, week, revision, court, players, and one entry per game with its own confidence. The prompt asks for that confidence from 0 to 1, says to return null for anything missing or ambiguous, and says never to estimate."],
+          [{ "strong": "Bind before trusting." }, " The server matches the code, week, revision and court against the sheet it actually issued. If the code is unreadable, it falls back to the court number plus every printed player name, matched in row order against that court's lineup (ignoring only case, dots and spaces). That fallback still has to match the current week and revision, and it only works on courts whose physical number matches their ladder position. If anything does not match (an old sheet, the wrong court), it refuses the scan and opens manual entry."],
+          [{ "strong": "Gate every game." }, " A game is pre-filled clean only if its confidence is at least 0.85 and the score is legal under the league's rules. Everything else is flagged: \"Check this game against the paper sheet.\""],
+          [{ "strong": "A person publishes." }, " Scans land in the score worksheet; saving writes a private draft. A flagged game blocks Publish until the director checks it and saves again. Clean games need no separate sign-off, but nothing goes public until the director presses Save and then Publish. The model never publishes anything."]
+        ] },
+        { "type": "callout", "title": "Ask AI follows the same rule", "runs": ["Player names in the text of a request are swapped for aliases before it leaves the server, and every change the assistant suggests comes back as a server-validated preview card that a person confirms before anything is saved. A photo attached to a question goes to the model as an image, so it is the one input that is not aliased."] }
+      ]
+    },
+    {
+      "id": "offline-reconciliation",
+      "title": "Offline and reconciliation boundaries",
+      "blocks": [
+        { "type": "list", "ordered": false, "items": [
+          [{ "strong": "What works offline." }, " The director app keeps the current screen, and typed scores go into an on-device journal tied to the manager, week, sheet revision and publication. A release-consistent service worker installs the app shell only if every file matches its SHA-256 digest, so a half-updated app never mixes two versions. Admin data is never cached."],
+          [{ "strong": "What does not." }, " Signing in, publishing and lineup changes need a connection. The app says so plainly instead of pretending a save happened."],
+          [{ "strong": "How offline scores reconcile." }, " On reconnect the app does a three-way merge (original, mine, server). Edits to different games merge cleanly. Different scores for the same game get a conflict card with ", { "em": "Keep This Device's Score" }, " or ", { "em": "Keep the Saved Score" }, ". If the sheet itself changed while offline, the local scores come back as a read-only transcription card instead of being written over the new sheet."],
+          [{ "strong": "Who wins a conflict." }, " Every week has a revision number. Writes take a row lock on the league in PostgreSQL and check the revision. A stale edit gets a clear ", { "code": "409" }, " instead of silently overwriting someone else's work. Retried saves carry a request ID, so a save that timed out can be replayed without making a duplicate."],
+          [{ "strong": "What players see." }, " Between a published week and the next frozen lineup, players see ", { "em": "Projected" }, " courts. ", { "em": "Confirmed" }, " appears only when the director freezes the week, which is also what unlocks printing and scanning."]
+        ] }
+      ]
+    },
+    {
+      "id": "caught-failure",
+      "title": "One real failure, caught before league night",
+      "blocks": [
+        { "type": "p", "runs": ["An architecture audit before a league night found a bug the test suite had missed. A routine roster change (someone checking in late) could reissue a week's score sheets while a manager had already saved scores for a court on that week. The saved draft was left stranded: the next edit got a conflict, and the ordinary recovery path was gone."] },
+        { "type": "p", "runs": ["The fix changed the rule, not just the symptom. Any lineup, enrollment or rules change that would reissue a sheet now checks for entered scores first and refuses with ", { "code": "SCORES_IN_PROGRESS" }, ", naming the week that holds saved scores. The MCP tools return the same error with a recovery hint, and the Ask AI assistant answers with the same message and a shortcut to Scan & Scores, so an agent cannot route around the guard."] },
+        { "type": "p", "runs": ["The same audit caught a second issue: in later weeks, two leagues sharing a night could have been sent to the same physical courts, because a week without its own court map fell back to tier numbers. A week without its own map now inherits from the nearest earlier week that has the same number of courts and a valid explicit court map."] }
+      ]
+    },
+    {
+      "id": "result",
+      "title": "Result",
+      "blocks": [
+        { "type": "list", "ordered": false, "items": [
+          [{ "strong": "Live in production" }, " at Diadem Emerald Coast, configured for four weekly ladder leagues."],
+          [{ "strong": "Players" }, " find their court, standings and movement on a phone with no login."],
+          [{ "strong": "The director" }, " runs the night, from roster lock to published scores, from courtside."],
+          [{ "strong": "Every push to main and every pull request targeting main" }, " runs typecheck, the unit and route test suites, a PostgreSQL 18 integration suite and a production Docker image build check in CI."]
+        ] },
+        { "type": "p", "runs": ["Built for one club first. Now exploring a broader commercial release for pickleball clubs and racquet facilities."] },
+        { "type": "list", "ordered": false, "items": [
+          ["See it live: the ", { "link": { "label": "Live Club Hub", "href": "https://league-manage-production.up.railway.app/" } }, " for players, and the ", { "link": { "label": "Visual Field Guide (12 chapters)", "href": "https://league-manage-production.up.railway.app/guide" } }, " for staff."],
+          ["This page as plain Markdown: ", { "link": { "label": "/work/leaguemanage.md", "href": "/work/leaguemanage.md" } }, "."]
+        ] },
+        { "type": "p", "runs": [{ "em": "The screens and the product tour on this page, and the videos in the Field Guide, use fictional demo players. Real players are shown as first name and last initial only, and no real player data appears here." }] }
+      ]
+    }
+  ]
+}

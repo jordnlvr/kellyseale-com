@@ -131,6 +131,9 @@ a:hover { text-decoration-thickness: 2px; }
 .cs-demo-stage { position: relative; }
 .cs-demo-frame { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--well); }
 .cs-demo-frame img, .cs-demo-frame video { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* Posters show whole: a wider-than-16:9 poster (LeagueManage, 1200x562) letterboxes on the same media black as its own edge
+   and the home spotlight image (site.css .lm-shot img), in both themes; a 16:9 poster (Concord2, 960x540) fills the frame exactly. */
+.cs-demo-frame img { object-fit: contain; background: #0E0E0D; }
 .cs-demo-frame video { object-fit: contain; background: var(--bg-2); }
 .cs-demo-play { position: absolute; z-index: 1; left: 16px; bottom: 16px; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px 0 14px; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent); color: var(--on-accent); font: 600 15px/1.2 var(--sans); cursor: pointer; }
 .cs-demo-play:hover { filter: brightness(1.06); }
