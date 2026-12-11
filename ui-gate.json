@@ -181,6 +181,26 @@
       "path": "/work/lintel/?palette=mint"
     },
     {
+      "name": "work-tab-gate-champagne",
+      "path": "/work/tab-gate/?palette=champagne"
+    },
+    {
+      "name": "work-tab-gate-ember",
+      "path": "/work/tab-gate/?palette=ember"
+    },
+    {
+      "name": "work-tab-gate-safety",
+      "path": "/work/tab-gate/?palette=safety"
+    },
+    {
+      "name": "work-tab-gate-lime",
+      "path": "/work/tab-gate/?palette=lime"
+    },
+    {
+      "name": "work-tab-gate-mint",
+      "path": "/work/tab-gate/?palette=mint"
+    },
+    {
       "name": "kit-lathe-home",
       "path": "/kits/lathe/"
     },

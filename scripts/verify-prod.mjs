@@ -1277,6 +1277,87 @@ for (const cfg of [
   }
 }
 
+// ---------- 4j. /work/tab-gate/ ----------
+{
+  const result = out.tabGate = { views: 0, maxOverflow: 0, minContrast: 99, maxCls: 0 };
+  const proof = '/assets/proof-tab-gate-panel.jpg';
+  const site = JSON.parse(readFileSync(path.join(ROOT, 'data', 'profile.public.json'), 'utf8')).site;
+  const spec = validateSpec(JSON.parse(readFileSync(path.join(ROOT, 'src', 'work', 'tab-gate.json'), 'utf8')), {
+    validAssets: new Set([proof]),
+  });
+  const wantFaces = ['Newsreader 600 normal', 'Public Sans 400 normal', 'Public Sans 600 normal', 'JetBrains Mono 400 normal'];
+
+  for (const [width, height] of WIDTHS) for (const theme of ['dark', 'light']) for (const pal of PALS) {
+    const touch = width <= 430;
+    const ctx = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, reducedMotion: 'reduce' });
+    try {
+      const page = await ctx.newPage();
+      const errors = [];
+      const minTap = width <= 768 ? 44 : 24;
+      page.on('console', (msg) => { if (msg.type() === 'error') errors.push(msg.text()); });
+      page.on('pageerror', (err) => errors.push(err.message));
+      page.on('request', (request) => {
+        const url = request.url();
+        if (!url.startsWith(BASE) && !url.startsWith('data:')) thirdParty.add(url);
+      });
+      await page.addInitScript(() => {
+        window.__cls = 0;
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__cls += entry.value;
+        }).observe({ type: 'layout-shift', buffered: true });
+      });
+      const response = await page.goto(BASE + `work/tab-gate/?palette=${pal}&theme=${theme}`, { waitUntil: 'networkidle' });
+      await page.evaluate(() => document.fonts.ready);
+      const audit = await page.evaluate(AUDIT, minTap);
+      const pageState = await page.evaluate(async ({ proof, minTap }) => {
+        const image = document.querySelector(`.cs-text img[src="${proof}"]`);
+        if (image) {
+          image.loading = 'eager';
+          await image.decode().catch(() => {});
+        }
+        const small = [...document.querySelectorAll('a[href], button')].filter((el) => {
+          if (el.closest('.skip, .cs-text p, .cs-text li, .cs-foot p, figcaption')) return false;
+          const box = el.getBoundingClientRect();
+          return box.width > 0 && box.height > 0 && (box.width < minTap - 0.5 || box.height < minTap - 0.5);
+        }).map((el) => el.textContent.trim());
+        return {
+          proofWidth: image?.naturalWidth || 0, cls: window.__cls,
+          theme: document.documentElement.dataset.theme, palette: document.documentElement.dataset.palette,
+          faces: [...document.fonts].filter((face) => face.status === 'loaded')
+            .map((face) => `${face.family.replace(/"/g, '')} ${face.weight} ${face.style}`),
+          sections: document.querySelectorAll('.cs-text section').length,
+          toc: document.querySelectorAll('.cs-toc a').length,
+          md: document.querySelector('link[rel=alternate][type="text/markdown"]')?.getAttribute('href'),
+          small,
+        };
+      }, { proof, minTap });
+      const bad = [];
+      if (response.status() !== 200 || errors.length) bad.push(`status ${response.status()} errors ${JSON.stringify(errors)}`);
+      if (audit.overflow || audit.fails.length || audit.tiny.length || audit.clipped.length) {
+        bad.push(JSON.stringify({ overflow: audit.overflow, contrast: audit.fails, tiny: audit.tiny, clipped: audit.clipped }));
+      }
+      if (pageState.small.length) bad.push(`tap targets: ${pageState.small.join(', ')}`);
+      if (pageState.theme !== theme || pageState.palette !== pal) bad.push('wrong theme or palette');
+      if (pageState.cls || !pageState.proofWidth) bad.push(`layout shift ${pageState.cls}, proof width ${pageState.proofWidth}`);
+      if (!wantFaces.every((face) => pageState.faces.includes(face))) bad.push('self-hosted fonts not loaded');
+      if (pageState.sections !== spec.sections.length || pageState.toc !== spec.sections.length || pageState.md !== '/work/tab-gate.md') bad.push('case study navigation missing');
+      if (bad.length) issues.push(`/work/tab-gate/ ${width}x${height} ${theme} ${pal}: ${bad.join('; ')}`);
+      result.views++;
+      result.maxOverflow = Math.max(result.maxOverflow, audit.overflow);
+      result.minContrast = Math.min(result.minContrast, audit.min);
+      result.maxCls = Math.max(result.maxCls, pageState.cls);
+    } finally {
+      await ctx.close();
+    }
+  }
+  const mdResponse = await fetch(BASE + 'work/tab-gate.md');
+  const md = await mdResponse.text();
+  result.md = mdResponse.status === 200 && mdResponse.headers.get('content-type') === 'text/markdown; charset=utf-8'
+    && md === readFileSync(path.join(DIST, 'work', 'tab-gate.md'), 'utf8')
+    && md === renderMarkdown(spec, { siteUrl: site.url });
+  if (!result.md) issues.push('/work/tab-gate.md did not match the rendered spec and build');
+}
+
 // ---------- 5. screenshots for review ----------
 // A full-page capture never scrolls, so Chromium can rasterize far-below images before their async decode finishes
 // (black boxes in the shot, never on screen). Scroll through once and decode every image before any capture.
@@ -1407,6 +1488,7 @@ console.log(`  case study ${JSON.stringify(out.caseStudy)}`);
 console.log(`  field notes ${JSON.stringify(out.notes)}`);
 console.log(`  concord2 ${JSON.stringify(out.concord2)}`);
 console.log(`  leaguemanage ${JSON.stringify(out.leaguemanage)}`);
+console.log(`  tab gate ${JSON.stringify(out.tabGate)}`);
 console.log(`  stitched full captures ${JSON.stringify(out.fullCaptures)}`);
 if (issues.length || out.thirdPartyRequests.length) {
   console.error(`verify-prod: FAIL (${issues.length} issues, ${out.thirdPartyRequests.length} third-party)\n- ${[...issues, ...out.thirdPartyRequests].join('\n- ')}`);

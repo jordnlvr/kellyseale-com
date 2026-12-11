@@ -30,7 +30,7 @@ const APPROVED_PDF_PATHS = ['/assets/resume/Kelly-Seale-Startup-Brief-1Page.pdf'
 // number against real browser responses. v3.7: the Concord2 demo poster is the default console's visible stage, so it counts.
 // The tour MP4s/VTTs and the other console-*.jpg screenshots must stay at 0 bytes until clicked.
 const BUDGET_KB = 550;
-const CASE_PROOFS = ['assets/proof-lathe-console.jpg', 'assets/proof-lathe-worlds.jpg', 'assets/proof-lintel-native.jpg', 'assets/proof-lintel-states.jpg', 'assets/proof-lintel-poster.jpg'];
+const CASE_PROOFS = ['assets/proof-lathe-console.jpg', 'assets/proof-lathe-worlds.jpg', 'assets/proof-lintel-native.jpg', 'assets/proof-lintel-states.jpg', 'assets/proof-lintel-poster.jpg', 'assets/proof-tab-gate-panel.jpg'];
 // Case-study-only click-to-play media (not on the home page, so never in the cold load): explicit allowlist.
 const CASE_MEDIA = ['assets/lintel-demo.mp4', 'assets/lintel-demo.vtt'];
 const KIT_FONTS = ['kits/lathe/fonts/Geist-Variable.woff2', 'kits/lathe/fonts/GeistMono-Variable.woff2', 'kits/lathe/fonts/InstrumentSerif-Italic.woff2'];
@@ -257,7 +257,7 @@ const appData = { from: fromYear, to: toYear, palettes: PALETTES, systems: syste
 // unreadable stylesheet stops the build before the existing dist/ is removed.
 const caseAssets = new Set([...[...commercial, ...projects].filter((p) => p.proof).map((p) => `/${p.proof.src}`), ...(ep.video ? [`/${ep.video.poster}`] : []), ...CASE_PROOFS.map((r) => `/${r}`)]);
 const caseMedia = new Set([...(ep.video ? [`/${ep.video.src}`, `/${ep.video.captions}`] : []), ...commercial.filter((c) => c.video).flatMap((c) => ['/' + c.video.src, '/' + c.video.captions]), ...CASE_MEDIA.map((r) => `/${r}`)]);
-const CASES = [{ slug: 'merge-gates', vars: {} }, { slug: 'concord2', vars: { concordMetric: ep.metric } }, { slug: 'leaguemanage', vars: {} }, { slug: 'lathe', vars: {} }, { slug: 'lintel', vars: {} }];
+const CASES = [{ slug: 'merge-gates', vars: {} }, { slug: 'concord2', vars: { concordMetric: ep.metric } }, { slug: 'leaguemanage', vars: {} }, { slug: 'lathe', vars: {} }, { slug: 'lintel', vars: {} }, { slug: 'tab-gate', vars: {} }];
 for (const href of Object.values(CASE_STUDY_FOR)) if (!CASES.some((c) => href === `/work/${c.slug}/`)) { console.error(`build: ${href} is linked from the home page but is not a case study`); process.exit(1); }
 // Field notes (/notes/<slug>/ + .md) use the same validated spec, template and stylesheet as the case studies.
 const NOTES = ['crew-run-length', 'cross-provider-review'];

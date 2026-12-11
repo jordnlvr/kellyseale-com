@@ -1,0 +1,91 @@
+{
+  "slug": "tab-gate",
+  "anchor": "work",
+  "eyebrow": "Case study · Browser extension",
+  "title": "Tab Gate checks the page you already have open",
+  "description": "A Chrome extension that brings the ui-gate visual checks to one open tab. The audit preserves the signed-in page, measures desktop and mobile in both themes, and returns a Markdown verdict with finding IDs.",
+  "datePublished": "2026-12-11",
+  "lead": [
+    ["A visual check in CI starts from a URL. That is the right entry point for a public page, but a new browser cannot see the billing screen you just signed in to, or the app state you reached three clicks ago. ", { "strong": "Tab Gate" }, " attaches to that open tab and checks the document already on screen."],
+    ["One run checks desktop and mobile in light and dark. The panel gives you the verdict and finding IDs to carry into a pull request. The extension sends no telemetry and takes no screenshot during an ordinary audit."]
+  ],
+  "badges": ["Lab", "Chrome Manifest V3", "MIT", "Four-view visual audit"],
+  "links": [
+    { "label": "See the browser proof", "href": "/work/tab-gate/#proof" },
+    { "label": "Run the upstream gate", "href": "/work/tab-gate/#reproduce" }
+  ],
+  "sections": [
+    {
+      "id": "constraints",
+      "title": "The document is the input",
+      "blocks": [
+        { "type": "p", "runs": ["The regression may live behind an authenticated route, depend on unsaved state, or only show up at one width. Loading the same URL in another profile discards the state worth testing. The audit attaches to one tab on demand and keeps the original document and browser session in place."] },
+        { "type": "p", "runs": ["The browser shows its debugger attachment indicator. That permission is useful for changing viewport and theme, and it makes the attachment a boundary worth testing. A reload or tab change must invalidate the old result."] }
+      ]
+    },
+    {
+      "id": "architecture",
+      "title": "One attachment, four independent measurements",
+      "blocks": [
+        { "type": "architecture", "caption": "The panel requests a run, the extension worker owns the attachment, and the shared visual rules turn each view into a verdict.", "connectors": ["explicit request", "four views"], "columns": [
+          { "title": "Extension panel", "items": [
+            { "name": "Run audit", "detail": "Choose the current tab and check the live document." },
+            { "name": "Markdown verdict", "detail": "Copy view status and finding IDs into a review." }
+          ] },
+          { "title": "Attached tab", "items": [
+            { "name": "Document guard", "detail": "Keep the audit on the same loaded document and discard stale captures." },
+            { "name": "Viewport and theme", "detail": "Measure 1440 × 900 and 390 × 844 in light and dark, then clear browser overrides." }
+          ] },
+          { "title": "Visual rules", "items": [
+            { "name": "ui-gate 0.2.1", "detail": "The DOM checks cover contrast, light surfaces in dark mode, overflow, broken images and tap targets." },
+            { "name": "Local evidence", "detail": "Return the report in memory and capture an image only on request for a finding." }
+          ] }
+        ] },
+        { "type": "p", "runs": ["Attached mode checks the current document. It has no record of console or network failures that happened before attachment. For page-load diagnostics, run the upstream CLI with a fresh navigation."] }
+      ]
+    },
+    {
+      "id": "caught",
+      "title": "The gate caught a regression in its own Run button",
+      "blocks": [
+        { "type": "p", "runs": ["The first panel audit caught a failure while the extension was busy. Lowering the opacity of the disabled Run button reduced its text contrast to 3.25:1 in light mode and 3.69:1 in dark mode. Both are below the 4.5:1 threshold. The busy state needs its own ink and surface colors, and the UI audit needs to visit that state."] }
+      ]
+    },
+    {
+      "id": "proof",
+      "title": "The signed-in fixture exposed the difference",
+      "blocks": [
+        { "type": "p", "runs": ["The browser test starts by signing into a local fixture. The protected page contains deliberately planted visual defects. A fresh profile cannot reach that document. The attached run keeps the original session and finds the defects without reloading the page."] },
+        {
+          "type": "evidence",
+          "caption": "Fixture data. This panel was captured after the unpacked extension audited an authenticated test page in Chromium.",
+          "cards": [
+            {
+              "title": "A four-view verdict inside the signed-in session",
+              "badge": "Browser test · fixture data",
+              "status": "pass",
+              "imgSrc": "/assets/proof-tab-gate-panel.jpg",
+              "imgW": 420,
+              "imgH": 820,
+              "imgAlt": "Tab Gate reports a failing audit in the signed-in browser fixture with four view verdicts and a list of contrast and tap-target findings.",
+              "summary": "The auditor saw the protected document that was already loaded. The test server recorded one authenticated page load and zero unauthenticated hits.",
+              "facts": [
+                { "k": "View coverage", "v": "Four views completed on the same document." },
+                { "k": "Planted defects", "v": "Four contrast findings and two mobile tap-target findings." },
+                { "k": "Report", "v": "A Markdown verdict with finding IDs and measurements, created without capturing the inspected page." }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reproduce",
+      "title": "Run the same visual rules in CI",
+      "blocks": [
+        { "type": "p", "runs": ["Tab Gate's extension build is private. You can run the published upstream engine against this article or a public URL you control."] },
+        { "type": "code", "label": "Audit this article with ui-gate", "lang": "bash", "copyable": true, "code": "npx --yes ui-gate@0.2.1 https://kellyseale.com/work/tab-gate/ --fail-on-warn" }
+      ]
+    }
+  ]
+}

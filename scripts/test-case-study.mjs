@@ -753,3 +753,31 @@ test('build ships /work/lintel/ with its proofs and click-to-play media, and lis
   assert.ok(dist('cmdk.js').includes('"href":"/work/lintel/"'));
   assert.match(r.stdout, /case study PASS · \/work\/lintel\//);
 });
+
+test('Tab Gate publishes the reviewed browser proof and the same article in HTML and Markdown', () => {
+  const proof = 'assets/proof-tab-gate-panel.jpg';
+  const spec = JSON.parse(readFileSync(path.join(REPO, 'src', 'work', 'tab-gate.json'), 'utf8'));
+  const validAssets = new Set(['/' + proof]);
+  validateSpec(spec, { validAssets });
+  assert.equal(spec.slug, 'tab-gate');
+  assert.ok(spec.badges.includes('Lab'));
+  const blocks = spec.sections.flatMap(({ blocks }) => blocks);
+  assert.ok(blocks.some(({ type }) => type === 'architecture'));
+  assert.ok(blocks.some((block) => block.type === 'evidence' && /fixture/i.test(block.caption)));
+  assert.ok(blocks.some((block) => block.type === 'code' && block.code.includes('ui-gate@0.2.1')));
+
+  const dir = siteCopy('tab-gate');
+  const r = build(dir);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const dist = (...p) => readFileSync(path.join(dir, 'dist', ...p), 'utf8');
+  const profile = JSON.parse(readFileSync(path.join(dir, 'data', 'profile.public.json'), 'utf8'));
+  const site = profile.site.url;
+  const expected = renderCaseStudy(spec, { ...OPTS, validAssets, siteUrl: site, author: profile.person.name });
+  assert.equal(dist('work', 'tab-gate', 'index.html'), expected.html);
+  assert.equal(dist('work', 'tab-gate.md'), expected.md);
+  assert.deepEqual(readFileSync(path.join(dir, 'dist', proof)), readFileSync(path.join(REPO, 'src', proof)));
+  assert.ok(dist('sitemap.xml').includes(`<loc>${site}work/tab-gate/</loc>`));
+  assert.ok(dist('llms.txt').includes(`(${site}work/tab-gate.md)`));
+  assert.ok(JSON.parse(dist('mcp.json')).resources.some((resource) => resource.uri === `${site}work/tab-gate.md`));
+  assert.ok(dist('cmdk.js').includes('"href":"/work/tab-gate/"'));
+});
