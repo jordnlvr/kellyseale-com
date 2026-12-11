@@ -301,23 +301,31 @@
     return res;
   }
   var gateLed = $('#gate-led'), gateWhen = $('#gate-when'), rerun = $('#rerun');
+  var railLed = $('#rail-live-led'), railCount = $('#rail-live-n');
+  var paintTimers = [];
   function paint(res, animate) {
-    var keys = Object.keys(res), allPass = true;
+    paintTimers.forEach(clearTimeout);
+    paintTimers.length = 0;
+    var keys = Object.keys(res), passed = 0;
     keys.forEach(function (k, i) {
       var cell = $('[data-check="' + k + '"]'), led = $('.led', cell), r = res[k];
-      if (!r.pass) allPass = false;
+      if (r.pass) passed += 1;
       var show = function () {
         led.classList.remove('run'); led.classList.toggle('fail', !r.pass); cell.classList.toggle('bad', !r.pass);
         $('.v', cell).innerHTML = KSR.esc(r.v) + (r.note ? '<small>' + KSR.esc(r.note) + '</small>' : '');
       };
-      if (animate) { led.classList.add('run'); setTimeout(show, 90 * (i + 1)); } else show();
+      if (animate) { led.classList.add('run'); paintTimers.push(setTimeout(show, 90 * (i + 1))); } else show();
     });
+    var allPass = passed === keys.length;
     var fin = function () {
       gateLed.classList.toggle('fail', !allPass);
+      railLed.classList.toggle('fail', !allPass);
+      var count = passed + '/' + keys.length + ' passing';
+      if (railCount.textContent !== count) railCount.textContent = count;
       var t = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
-      gateWhen.textContent = (allPass ? 'All 5 passed · ' : 'Needs a look · ') + t;
+      gateWhen.textContent = (allPass ? 'All ' + keys.length + ' passed · ' : 'Needs a look · ') + t;
     };
-    if (animate) setTimeout(fin, 90 * (keys.length + 1)); else fin();
+    if (animate) paintTimers.push(setTimeout(fin, 90 * (keys.length + 1))); else fin();
   }
   var timer = null;
   function scheduleAudit(ms, animate) { clearTimeout(timer); timer = setTimeout(function () { paint(audit(), animate); }, ms || 0); }

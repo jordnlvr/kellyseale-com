@@ -330,7 +330,7 @@ test('build.mjs follows a bumped Concord2 figure: hero meter + hero console + wo
   assert.match(run.stdout, /Concord2 figure 7,100 in the hero meter, the hero console and the work card only/);
   const html = readFileSync(path.join(bumped, 'dist', 'index.html'), 'utf8');
   assert.equal(countFigure(html, '7,100'), 3);
-  assert.match(html, /<a class="meter" href="#concord2"><b>7,100\+<\/b><span class="m-lbl">Concord2 downloads<\/span><span class="m-note">Mendix reported, December 2026\.<\/span>/);
+  assert.match(html, /<a class="meter" href="#concord2"><b>7,100\+<\/b><span class="m-lbl">Concord2 downloads<\/span><span class="m-note">Mendix reported, Dec 2026\.<\/span>/);
   assert.match(html, /<p class="p-adopt">[^]*?7,100\+ Marketplace downloads \(Mendix, Dec 2026\)<\/p>/);
   assert.equal(countFigure(/<script type="application\/json" id="ks-data">([^]*?)<\/script>/.exec(html)[1], '7,100'), 0, 'deck JSON must not repeat the figure');
   assert.equal(countFigure(readFileSync(path.join(bumped, 'dist', 'proof.json'), 'utf8'), '7,100'), 1);

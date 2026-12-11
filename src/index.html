@@ -101,10 +101,11 @@
 
 <main id="main" tabindex="-1">
 <section class="hero" aria-labelledby="hero-title">
-  <div class="wrap">
+  <div class="wrap hero-main">
     <div class="hero-copy">
-      <div class="plate"><h1 id="hero-title" class="thesis">{{thesis}}</h1></div>
-      <ul class="meters" aria-label="At a glance">{{stats}}</ul>
+      <p class="hero-eyebrow"><span>{{name}} · {{employer}} · <span class="nw">Since {{sinceYear}}</span></span></p>
+      <h1 id="hero-title">{{heroLeadA}} <em>{{heroLeadB}}</em></h1>
+      <p class="hero-lede">{{heroRest}}</p>
       <div class="bio">
         <p class="byline"><b>{{name}}</b> · {{headline}} at {{employer}}.</p>
         <div class="switch" data-state="short" role="group" aria-label="Bio length">
@@ -159,6 +160,12 @@
         </div>
       </div>
       <div class="wordmark" data-word="kellyseale" aria-hidden="true"></div>
+    </div>
+  </div>
+  <div class="wrap rail-wrap hero-rail-wrap">
+    <div class="hero-rail">
+      <ul class="meters" aria-label="At a glance">{{stats}}</ul>
+      <a class="rail-live" href="#self-check"><span class="led" id="rail-live-led" aria-hidden="true"></span><span>Live ui-gate</span><b id="rail-live-n" aria-live="polite">Checking…</b></a>
     </div>
   </div>
 </section>

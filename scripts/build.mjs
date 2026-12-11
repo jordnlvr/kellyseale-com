@@ -211,15 +211,21 @@ const writingHtml = writing.length ? `
 </section>
 ` : '';
 
-// The OG card and its alt text carry the thesis's first sentence (up to and including the first period).
+// The hero headline and OG alt text share the thesis's first sentence.
 const firstSentence = (t) => (/^[^.]*\./.exec(String(t)) || [String(t)])[0].trim();
+const thesis = site.thesis.trim();
+const heroLead = firstSentence(thesis);
+const leadSplit = heroLead.indexOf(', and ');
+const heroLeadA = leadSplit < 0 ? heroLead : heroLead.slice(0, leadSplit + 1);
+const heroLeadB = leadSplit < 0 ? '' : heroLead.slice(leadSplit + 2);
+const heroRest = thesis.slice(heroLead.length).trim();
 
-// ---------- Faceplate hero: thesis h1, three stat meters, Short/Full bio ----------
 // The download stat reuses the resume metric (figure and month), so bumping the resume moves the meter too.
-const metricMonth = /as of ([A-Z][a-z]+ \d{4})/.exec(ep.metric)?.[1] || '';
-if (!metricMonth) throw new Error('Concord2 metric has no "as of Month YYYY" date for the hero download stat');
-const fill = (s) => String(s).replace('{figure}', () => concordFigure(ep.metric)).replace('{monthYear}', () => metricMonth);
-const statsHtml = site.stats.map((st) => `<li><a class="meter" href="${esc(st.href)}"><b>${esc(fill(st.value))}</b><span class="m-lbl">${esc(st.label)}</span>${st.note ? `<span class="m-note">${esc(fill(st.note))}</span>` : ''}${KSR.ico('i-right', 'm-go')}</a></li>`).join('');
+const metricDate = /as of ([A-Z][a-z]+) (\d{4})/.exec(ep.metric);
+if (!metricDate) throw new Error('Concord2 metric has no "as of Month YYYY" date for the hero download stat');
+const meterMonth = `${metricDate[1].slice(0, 3)} ${metricDate[2]}`;
+const fill = (s) => String(s).replace('{figure}', () => concordFigure(ep.metric)).replace('{monthYear}', () => meterMonth);
+const statsHtml = site.stats.map((st) => `<li><a class="meter" href="${esc(st.href)}"><b>${esc(fill(st.value))}</b><span class="m-lbl">${esc(st.label)}</span>${st.note ? `<span class="m-note">${esc(fill(st.note))}</span>` : ''}</a></li>`).join('');
 
 // ---------- JSON-LD (Person + WebSite + each MIT project) ----------
 const personId = `${site.url}#person`;
@@ -289,10 +295,11 @@ try {
 
 const values = {
   title: esc(site.title), description: esc(site.description), siteUrl: esc(site.url),
-  ogAlt: esc(`kellyseale.com: ${firstSentence(site.thesis)}`),
+  ogAlt: esc(`kellyseale.com: ${heroLead}`),
   name: esc(person.name), headline: esc(person.headline), employer: esc(person.affiliation.replace(/^At /, '')), location: esc(person.location),
   sinceYear: person.sinceYear, fromYear, toYear, github: esc(person.github), linkedin: esc(person.linkedin), email: esc(person.email),
-  thesis: esc(site.thesis), stats: statsHtml, badgeProduction: KSR.badge('Production'), badgeLab: KSR.badge('Lab'), bioShort: esc(site.bio.short), bioFull: esc(site.bio.full), bioAside: esc(site.bio.aside), workTitle: esc(site.workTitle), workNote: esc(site.workNote), contactTitle: esc(site.contact.title), contactLead: esc(site.contact.lead), contactTopics: site.contact.topics.map((t) => `<li><strong>${esc(t.title)}</strong><span>${esc(t.body)}</span></li>`).join(''),
+  heroLeadA: esc(heroLeadA), heroLeadB: esc(heroLeadB), heroRest: esc(heroRest), stats: statsHtml,
+  badgeProduction: KSR.badge('Production'), badgeLab: KSR.badge('Lab'), bioShort: esc(site.bio.short), bioFull: esc(site.bio.full), bioAside: esc(site.bio.aside), workTitle: esc(site.workTitle), workNote: esc(site.workNote), contactTitle: esc(site.contact.title), contactLead: esc(site.contact.lead), contactTopics: site.contact.topics.map((t) => `<li><strong>${esc(t.title)}</strong><span>${esc(t.body)}</span></li>`).join(''),
   commercial: commercialHtml, productName: esc(ep.name), productIntro: esc(ep.intro), productMetric: esc(ep.metric), productUrl: esc(ep.url),
   productDemo: ep.video ? `<button type="button" class="btn-line is-tour" data-demo="card" aria-expanded="false" aria-controls="concord-demo">${KSR.ico('i-play', 'i-play')}<span class="demo-label">${esc(ep.video.label)}</span><span class="sr-only">, ${ep.video.seconds} seconds, with audio and captions</span></button>` : '',
   productDemoHost: ep.video ? '<div class="concord-demo tour-host" id="concord-demo" hidden></div>' : '',
