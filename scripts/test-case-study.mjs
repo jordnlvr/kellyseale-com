@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  assertSafeImage, assertSafeUrl, esc, mdCode, parseSpec, renderCaseStudy, renderHtml, renderMarkdown, textsOf, validateSpec,
+  assertSafeImage, assertSafeUrl, esc, mdCode, parseSpec, pctText, renderCaseStudy, renderHtml, renderMarkdown, textsOf, validateSpec,
 } from './lib/case-study.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -552,4 +552,83 @@ test('build stops before touching dist/ when the LeagueManage tour is not in the
   assert.match(r.stderr, /media "\/assets\/leaguemanage-tour\.mp4" is not a validated dist\/ asset/);
   assert.match(r.stderr, /stopped before writing anything/);
   assert.ok(distKept(dir), 'the previous dist/ must survive');
+});
+
+// ---------- B4-notes: bars block, /notes/ base, and the two field notes ----------
+const bars = (rows, over = {}) => withBlock({ type: 'bars', caption: 'Share done', rows, ...over });
+const row = (value, label = 'L') => ({ label, value, detail: 'n of m' });
+
+test('bars block validates percentages fail-closed and renders the same value in HTML and Markdown', () => {
+  assert.doesNotThrow(() => validateSpec(bars([row(87), row(24.5)]), { validAssets: ASSETS }));
+  for (const v of [-0.1, 100.1, 12.34, NaN, Infinity, '50', null]) bad(bars([row(v), row(1)]), /value: must be a percentage from 0 to 100 with at most one decimal/);
+  bad(bars([row(1)]), /rows: needs at least 2 items/);
+  bad(bars([{ label: 'L', value: 1 }, row(2)]), /missing "detail"/);
+  bad(bars([{ ...row(1), extra: 1 }, row(2)]), /unknown key "extra"/);
+  bad(bars([row(1), row(2)], { caption: '' }), /caption: must be a non-empty string/);
+  const s = bars([row(87, 'Under 5 <min>'), row(4.2, 'Long')]);
+  const html = renderHtml(s, OPTS), md = renderMarkdown(s, OPTS);
+  assert.match(html, /<span class="cs-bar-v">87\.0%<\/span><span class="cs-bar-track" aria-hidden="true"><span class="cs-bar-fill" style="width:87%"><\/span>/);
+  assert.match(html, /Under 5 &lt;min&gt;/);
+  assert.match(md, /^- \*\*Under 5 \\<min\\>\*\*: 87\.0% \(n of m\)$/m);
+  assert.match(md, /^- \*\*Long\*\*: 4\.2% \(n of m\)$/m);
+  assert.deepEqual(textsOf(s).filter((t) => /%$/.test(t)), [pctText(87), pctText(4.2)]);
+});
+
+test('base option: /notes/ paths for page, Markdown and JSON-LD; unknown bases throw', () => {
+  const s = tiny({ slug: 'n1', anchor: 'lab' });
+  const out = renderCaseStudy(s, { ...OPTS, base: 'notes' });
+  assert.equal(out.url, 'https://kellyseale.com/notes/n1/');
+  assert.equal(out.mdHref, '/notes/n1.md');
+  assert.match(out.html, /<link rel="alternate" type="text\/markdown" href="\/notes\/n1\.md"/);
+  assert.match(out.html, /"url":"https:\/\/kellyseale\.com\/notes\/n1\/"/);
+  assert.match(out.md, /· https:\/\/kellyseale\.com\/notes\/n1\/\n/);
+  assert.equal(renderCaseStudy(s, OPTS).mdHref, '/work/n1.md', 'default base stays /work/');
+  for (const b of ['lab', '', '../work', 'Notes']) assert.throws(() => renderCaseStudy(s, { ...OPTS, base: b }), /base must be one of work, notes/);
+});
+
+const NOTE_SLUGS = ['crew-run-length', 'cross-provider-review'];
+const note = (slug) => JSON.parse(readFileSync(path.join(REPO, 'src', 'notes', `${slug}.json`), 'utf8'));
+
+test('both field-note specs validate, use bars, link each other and their own Markdown, and every bar label matches its counts', () => {
+  for (const slug of NOTE_SLUGS) {
+    const s = validateSpec(note(slug), { validAssets: ASSETS });
+    assert.equal(s.slug, slug);
+    assert.equal(s.anchor, 'lab');
+    const links = JSON.stringify(s);
+    assert.ok(links.includes(`"/notes/${slug}.md"`), `${slug} links its own Markdown view`);
+    for (const other of NOTE_SLUGS.filter((x) => x !== slug)) assert.ok(links.includes(`"/notes/${other}/"`), `${slug} links ${other}`);
+    const barBlocks = s.sections.flatMap((x) => x.blocks).filter((b) => b.type === 'bars');
+    assert.ok(barBlocks.length >= 1);
+    // Every bar's "a of b runs|reviews" detail must round to its value (one decimal), so the bar cannot drift from the count.
+    for (const r of barBlocks.flatMap((b) => b.rows)) {
+      const m = /^([\d,]+) of ([\d,]+) (runs|reviews)$/.exec(r.detail);
+      assert.ok(m, `${slug}: ${r.label} detail is "a of b runs|reviews"`);
+      assert.equal(Math.round((1000 * +m[1].replace(/,/g, '')) / +m[2].replace(/,/g, '')) / 10, r.value, `${slug}: ${r.label}`);
+    }
+  }
+  // The review cohorts add up to the cross-provider total the note quotes.
+  const rev = note('cross-provider-review').sections.flatMap((x) => x.blocks).find((b) => b.type === 'bars').rows;
+  assert.equal(rev.reduce((a, r) => a + +/ of ([\d,]+) /.exec(r.detail)[1].replace(/,/g, ''), 0), 1263);
+});
+
+test('build writes /notes/<slug>/ and .md, lists them in llms.txt, mcp.json, the Ctrl K commands and the sitemap', () => {
+  const dir = siteCopy('notes');
+  const r = build(dir);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const dist = (...p) => readFileSync(path.join(dir, 'dist', ...p), 'utf8');
+  const profile = JSON.parse(readFileSync(path.join(dir, 'data', 'profile.public.json'), 'utf8'));
+  const site = profile.site.url;
+  const mcp = JSON.parse(dist('mcp.json'));
+  const cmds = dist('cmdk.js');
+  for (const slug of NOTE_SLUGS) {
+    const expected = renderCaseStudy(note(slug), { ...OPTS, siteUrl: site, author: profile.person.name, base: 'notes' });
+    assert.equal(dist('notes', slug, 'index.html'), expected.html);
+    assert.equal(dist('notes', `${slug}.md`), expected.md);
+    assert.ok(dist('sitemap.xml').includes(`<url><loc>${site}notes/${slug}/</loc></url>`), `${slug} in sitemap`);
+    assert.ok(dist('llms.txt').includes(`(${site}notes/${slug}.md)`), `${slug} in llms.txt`);
+    assert.ok(mcp.resources.some((x) => x.uri === `${site}notes/${slug}.md` && x.mimeType === 'text/markdown'), `${slug} in mcp.json`);
+    assert.ok(cmds.includes(`"href":"/notes/${slug}/"`) && cmds.includes(`"href":"/notes/${slug}.md"`), `${slug} in Ctrl K`);
+    assert.match(r.stdout, new RegExp(`field note PASS · /notes/${slug}/`));
+  }
+  assert.match(dist('llms.txt'), /\n## Field notes\n\n- \[/);
 });

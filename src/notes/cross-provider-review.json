@@ -1,0 +1,254 @@
+{
+  "slug": "cross-provider-review",
+  "anchor": "lab",
+  "eyebrow": "Field note · Measured on my own agent runs",
+  "title": "Why a model should not grade its own pull request",
+  "description": "In 996 reviews where a model from a different provider checked work its builder had recorded as done, 485 came back FAIL. What those findings look like in a public build ledger, one real catch with its fixing commit, and the review rules I run because of it.",
+  "datePublished": "2026-12-11",
+  "lead": [
+    [
+      "When an agent finishes, it tells you it is done. Between 2026-09-24 and 2026-12-11 my crew logged ",
+      {
+        "strong": "996 reviews"
+      },
+      " where a model from a different provider checked work its builder had recorded as done. ",
+      {
+        "strong": "485 of them (48.7%)"
+      },
+      " came back FAIL."
+    ],
+    [
+      "Close to half. That number is why my build work is never graded by the model that wrote it, and why the merge decision rests on receipts tied to the exact commit."
+    ]
+  ],
+  "badges": [
+    "1,282 scored reviews",
+    "996 on runs recorded done",
+    "48.7% FAIL",
+    "30 findings in the public ledger"
+  ],
+  "links": [
+    {
+      "label": "Recorded build trace",
+      "href": "/lab/build-trace/"
+    },
+    {
+      "label": "Merge gates case study",
+      "href": "/work/merge-gates/"
+    }
+  ],
+  "sections": [
+    {
+      "id": "the-number",
+      "title": "Close to half the reviews of \"done\" runs returned FAIL",
+      "blocks": [
+        {
+          "type": "p",
+          "runs": [
+            "The crew's review log holds 1,312 reviews from the same window. 1,282 ended with a clear PASS or FAIL (the rest timed out, errored, or returned no clear verdict). In 1,263 of those, the reviewer ran on a different model provider than the builder, by the providers the log recorded for each side."
+          ]
+        },
+        {
+          "type": "p",
+          "runs": [
+            "Joining each review to the run it checked shows what the builder had recorded. The FAIL rate is close to half even when the builder said ",
+            {
+              "code": "done"
+            },
+            ", and higher when it did not:"
+          ]
+        },
+        {
+          "type": "bars",
+          "caption": "Share of cross-provider reviews that came back FAIL, by the outcome the reviewed run recorded. 1,263 reviews, 2026-09-24 to 2026-12-11. One row per review round.",
+          "rows": [
+            {
+              "label": "Builder recorded done",
+              "value": 48.7,
+              "detail": "485 of 996 reviews"
+            },
+            {
+              "label": "Builder recorded partial",
+              "value": 50.0,
+              "detail": "108 of 216 reviews"
+            },
+            {
+              "label": "Builder recorded failed",
+              "value": 63.6,
+              "detail": "21 of 33 reviews"
+            },
+            {
+              "label": "Outcome unknown",
+              "value": 66.7,
+              "detail": "12 of 18 reviews"
+            }
+          ]
+        },
+        {
+          "type": "callout",
+          "title": "What this does not prove",
+          "runs": [
+            "Only 19 scored reviews had the reviewer on the same provider as the builder, so I cannot say whether a same-provider reviewer is softer. These are review verdicts, not final outcomes: the 996 reviews cover 922 runs, and 50 of those runs got both a FAIL and a PASS across rounds. What the number does show: 48.7% of cross-provider reviews on runs recorded done returned FAIL."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "public-ledger",
+      "title": "What the findings look like",
+      "blocks": [
+        {
+          "type": "p",
+          "runs": [
+            "The ",
+            {
+              "link": {
+                "label": "recorded build trace",
+                "href": "/lab/build-trace/"
+              }
+            },
+            " publishes the redacted ledger from one build phase of this site: 62 spans and 30 review findings, with a link to the fixing commit wherever one exists."
+          ]
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "strong": "30 findings"
+              },
+              " from reviewers on three different providers: 9 must-fix, 15 should-fix, 6 nits."
+            ],
+            [
+              {
+                "strong": "27 linked to a fixing commit"
+              },
+              ", across 3 commits. 3 have no fixing commit yet."
+            ],
+            [
+              {
+                "strong": "0 re-verification spans recorded yet."
+              },
+              " The ledger links a finding to its fix, but not yet to the later run that checked the fix. That link is the next thing to add."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "real-catch",
+      "title": "One real catch: two navigations from one keypress",
+      "blocks": [
+        {
+          "type": "p",
+          "runs": [
+            "This site's Ctrl K command palette was built by one model and reviewed by another. The builder reported it ready. The reviewer's first round came back FAIL with 7 findings. The top one: pressing Enter on an external command (GitHub, LinkedIn) could open the new tab ",
+            {
+              "em": "and"
+            },
+            " navigate the current page. The code opened the tab with ",
+            {
+              "code": "window.open(url, '_blank', 'noopener')"
+            },
+            " and treated a ",
+            {
+              "code": "null"
+            },
+            " return as a blocked popup, then fell back to ",
+            {
+              "code": "location.href"
+            },
+            ". But with ",
+            {
+              "code": "noopener"
+            },
+            ", browsers return ",
+            {
+              "code": "null"
+            },
+            " even when the tab opens, so the fallback fired on success."
+          ]
+        },
+        {
+          "type": "p",
+          "runs": [
+            "The fix keeps one navigation path: the palette clicks a real anchor with ",
+            {
+              "code": "target=\"_blank\""
+            },
+            " and ",
+            {
+              "code": "rel=\"noopener noreferrer\""
+            },
+            ", and does nothing else. It shipped in ",
+            {
+              "link": {
+                "label": "commit 64084a3",
+                "href": "https://github.com/jordnlvr/kellyseale-com/commit/64084a3c1cfad2e5428452d49affda251a6de16b"
+              }
+            },
+            ". The production check now confirms an external command opens exactly one new tab with no opener, and planting the old fallback back makes that check fail on all four palette views it tests."
+          ]
+        },
+        {
+          "type": "p",
+          "runs": [
+            "The builder was not looking for that bug. A model from a different provider, reading the change cold, found it on the first pass."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rules",
+      "title": "The review rules I run on build work",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            [
+              "The builder never reviews its own change. The reviewer runs on a different model provider."
+            ],
+            [
+              "Two review rounds at most. If the second round still disagrees, a third provider breaks the tie, so a slice cannot loop forever."
+            ],
+            [
+              "Every finding gets a fixing commit or stays visibly open. The build ledger links them."
+            ],
+            [
+              "Merge only on receipts that name the exact commit being merged. ",
+              {
+                "link": {
+                  "label": "pr-proof-gate",
+                  "href": "/work/merge-gates/"
+                }
+              },
+              " can fail a merge on a stale receipt or a review from the builder's own provider."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "runs": [
+            "The first field note covers the other half of the setup, how long a run should be: ",
+            {
+              "link": {
+                "label": "What 17,921 recorded agent runs say about run length",
+                "href": "/notes/crew-run-length/"
+              }
+            },
+            ". Also available as ",
+            {
+              "link": {
+                "label": "this page in Markdown",
+                "href": "/notes/cross-provider-review.md"
+              }
+            },
+            "."
+          ]
+        }
+      ]
+    }
+  ]
+}

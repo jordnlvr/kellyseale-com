@@ -1,0 +1,68 @@
+{
+  "slug": "crew-run-length",
+  "anchor": "lab",
+  "eyebrow": "Field note · Measured on my own agent runs",
+  "title": "What 17,921 recorded agent runs say about run length",
+  "description": "Aggregate counts from the run ledger of my own multi-agent crew, 2026-09-24 to 2026-12-11: how often a run finished as done at each run length, what that changed in how I size build work, and how those build slices end at a cross-provider review.",
+  "datePublished": "2026-12-11",
+  "lead": [
+    ["My agent crew's runner writes one ledger row for each run it records: role, provider, duration, and the outcome it recorded. Between 2026-09-24 and 2026-12-11 that ledger reached ", { "strong": "17,921 runs" }, " across 37 roles and five model providers."],
+    ["This note is aggregate counts only, pulled from that ledger on the day it was published. No prompts, file paths, hosts, or names. The one pattern that changed how I work: the longer a run went, the less often it finished."]
+  ],
+  "badges": ["17,921 runs", "2026-09-24 to 2026-12-11", "37 roles", "5 model providers", "Aggregate counts only"],
+  "links": [
+    { "label": "Recorded build trace", "href": "/lab/build-trace/" },
+    { "label": "Merge gates case study", "href": "/work/merge-gates/" }
+  ],
+  "sections": [
+    {
+      "id": "the-ledger",
+      "title": "What the ledger records",
+      "blocks": [
+        { "type": "p", "runs": ["Specialists on the crew (builder, reviewer, designer, researcher, and so on) are dispatched through one runner. When a recorded run ends, the runner appends a row with how long it took and an outcome: ", { "code": "done" }, ", ", { "code": "partial" }, ", ", { "code": "failed" }, ", or ", { "code": "unknown" }, " when it could not tell."] },
+        { "type": "p", "runs": ["Across all 17,921 runs, 14,733 recorded ", { "code": "done" }, " (82.2%), 1,993 ", { "code": "partial" }, ", 940 ", { "code": "failed" }, ", and 255 ", { "code": "unknown" }, ". Most runs are short: the median is 4.3 minutes, 90% end within 16.1 minutes, and 99% within 39.9 minutes."] }
+      ]
+    },
+    {
+      "id": "run-length",
+      "title": "The longer the run, the less often it finished",
+      "blocks": [
+        { "type": "p", "runs": ["Group the same runs by how long they took, and the share that ended ", { "code": "done" }, " falls at every step."] },
+        {
+          "type": "bars",
+          "caption": "Share of runs whose recorded outcome was done, by run length. All 17,921 runs, 2026-09-24 to 2026-12-11.",
+          "rows": [
+            { "label": "Under 5 minutes", "value": 87.0, "detail": "8,654 of 9,951 runs" },
+            { "label": "5 to 15 minutes", "value": 81.4, "detail": "4,825 of 5,924 runs" },
+            { "label": "15 to 30 minutes", "value": 66.3, "detail": "1,086 of 1,638 runs" },
+            { "label": "30 to 60 minutes", "value": 42.3, "detail": "162 of 383 runs" },
+            { "label": "60 minutes or more", "value": 24.0, "detail": "6 of 25 runs" }
+          ]
+        },
+        { "type": "p", "runs": ["Past 30 minutes, fewer than half the runs finished. The failure mix changes too: under 5 minutes, 5.7% of runs recorded ", { "code": "failed" }, "; from 30 to 60 minutes it was 31.9%."] },
+        { "type": "callout", "title": "What this does not prove", "runs": ["Long runs are often the hard tasks, so length is not the whole cause. This is one crew on one workstation, and the outcome is what the runner recorded, not a human grade. I read it as a strong operating signal, not a law."] }
+      ]
+    },
+    {
+      "id": "what-changed",
+      "title": "What I changed because of it",
+      "blocks": [
+        { "type": "list", "ordered": false, "items": [
+          [{ "strong": "A run-size budget." }, " The runner now has an opt-in soft budget, 25 minutes or 40 tool calls by default. I turn it on for long build work. A run that hits it writes a structured ", { "code": "progress.json" }, " and hands off to a fresh run, up to three hops, instead of grinding on in a stale context."],
+          [{ "strong": "Smaller slices." }, " Site and tooling work is cut into slices sized for that budget, each with an acceptance list that is verified against the exact commit."],
+          [{ "strong": "Review outside the builder." }, " A run that says ", { "code": "done" }, " is a claim. On those slices, a reviewer on a different model provider checks it before it merges, and the merge gates check that the receipts name the commit being merged."]
+        ] },
+        { "type": "p", "runs": ["The second field note covers what those reviews found: ", { "link": { "label": "Why a model should not grade its own pull request", "href": "/notes/cross-provider-review/" } }, "."] }
+      ]
+    },
+    {
+      "id": "data",
+      "title": "The numbers as data",
+      "blocks": [
+        { "type": "p", "runs": ["The same counts, in the shape the pull script writes them. The snapshot holds every row recorded up to 2026-12-11 11:40 UTC. Runs are bucketed by recorded duration; each bucket includes its lower bound."] },
+        { "type": "code", "label": "Run length buckets (snapshot)", "lang": "json", "copyable": true, "code": "[\n  { \"length\": \"0-5 min\", \"runs\": 9951,\n    \"done\": 8654, \"partial\": 643, \"failed\": 572, \"unknown\": 82 },\n  { \"length\": \"5-15 min\", \"runs\": 5924,\n    \"done\": 4825, \"partial\": 867, \"failed\": 162, \"unknown\": 70 },\n  { \"length\": \"15-30 min\", \"runs\": 1638,\n    \"done\": 1086, \"partial\": 413, \"failed\": 76, \"unknown\": 63 },\n  { \"length\": \"30-60 min\", \"runs\": 383,\n    \"done\": 162, \"partial\": 65, \"failed\": 122, \"unknown\": 34 },\n  { \"length\": \"60+ min\", \"runs\": 25,\n    \"done\": 6, \"partial\": 5, \"failed\": 8, \"unknown\": 6 }\n]" },
+        { "type": "p", "runs": ["Also available as ", { "link": { "label": "this page in Markdown", "href": "/notes/crew-run-length.md" } }, "."] }
+      ]
+    }
+  ]
+}

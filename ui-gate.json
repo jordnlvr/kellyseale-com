@@ -24,6 +24,16 @@
     { "name": "lab-build-trace-ember", "path": "/lab/build-trace/?palette=ember" },
     { "name": "lab-build-trace-safety", "path": "/lab/build-trace/?palette=safety" },
     { "name": "lab-build-trace-lime", "path": "/lab/build-trace/?palette=lime" },
-    { "name": "lab-build-trace-mint", "path": "/lab/build-trace/?palette=mint" }
+    { "name": "lab-build-trace-mint", "path": "/lab/build-trace/?palette=mint" },
+    { "name": "notes-crew-run-length-champagne", "path": "/notes/crew-run-length/?palette=champagne" },
+    { "name": "notes-crew-run-length-ember", "path": "/notes/crew-run-length/?palette=ember" },
+    { "name": "notes-crew-run-length-safety", "path": "/notes/crew-run-length/?palette=safety" },
+    { "name": "notes-crew-run-length-lime", "path": "/notes/crew-run-length/?palette=lime" },
+    { "name": "notes-crew-run-length-mint", "path": "/notes/crew-run-length/?palette=mint" },
+    { "name": "notes-cross-provider-review-champagne", "path": "/notes/cross-provider-review/?palette=champagne" },
+    { "name": "notes-cross-provider-review-ember", "path": "/notes/cross-provider-review/?palette=ember" },
+    { "name": "notes-cross-provider-review-safety", "path": "/notes/cross-provider-review/?palette=safety" },
+    { "name": "notes-cross-provider-review-lime", "path": "/notes/cross-provider-review/?palette=lime" },
+    { "name": "notes-cross-provider-review-mint", "path": "/notes/cross-provider-review/?palette=mint" }
   ]
 }

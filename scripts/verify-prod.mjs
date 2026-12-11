@@ -14,7 +14,7 @@ import { readFileSync, existsSync, mkdirSync, writeFileSync, statSync } from 'no
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from './lib/playwright.mjs';
-import { parseSpec, renderMarkdown, validateSpec } from './lib/case-study.mjs';
+import { parseSpec, pctText, renderMarkdown, validateSpec } from './lib/case-study.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -733,6 +733,71 @@ let lastDeckIndex;
   }
 }
 
+// ---------- 4g. field notes /notes/<slug>/ and their Markdown views (B4-notes) ----------
+// 7 widths x 2 modes x 5 palettes per note (140 views): the same view checks as the case studies, plus every bar's
+// fill width and printed value equal the spec, the home link goes to /#lab, and the Markdown view is byte-identical
+// to dist/ and to a fresh render of the spec.
+{
+  const NT = out.notes = {};
+  const site = JSON.parse(readFileSync(path.join(ROOT, 'data', 'profile.public.json'), 'utf8')).site;
+  const wantFaces = ['Newsreader 600 normal', 'Public Sans 400 normal', 'Public Sans 600 normal', 'JetBrains Mono 400 normal'];
+  for (const slug of ['crew-run-length', 'cross-provider-review']) {
+    const spec = validateSpec(JSON.parse(readFileSync(path.join(ROOT, 'src', 'notes', `${slug}.json`), 'utf8')), { validAssets: new Set() });
+    const wantBars = spec.sections.flatMap((s) => s.blocks).filter((b) => b.type === 'bars').flatMap((b) => b.rows.map((r) => ({ v: pctText(r.value), w: r.value })));
+    const N = NT[slug] = { views: 0, maxOverflow: 0, minContrast: 99, maxCls: 0 };
+    for (const [w, h] of WIDTHS) for (const theme of ['dark', 'light']) for (const pal of PALS) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w <= 430, hasTouch: w <= 430, reducedMotion: 'reduce' });
+      const page = await ctx.newPage(); const errs = []; const minTap = w <= 768 ? 44 : 24;
+      page.on('console', (m) => m.type() === 'error' && errs.push(m.text())); page.on('pageerror', (e) => errs.push(e.message));
+      page.on('request', (r) => { const u = r.url(); if (!u.startsWith(BASE) && !u.startsWith('data:')) thirdParty.add(u); });
+      await page.addInitScript(() => { window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true }); });
+      const r = await page.goto(BASE + `notes/${slug}/?palette=${pal}&theme=${theme}`, { waitUntil: 'networkidle' });
+      await page.evaluate(() => document.fonts.ready);
+      const a = await page.evaluate(AUDIT, minTap);
+      const k = await page.evaluate((minTap) => {
+        const vis = (el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+        const ctrls = [...document.querySelectorAll('a[href], button')].filter((el) => vis(el) && !el.closest('.skip, .cs-text p, .cs-text li, .cs-foot p, figcaption'));
+        const small = ctrls.filter((el) => { const b = el.getBoundingClientRect(); return b.height < minTap - 0.5 || b.width < minTap - 0.5; }).map((el) => el.textContent.trim().slice(0, 30));
+        const over = [...document.querySelectorAll('body *')].filter((el) => { const b = el.getBoundingClientRect(); return b.width && (b.right > innerWidth + 0.5 || b.left < -0.5) && !el.closest('pre, .sr-only, .skip'); }).map((el) => el.className || el.tagName).slice(0, 4);
+        const bars = [...document.querySelectorAll('.cs-bars li')].map((li) => {
+          const t = li.querySelector('.cs-bar-track').getBoundingClientRect(), f = li.querySelector('.cs-bar-fill').getBoundingClientRect();
+          return { v: li.querySelector('.cs-bar-v').textContent, ratio: t.width ? (f.width / (t.width - 2)) * 100 : -1, track: t.width - 2 };
+        });
+        return { over: document.documentElement.scrollWidth - innerWidth, outside: over, small, sections: document.querySelectorAll('.cs-text section').length, toc: document.querySelectorAll('.cs-toc a').length,
+          bars, md: document.querySelector('link[rel=alternate][type="text/markdown"]')?.getAttribute('href'), home: document.querySelector('.cs-home')?.getAttribute('href'),
+          cls: +window.__cls.toFixed(4), faces: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family.replace(/"/g, '')} ${f.weight} ${f.style}`),
+          palette: document.documentElement.dataset.palette, theme: document.documentElement.dataset.theme };
+      }, minTap);
+      const bad = [];
+      if (r.status() !== 200 || errs.length) bad.push(`status ${r.status()} errors ${JSON.stringify(errs)}`);
+      if (k.over > 0 || a.overflow > 0 || k.outside.length) bad.push(`overflow ${Math.max(k.over, a.overflow)}px ${JSON.stringify(k.outside)}`);
+      if (a.fails.length) bad.push(`contrast ${JSON.stringify(a.fails.slice(0, 4))}`);
+      if (a.tiny.length) bad.push(`tiny or thin text ${JSON.stringify(a.tiny.slice(0, 4))}`);
+      if (a.clipped.length) bad.push(`clipped text ${JSON.stringify(a.clipped.slice(0, 4))}`);
+      if (k.small.length) bad.push(`tap targets under ${minTap}px ${JSON.stringify(k.small)}`);
+      if (!wantFaces.every((f) => k.faces.includes(f))) bad.push(`self-hosted fonts not loaded: ${JSON.stringify(k.faces)}`);
+      if (k.palette !== pal || k.theme !== theme) bad.push(`palette/theme not applied: wanted ${pal}/${theme}, got ${k.palette}/${k.theme}`);
+      if (k.cls > 0) bad.push(`layout shift ${k.cls}`);
+      if (k.sections !== spec.sections.length || k.toc !== spec.sections.length || k.md !== `/notes/${slug}.md` || k.home !== '/#lab') bad.push(JSON.stringify({ sections: k.sections, toc: k.toc, md: k.md, home: k.home }));
+      // Bar fill is a percentage of the track's inner width (track has a 1px border each side). Tolerance: half a point, or
+      // one pixel of track on a narrow screen, whichever is larger. The printed value is checked exactly above.
+      if (k.bars.length !== wantBars.length || k.bars.some((b, i) => b.v !== wantBars[i].v || Math.abs(b.ratio - wantBars[i].w) > Math.max(0.5, 100 / Math.max(1, b.track)))) bad.push(`bars differ from the spec ${JSON.stringify(k.bars)}`);
+      if (bad.length) issues.push(`field note /notes/${slug}/ at ${w}x${h} ${theme} ${pal}: ${bad.join('; ')}`);
+      N.views++; N.maxOverflow = Math.max(N.maxOverflow, k.over); N.minContrast = Math.min(N.minContrast, a.min); N.maxCls = Math.max(N.maxCls, k.cls);
+      await ctx.close();
+    }
+    const ctx = await browser.newContext(); const page = await ctx.newPage();
+    const res = await page.request.get(BASE + `notes/${slug}.md`);
+    const body = await res.text(), type = res.headers()['content-type'];
+    const built = readFileSync(path.join(DIST, 'notes', `${slug}.md`), 'utf8');
+    const fresh = renderMarkdown(spec, { siteUrl: site.url, base: 'notes' });
+    const tags = (body.match(/(?<!\\)<\/?[a-z][^>]*>/gi) || []).length;
+    if (res.status() !== 200 || type !== 'text/markdown; charset=utf-8' || tags || body !== built || body !== fresh || /\r|\u2014/.test(body)) issues.push(`notes/${slug}.md wrong: ${JSON.stringify({ status: res.status(), type, tags, matchesBuilt: body === built, matchesSpec: body === fresh })}`);
+    N.md = { status: res.status(), type, tags, matchesBuilt: body === built, matchesSpec: body === fresh, bytes: Buffer.byteLength(body) };
+    await ctx.close();
+  }
+}
+
 // ---------- 4c + 4d. click-to-play case studies: /work/concord2/ (build-time metric) and /work/leaguemanage/ (commercial tour) ----------
 // Same 70-view sweep as 4b (status, palette/theme, errors, overflow, contrast, clipped text, tap targets, fonts, CLS),
 // plus: 7 sections + 7 contents links, the poster decoded and fitted per case study (Concord2's 16:9 poster keeps the
@@ -1155,6 +1220,7 @@ console.log(`  tour ${JSON.stringify(out.tour)}`);
 console.log(`  concord demo ${JSON.stringify(out.concordDemo)}`);
 console.log(`  takeaways ${JSON.stringify(out.captions)}`);
 console.log(`  case study ${JSON.stringify(out.caseStudy)}`);
+console.log(`  field notes ${JSON.stringify(out.notes)}`);
 console.log(`  concord2 ${JSON.stringify(out.concord2)}`);
 console.log(`  leaguemanage ${JSON.stringify(out.leaguemanage)}`);
 console.log(`  stitched full captures ${JSON.stringify(out.fullCaptures)}`);
