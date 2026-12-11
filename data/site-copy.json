@@ -21,7 +21,15 @@
     },
     "workTitle": "Selected recent work",
     "workNote": "A small public slice of 30+ years building software. Most enterprise and client work stays private.",
-    "contactLine": "Building agent harnesses, verification gates, or hard AI infrastructure? Always glad to trade notes.",
+    "contact": {
+      "title": "How to reach me",
+      "lead": "Email works best. These are the conversations I most want to have.",
+      "topics": [
+        { "title": "Agent harnesses", "body": "Getting coding agents to do real work: isolated worktrees, run budgets, and clean handoffs between runs." },
+        { "title": "Evals and merge gates", "body": "Cross-provider review, and proof that a change works before it merges." },
+        { "title": "Local inference", "body": "What a 128 GB unified-memory machine runs well, and where it still falls short." }
+      ]
+    },
     "stack": {
       "title": "Stack I own",
       "note": "Eight layers, from the metal to the enterprise app. The public repos above are standalone pieces of a much larger private body of daily engineering work.",

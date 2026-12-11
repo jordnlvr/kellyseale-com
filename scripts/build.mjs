@@ -243,7 +243,8 @@ for (const href of Object.values(CASE_STUDY_FOR)) if (!CASES.some((c) => href ==
 let caseStudies, workCss, labTrace;
 try {
   caseStudies = CASES.map(({ slug, vars }) => {
-    const cs = renderCaseStudy(parseSpec(read(`work/${slug}.json`), vars), { template: read('work/case-study.html'), siteUrl: site.url, author: person.name, validAssets: caseAssets, validMedia: caseMedia });
+    const spec = parseSpec(read(`work/${slug}.json`), vars);
+    const cs = renderCaseStudy(spec, { template: read('work/case-study.html'), siteUrl: site.url, author: person.name, validAssets: caseAssets, validMedia: caseMedia });
     if (cs.mdHref !== `/work/${slug}.md`) throw new Error(`case study slug must be "${slug}" to match its dist/ paths (got ${JSON.stringify(cs.mdHref)})`);
     // Figure caps for this page and its Markdown, checked here so an over-cap spec stops before dist/ is removed.
     // The full-dist/ cap check below still runs on every written file.
@@ -252,7 +253,7 @@ try {
       const n = countFigure(body, fig), { min = 0, max = 0 } = FIGURE_LIMITS[rel] || {};
       if (n > max || n < min) throw new Error(`the Concord2 download figure ${fig} appears ${n} times in ${rel}; allowed ${min} to ${max}`);
     }
-    return { slug, ...cs };
+    return { slug, title: spec.title, description: spec.description, ...cs };
   });
   try { workCss = read('work/work.css'); } catch (e) { throw new Error(`src/work/work.css is missing or unreadable (${e.code || e.message})`); }
   try {
@@ -270,7 +271,7 @@ const values = {
   ogAlt: esc(`kellyseale.com: ${firstSentence(site.thesis)}`),
   name: esc(person.name), headline: esc(person.headline), employer: esc(person.affiliation.replace(/^At /, '')), location: esc(person.location),
   sinceYear: person.sinceYear, fromYear, toYear, github: esc(person.github), linkedin: esc(person.linkedin), email: esc(person.email),
-  thesis: esc(site.thesis), stats: statsHtml, badgeProduction: KSR.badge('Production'), badgeLab: KSR.badge('Lab'), bioShort: esc(site.bio.short), bioFull: esc(site.bio.full), bioAside: esc(site.bio.aside), workTitle: esc(site.workTitle), workNote: esc(site.workNote), contactLine: esc(site.contactLine),
+  thesis: esc(site.thesis), stats: statsHtml, badgeProduction: KSR.badge('Production'), badgeLab: KSR.badge('Lab'), bioShort: esc(site.bio.short), bioFull: esc(site.bio.full), bioAside: esc(site.bio.aside), workTitle: esc(site.workTitle), workNote: esc(site.workNote), contactTitle: esc(site.contact.title), contactLead: esc(site.contact.lead), contactTopics: site.contact.topics.map((t) => `<li><strong>${esc(t.title)}</strong><span>${esc(t.body)}</span></li>`).join(''),
   commercial: commercialHtml, productName: esc(ep.name), productIntro: esc(ep.intro), productMetric: esc(ep.metric), productUrl: esc(ep.url),
   productDemo: ep.video ? `<button type="button" class="btn-line is-tour" data-demo="card" aria-expanded="false" aria-controls="concord-demo">${KSR.ico('i-play', 'i-play')}<span class="demo-label">${esc(ep.video.label)}</span><span class="sr-only">, ${ep.video.seconds} seconds, with audio and captions</span></button>` : '',
   productDemoHost: ep.video ? '<div class="concord-demo tour-host" id="concord-demo" hidden></div>' : '',
@@ -318,6 +319,60 @@ write('lab/build-trace/index.html', labTrace.html);
 write('lab/build-trace.css', labTrace.css);
 write('lab/build-trace.js', labTrace.js);
 write('lab/build-trace.json', labTrace.json);
+// ---------- agent-native files (B4): /llms.txt, /mcp.json, and the Ctrl K command list ----------
+// All three are generated from the same data as the pages, so a new case study or tool shows up everywhere at once.
+const abs = (p) => new URL(p.replace(/^\//, ''), site.url).href;
+const caseList = caseStudies.map((cs) => ({ title: cs.title, description: cs.description, page: cs.url, md: abs(cs.mdHref) }));
+const llms = [
+  `# ${person.name}`, '',
+  `> ${person.headline}. ${site.thesis}`, '',
+  `${site.workNote} The site files below are Markdown or JSON, so an agent can read them without a browser. Each case study Markdown view is generated from the same spec as its page.`, '',
+  '## Case studies', '',
+  ...caseList.map((c) => `- [${c.title}](${c.md}): ${c.description}`), '',
+  '## Lab', '',
+  `- [Recorded build trace](${abs('/lab/build-trace.json')}): redacted ledger behind ${abs('/lab/build-trace/')}. Spans, findings, and fixing commits from one build phase. No prompts or hosts.`,
+  `- [Claims ledger](${abs('/proof.json')}): every number and release on the home page, with the digests the prepublish check signed.`, '',
+  '## Open source', '',
+  ...projects.map((p) => `- [${p.name}](${p.repo}): ${p.summary}`), '',
+  '## Optional', '',
+  `- [Resource manifest](${abs('/mcp.json')}): the same files in the shape of an MCP resources list. Static and read-only.`,
+  `- [Home page](${site.url}): the full site, with a Ctrl K command palette.`,
+  `- [GitHub](${person.github})`,
+  `- [LinkedIn](${person.linkedin})`, '',
+].join('\n');
+const mcpManifest = {
+  name: 'kellyseale.com',
+  title: `${person.name}: public site resources`,
+  version: [lab.benchmark.measuredOn, ...projects.map((p) => p.releasedOn)].sort().at(-1),
+  description: 'Read-only resources for agents. This is a static file. No MCP server runs at this address. Each entry is a plain HTTPS URL in the shape of an MCP resources/list result, so a client with any fetch tool can read it.',
+  transport: 'none (static file)',
+  resources: [
+    { uri: abs('/llms.txt'), name: 'llms.txt', title: 'Site index for language models', mimeType: 'text/plain', description: 'Short index of everything below.' },
+    ...caseList.map((c) => ({ uri: c.md, name: c.md.split('/').pop(), title: c.title, mimeType: 'text/markdown', description: c.description })),
+    { uri: abs('/lab/build-trace.json'), name: 'build-trace.json', title: 'Recorded build trace', mimeType: 'application/json', description: 'Redacted build ledger: spans, findings, fixing commits.' },
+    { uri: abs('/proof.json'), name: 'proof.json', title: 'Claims ledger', mimeType: 'application/json', description: 'Every number and release on the home page.' },
+  ],
+};
+const cmds = [
+  ...[['About', '/#about', 'bio history'], [site.workTitle, '/#work', 'projects shipped'], ['Concord2 Terminal', '/#concord2', 'mendix'], ...commercial.map((c) => [c.name, '/#' + c.id, 'pickleball league']), ['AI rig', '/#lab', 'hardware benchmark local inference'], ['History', '/#builds', 'career timeline'], ['Contact', '/#contact', 'email reach']]
+    .map(([label, href, keys]) => ({ label, kind: 'Section', href, keys })),
+  ...caseList.map((c) => ({ label: c.title, kind: 'Case study', href: new URL(c.page).pathname, keys: 'work' })),
+  ...caseList.map((c) => ({ label: `${c.title} as Markdown`, kind: 'File', href: new URL(c.md).pathname, keys: 'md text agent' })),
+  { label: 'Recorded build trace', kind: 'Lab', href: '/lab/build-trace/', keys: 'ledger spans findings' },
+  { label: 'Build ledger JSON', kind: 'File', href: '/lab/build-trace.json', keys: 'trace data agent' },
+  { label: 'llms.txt', kind: 'File', href: '/llms.txt', keys: 'agent ai index' },
+  { label: 'Resource manifest (mcp.json)', kind: 'File', href: '/mcp.json', keys: 'agent mcp' },
+  { label: 'Claims ledger (proof.json)', kind: 'File', href: '/proof.json', keys: 'proof verify' },
+  { label: 'Copy email address', kind: 'Action', act: 'copy', text: person.email, done: 'Email copied', keys: 'contact mail' },
+  { label: 'Switch light or dark mode', kind: 'Action', act: 'theme', keys: 'theme dark light' },
+  ...projects.map((p) => ({ label: `${p.name} on GitHub`, kind: 'Repo', href: p.repo, keys: 'open source code' })),
+  { label: 'GitHub profile', kind: 'Link', href: person.github, keys: 'code' },
+  { label: 'LinkedIn', kind: 'Link', href: person.linkedin, keys: 'profile' },
+];
+write('llms.txt', llms);
+write('mcp.json', JSON.stringify(mcpManifest, null, 2) + '\n');
+write('cmdk.js', `var KS_CMDS = ${JSON.stringify(cmds)};\n${read('cmdk.js')}`);
+write('cmdk-boot.js', read('cmdk-boot.js'));
 write('CNAME', 'kellyseale.com\n');
 write('.nojekyll', '');
 write('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${site.url}sitemap.xml\n`);
@@ -351,7 +406,7 @@ if (assets.pdf) {
   try { verifyApprovedPdf(assets.pdf.dest, resumePdf); } catch (e) { pdfProblems.push(`approved PDF failed verification in dist/: ${e.message}`); }
 }
 // Shipped JS sanity check: the exact dist/app.js and dist/lab/build-trace.js bytes must parse.
-for (const jsRel of ['app.js', path.join('lab', 'build-trace.js')]) {
+for (const jsRel of ['app.js', path.join('lab', 'build-trace.js'), 'cmdk.js', 'cmdk-boot.js']) {
   const syntax = spawnSync(process.execPath, ['--check', path.join(DIST, jsRel)], { encoding: 'utf8', timeout: 30000, windowsHide: true });
   if (syntax.status !== 0) pdfProblems.push(`dist/${jsRel.replace(/\\/g, '/')} fails node --check: ${(syntax.stderr || syntax.error || '').toString().trim().split('\n')[0]}`);
 }
@@ -399,7 +454,7 @@ if (leftover) problems.push(`unfilled placeholders: ${leftover.join(', ')}`);
 // Everything the page fetches before interaction: no exclusions. The rig photo, About portrait, every proof
 // screenshot (tool cards and commercial spotlight) and the Concord2 demo poster (the default console stage) are in the
 // HTML as plain <img>, so Chrome fetches them on load.
-const firstLoad = ['index.html', 'themes.css', 'site.css', 'app.js', 'favicon.svg', assets.rig.rel, ...(assets.portrait ? [assets.portrait.rel] : []), ...assets.proofs.map((p) => p.rel),
+const firstLoad = ['index.html', 'themes.css', 'site.css', 'app.js', 'cmdk-boot.js', 'favicon.svg', assets.rig.rel, ...(assets.portrait ? [assets.portrait.rel] : []), ...assets.proofs.map((p) => p.rel),
   ...(ep.video ? [ep.video.poster] : []), ...assets.fonts.filter((f) => f.rel.endsWith('.woff2')).map((f) => f.rel)];
 let raw = 0, wire = 0;
 for (const f of firstLoad) {

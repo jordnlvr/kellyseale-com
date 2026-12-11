@@ -143,7 +143,7 @@ test('hostile text is escaped in HTML, JSON-LD and Markdown', () => {
     sections: [{ id: 'one', title: evil, blocks: [{ type: 'p', runs: [evil, { link: { label: evil, href: '/x?a=1&b="2"' } }] }, { type: 'code', label: evil, lang: 'sh', code: evil, copyable: true }] }] });
   const { html, md } = renderCaseStudy(s, OPTS);
   assert.doesNotMatch(html, /<img src=x/);
-  assert.equal((html.match(/<\/script>/g) || []).length, 3, 'only the template\'s own three script tags close');
+  assert.equal((html.match(/<\/script>/g) || []).length, 4, 'only the template\'s own four script tags close (palette, JSON-LD, mode toggle, Ctrl K loader)');
   const ld = /<script type="application\/ld\+json">([^]*?)<\/script>/.exec(html)[1];
   assert.doesNotMatch(ld, /</);
   assert.equal(JSON.parse(ld).headline, evil);

@@ -93,6 +93,7 @@
         <button type="button" data-t="light" aria-pressed="false" aria-label="Light mode"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg></button>
         <button type="button" data-t="dark" aria-pressed="true" aria-label="Dark mode"><svg class="ico" aria-hidden="true"><use href="#i-moon"/></svg></button>
       </div>
+      <button class="icon-link cmdk-btn" type="button" data-cmdk aria-label="Jump to a page, file, or action (Ctrl K)" aria-keyshortcuts="Control+K Meta+K" title="Jump to (Ctrl K)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <a class="icon-link" href="{{github}}" target="_blank" rel="noopener" aria-label="Kelly Seale on GitHub"><svg class="ico" aria-hidden="true"><use href="#i-gh"/></svg></a>
     </div>
   </div>
@@ -278,10 +279,14 @@
 {{writing}}
 <section class="contact" id="contact" aria-labelledby="contact-title">
   <div class="wrap">
-    <h2 class="sr-only" id="contact-title">Contact</h2>
-    <p>{{contactLine}}</p>
+    <div class="contact-copy">
+      <h2 id="contact-title">{{contactTitle}}</h2>
+      <p class="contact-lead">{{contactLead}}</p>
+      <ul class="contact-topics">{{contactTopics}}</ul>
+    </div>
     <div class="contact-links">
       <a class="primary" href="mailto:{{email}}"><svg class="ico" aria-hidden="true"><use href="#i-mail"/></svg>{{email}}</a>
+      <button class="copy-email" type="button" data-copy="{{email}}" aria-label="Copy email address">Copy email</button>
       <a href="{{github}}" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-gh"/></svg>GitHub</a>
       <a href="{{linkedin}}" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-in"/></svg>LinkedIn</a>{{pdfLink}}
     </div>
@@ -293,5 +298,6 @@
 
 <script type="application/json" id="ks-data">{{data}}</script>
 <script src="app.js" defer></script>
+<script src="/cmdk-boot.js" defer></script>
 </body>
 </html>
