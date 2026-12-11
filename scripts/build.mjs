@@ -19,6 +19,7 @@ import { resolveAsset, resolveApprovedPdf, resolveMedia } from './lib/asset-path
 import { verifyReceipt } from './lib/prepublish-receipt.mjs';
 import { concordAdoption, concordFigure, countFigure, figureProblems, FIGURE_LIMITS } from './lib/metric.mjs';
 import { parseSpec, renderCaseStudy } from './lib/case-study.mjs';
+import { deriveClaims, fillClaims } from './lib/claims.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
@@ -108,6 +109,28 @@ const PALETTES = [
 ];
 const fromYear = eras[0].from;
 const toYear = eras[eras.length - 1].to;
+
+// ---------- claims gate: every measured figure in the hero, #notes, spinouts, contact and commercial copy ----------
+// Copy carries {ns.key} placeholders; scripts/lib/claims.mjs derives each phrase (number, unit, denominator) from the
+// field-note specs, the build ledger and the case-study specs, cross-checked against itself. A typed number, a swapped
+// ratio or an unknown key stops the build here, before dist/ is touched.
+try {
+  const spec = (p) => JSON.parse(read(p));
+  const claims = deriveClaims({ crossProviderReview: spec('notes/cross-provider-review.json'), crewRunLength: spec('notes/crew-run-length.json'), buildTrace: spec('lab/build-trace.json'),
+    lathe: spec('work/lathe.json'), lintel: spec('work/lintel.json'), leaguemanage: spec('work/leaguemanage.json'), sinceYear: person.sinceYear, toYear });
+  const fillIn = (o, keys, where) => { for (const k of keys) if (o[k] !== undefined) o[k] = fillClaims(o[k], claims, `${where}.${k}`); };
+  site.stats.forEach((st, i) => fillIn(st, ['value', 'label', 'note'], `site.stats[${i}]`));
+  if (site.heroProofLink) fillIn(site.heroProofLink, ['label'], 'site.heroProofLink');
+  fillIn(site.bio, ['short', 'full', 'aside'], 'site.bio');
+  fillIn(site.notes, ['title', 'note', 'toolsLabel'], 'site.notes');
+  fillIn(site.notes.trace, ['label'], 'site.notes.trace');
+  site.notes.cards.forEach((c, i) => fillIn(c, ['figure', 'figureNote', 'summary'], `site.notes.cards[${i}]`));
+  fillIn(site.spinouts, ['title'], 'site.spinouts');
+  site.spinouts.items.forEach((s, i) => { fillIn(s, ['name', 'body'], `site.spinouts.items[${i}]`); s.tags = s.tags.map((tg, j) => fillClaims(tg, claims, `site.spinouts.items[${i}].tags[${j}]`)); });
+  fillIn(site.contact, ['lead'], 'site.contact');
+  site.contact.topics.forEach((tp, i) => fillIn(tp, ['title', 'body'], `site.contact.topics[${i}]`));
+  commercial.forEach((c) => fillIn(c, ['summary', 'intro'], `commercial.${c.id}`));
+} catch (e) { console.error(`build: ${e.message}`); console.error('build: stopped before writing anything.'); process.exit(1); }
 
 // The voiced tour (if any): played in place on click, with the spotlight image as its poster. Nothing loads before the click.
 function tourOf(c) {
@@ -294,23 +317,8 @@ try {
 } catch (e) { console.error(`build: ${e.message}`); console.error('build: stopped before writing anything.'); process.exit(1); }
 
 // ---------- #notes band, spinouts row, hero proof link ----------
-// Every figure the home page quotes from a field note must be a number that note prints, so the hero meters, the proof link
-// and the cards cannot drift from the measured data. Numbers are compared as values (87% matches 87.0%).
-const nums = (s) => (String(s).match(/\d[\d,]*(?:\.\d+)?/g) || []).map((n) => Number(n.replace(/,/g, '')));
 const noteBySlug = Object.fromEntries(fieldNotes.map((n) => [n.slug, n]));
-const noteOf = (href) => noteBySlug[(/^\/notes\/([a-z0-9-]+)\/$/.exec(href || '') || [])[1]];
-const noteDrift = [];
-const checkNoteFigures = (text, href, where) => {
-  const n = noteOf(href);
-  if (!n) { noteDrift.push(`${where} links ${href}, which is not a published field note`); return; }
-  const have = new Set(nums(n.md));
-  for (const v of nums(text)) if (!have.has(v)) noteDrift.push(`${where} quotes ${v}, which /notes/${n.slug}/ never prints`);
-};
-for (const [i, st] of site.stats.entries()) if (st.href.startsWith('/notes/')) checkNoteFigures(`${st.value} ${st.label} ${st.note || ''}`, st.href, `hero meter ${i + 1}`);
-if (site.heroProofLink) checkNoteFigures(site.heroProofLink.label, site.heroProofLink.href, 'hero proof link');
 const N = site.notes;
-for (const c of N.cards) checkNoteFigures(`${c.figure} ${c.figureNote}`, `/notes/${c.slug}/`, `notes card ${c.slug}`);
-if (noteDrift.length) { console.error(`build: field-note figures drifted:\n${noteDrift.join('\n')}`); console.error('build: stopped before writing anything.'); process.exit(1); }
 const outLink = (k, cls) => /^https?:/.test(k.url)
   ? `<a class="${cls}" href="${esc(k.url)}" target="_blank" rel="noopener" translate="no">${esc(k.label)}${KSR.ico('i-ext')}</a>`
   : `<a class="${cls}" href="${esc(k.url)}" translate="no">${esc(k.label)}</a>`;

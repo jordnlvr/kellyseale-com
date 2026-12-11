@@ -280,7 +280,7 @@ for (const [w, h] of WIDTHS) {
   if (/synthetic/i.test(c.traceText)) issues.push('.trace text must not contain "synthetic"');
   delete c.traceText;
   // B1 faceplate: the hero carries three stat meters in place of the old shipped-systems count and hero list.
-  if (!/^48\.7% caught\|17,921 runs\|[\d,]+\+$/.test(c.meters.join('|')) || c.meterHrefs.join(' ') !== '/notes/cross-provider-review/ /notes/crew-run-length/ #concord2') issues.push(`hero stat meters wrong: ${JSON.stringify({ meters: c.meters, hrefs: c.meterHrefs })}`);
+  if (!/^48\.7% fail\|17,921 runs\|[\d,]+\+$/.test(c.meters.join('|')) || c.meterHrefs.join(' ') !== '/notes/cross-provider-review/ /notes/crew-run-length/ #concord2') issues.push(`hero stat meters wrong: ${JSON.stringify({ meters: c.meters, hrefs: c.meterHrefs })}`);
   // Proof first: the field notes band sits right after the self-check, then work, the rig, About, History, Contact; the nav follows that order.
   if (c.order.join(' ') !== 'self-check notes work lab about builds contact') issues.push(`section order wrong: ${c.order.join(' ')}`);
   if (c.navHrefs.join(' ') !== '#notes #work #lab #about #builds #contact' || c.nav[0] !== 'Field notes') issues.push(`nav wrong: ${JSON.stringify({ nav: c.nav, hrefs: c.navHrefs })}`);
@@ -314,6 +314,43 @@ for (const [w, h] of WIDTHS) {
   if (!c.ledger || c.ledger.status !== 200 || !c.ledger.ok || !c.footProof) issues.push(`proof.json ledger or footer link wrong: ${JSON.stringify(c.ledger)}`);
   if (!c.portrait || !c.portrait.w || c.portrait.alt !== 'Kelly Seale' || c.portrait.loading !== 'eager' || c.portrait.shown < 100 || c.portrait.shown > 120) issues.push(`About portrait wrong: ${JSON.stringify(c.portrait)}`);
   await ctx.close();
+}
+
+// ---------- 1d. header palette-collapse breakpoint (1100-1279px): six-link nav, dial button in place of the swatches ----------
+// Between 1100 and 1279px the nav is shown and the five swatches collapse to the single palette button. Every palette and
+// mode at both ends of that range: zero overflow, the full nav visible and clear of the right-hand controls, every
+// control inside the viewport, the composited-contrast/tap/clip audit, and the palette button still cycles the palette.
+{
+  const HB = out.headerBreakpoint = { views: 0 };
+  for (const [w, h] of [[1100, 800], [1279, 800]]) for (const theme of ['dark', 'light']) for (const pal of PALS) {
+    const { ctx, page, errors } = await open(w, h, `?palette=${pal}&theme=${theme}`);
+    const a = await page.evaluate(AUDIT, 24);
+    const k = await page.evaluate(() => {
+      const r = (el) => el && el.getBoundingClientRect(), shown = (el) => !!el && getComputedStyle(el).display !== 'none' && r(el).width > 0;
+      const nav = document.querySelector('.nav'), right = document.querySelector('.top-right');
+      const links = [...document.querySelectorAll('.nav a')].filter(shown);
+      const ctrls = [...document.querySelectorAll('.top a, .top button')].filter(shown);
+      return { links: links.map((x) => x.getAttribute('href')).join(' '), swatches: shown(document.querySelector('.pill.swatches')), dial: shown(document.querySelector('.top .m-cycle[data-act="palette"]')),
+        gap: Math.round(r(right).left - r(nav).right), outside: ctrls.filter((c) => r(c).right > innerWidth + 0.5 || r(c).left < -0.5).map((c) => c.getAttribute('aria-label') || c.textContent.trim()),
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+    });
+    const bad = [];
+    if (errors.length) bad.push(`console: ${errors.join(' | ')}`);
+    if (k.overflow > 0 || a.overflow > 0) bad.push(`overflow ${Math.max(k.overflow, a.overflow)}px`);
+    if (k.links !== '#notes #work #lab #about #builds #contact') bad.push(`nav links ${k.links}`);
+    if (k.swatches || !k.dial) bad.push(`palette controls: swatches ${k.swatches}, dial button ${k.dial}`);
+    if (k.gap < 8 || k.outside.length) bad.push(`header crowded: gap ${k.gap}px, outside ${JSON.stringify(k.outside)}`);
+    if (a.fails.length || a.small.length || a.clipped.length || a.tiny.length) bad.push(JSON.stringify({ contrast: a.fails.slice(0, 4), taps: a.small, clipped: a.clipped, tiny: a.tiny.slice(0, 4) }));
+    if (pal === 'champagne' && theme === 'dark') {
+      await page.click('.top .m-cycle[data-act="palette"]');
+      const next = await page.evaluate(() => document.documentElement.dataset.palette);
+      if (next !== 'ember') bad.push(`palette button went to ${next}, expected ember`);
+      HB[`gap-${w}`] = k.gap;
+    }
+    if (bad.length) issues.push(`header ${w}x${h} ${theme} ${pal}: ${bad.join('; ')}`);
+    HB.views++;
+    await ctx.close();
+  }
 }
 
 // ---------- 2. era view (fader) ----------
@@ -1426,6 +1463,7 @@ console.log(`  content ${JSON.stringify(out.content)}`);
 console.log(`  tour ${JSON.stringify(out.tour)}`);
 console.log(`  concord demo ${JSON.stringify(out.concordDemo)}`);
 console.log(`  takeaways ${JSON.stringify(out.captions)}`);
+console.log(`  header 1100-1279 ${JSON.stringify(out.headerBreakpoint)}`);
 console.log(`  case study ${JSON.stringify(out.caseStudy)}`);
 console.log(`  field notes ${JSON.stringify(out.notes)}`);
 console.log(`  concord2 ${JSON.stringify(out.concord2)}`);

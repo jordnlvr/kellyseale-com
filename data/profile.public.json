@@ -8,15 +8,15 @@
     "thesis": "AI is changing what one person can build, and that will change the software the world runs on. I want to be one of the people who takes it there: agents that do real work, products people depend on, and the systems around them. I have been building software since 1994. This is the change I want my hands on.",
     "stats": [
       {
-        "value": "48.7% caught",
-        "label": "of “done” work failed a 2nd-model review",
-        "note": "485 of 996 cross-provider reviews.",
+        "value": "{cpr.pct} fail",
+        "label": "cross-provider review verdicts",
+        "note": "{cpr.ratio} reviews on done runs.",
         "href": "/notes/cross-provider-review/"
       },
       {
-        "value": "17,921 runs",
+        "value": "{crl.total} runs",
         "label": "in my agent run ledger",
-        "note": "87% done under 5m, 24% past 60m.",
+        "note": "{crl.fastPctShort} done under {crl.underShort}, {crl.slowPctShort} at {crl.overShort} or more.",
         "href": "/notes/crew-run-length/"
       },
       {
@@ -28,7 +28,7 @@
     ],
     "bio": {
       "short": "Co-founder and CTO (BlueMatrix), CIO, Field CTO, Microsoft MVP. I ship production agent infrastructure and get it past enterprise buyers and security review.",
-      "full": "Over 30 years shipping production software across startups and global enterprises. Today I build live IDE agent integrations (Concord2 Terminal, co-built with Ricardo Perdigao), cross-provider merge verification gates, and guarded commercial AI apps. The job is turning executive architecture experience into systems that pass security review and ship.",
+      "full": "Over {career.years} shipping production software across startups and global enterprises. Today I build live IDE agent integrations (Concord2 Terminal, co-built with Ricardo Perdigao), cross-provider merge verification gates, and guarded commercial AI apps. The job is turning executive architecture experience into systems that pass security review and ship.",
       "aside": "Full career history stays in About and History."
     },
     "workTitle": "Selected recent work",
@@ -39,7 +39,7 @@
       "topics": [
         {
           "title": "Agent harnesses and run budgets",
-          "body": "Getting coding agents to do real work: isolated worktrees, a 25-minute soft budget, and clean handoffs between runs."
+          "body": "Getting coding agents to do real work: isolated worktrees, a {crl.budget} soft budget, and clean handoffs between runs."
         },
         {
           "title": "Cross-provider evals and merge gates",
@@ -137,28 +137,28 @@
       ]
     },
     "heroProofLink": {
-      "label": "Read the 48.7% review note",
+      "label": "Read the {cpr.pct} review note",
       "href": "/notes/cross-provider-review/"
     },
     "notes": {
       "title": "Empirical field notes",
       "note": "Measured data from running multi-provider agent crews in production, with the caveats and fixing commits included.",
       "trace": {
-        "label": "Open the 62-span build trace",
+        "label": "Open the {trace.spans} build trace",
         "href": "/lab/build-trace/"
       },
       "cards": [
         {
           "slug": "cross-provider-review",
-          "figure": "48.7%",
-          "figureNote": "485 of 996 “done” reviews failed on a model from another provider",
-          "summary": "Close to half of the work my agents recorded as done failed review by a different model family. One real catch: with noopener, window.open returns null even when the tab opens, so the palette's fallback also navigated the current page. Commit 64084a3 fixed it."
+          "figure": "{cpr.pct}",
+          "figureNote": "{cpr.ratio} cross-provider review verdicts on runs marked done ({cpr.runs}) came back FAIL",
+          "summary": "Close to half of the reviews a different model family ran on work recorded as done came back FAIL. One real catch: with noopener, window.open returns null even when the tab opens, so the palette's fallback also navigated the current page. Commit {cpr.commit} fixed it."
         },
         {
           "slug": "crew-run-length",
-          "figure": "17,921",
-          "figureNote": "recorded agent runs: 87.0% done under 5 minutes, 24.0% at an hour or more (6 of 25)",
-          "summary": "The longer a run went, the less often it finished. Build work now runs in slices under an opt-in 25-minute soft budget, and a run that hits it writes a progress.json handoff for the next one."
+          "figure": "{crl.total}",
+          "figureNote": "recorded agent runs: {crl.fastPct} done under {crl.under}, {crl.slowPct} at {crl.over} or more ({crl.slowRatio})",
+          "summary": "The longer a run went, the less often it finished. Build work now runs in slices under an opt-in {crl.budget} soft budget, and a run that hits it writes a progress.json handoff for the next one."
         }
       ],
       "toolsLabel": "Open-source harnesses built from these findings",
@@ -190,7 +190,7 @@
             "Design system",
             "MIT kit"
           ],
-          "body": "Clean-room OKLCH palette solver asserting 2,024 WCAG contrast pairs across 8 worlds, paired with a generated contract.json so AI coding agents verify tokens and classes by lookup.",
+          "body": "Clean-room OKLCH palette solver with {lathe.pairs} asserted against WCAG targets across {lathe.worlds}, plus a generated contract.json so AI coding agents verify tokens and classes by lookup.",
           "links": [
             {
               "label": "Case study",
@@ -208,7 +208,7 @@
             "Windows desktop",
             "Private repo"
           ],
-          "body": "Native .NET 10 and WebView2 dynamic island that never takes foreground focus. A unit test caught a half-pixel DPI rounding error; a cross-provider review caught 8 bytes of extra padding in the Windows input struct that made Windows reject every injected event.",
+          "body": "Native {lintel.dotnet} and WebView2 dynamic island that never takes foreground focus. A unit test caught a half-pixel DPI rounding error; a cross-provider review caught {lintel.padding} of extra padding in the Windows input struct that made Windows reject every injected event.",
           "links": [
             {
               "label": "Case study",
@@ -278,7 +278,7 @@
       ],
       "deckMeta": "Live at Diadem Emerald Coast",
       "provenance": "Built for Diadem Emerald Coast",
-      "summary": "Confidence-gated vision OCR, offline reconciliation, a 24-tool MCP server and an Ask AI assistant, running live league nights from a phone.",
+      "summary": "Confidence-gated vision OCR, offline reconciliation, a {lm.mcp} and an Ask AI assistant, running live league nights from a phone.",
       "highlight": "Zero-login player hub · AI photo score scanning · Ask AI",
       "forPlayers": [
         "Tap your name, no login",
@@ -290,7 +290,7 @@
         "AI score-sheet scanning",
         "Ask AI: text, voice, photo"
       ],
-      "intro": "Runs live pickleball ladder leagues at Diadem Emerald Coast from an iPhone. Directors snap a photo of a handwritten score sheet; a vision model returns strict JSON, every game is gated at 0.85 confidence, the scan is bound to the printed sheet revision, and a person confirms before anything publishes. Three-way offline reconciliation and an Ask AI assistant run on the same guards.",
+      "intro": "Runs live pickleball ladder leagues at Diadem Emerald Coast from an iPhone. Directors snap a photo of a handwritten score sheet; a vision model returns strict JSON, every game is gated at {lm.gate}, the scan is bound to the printed sheet revision, and a person confirms before anything publishes. Three-way offline reconciliation and an Ask AI assistant run on the same guards.",
       "highlights": [
         {
           "title": "Zero-login player hub",

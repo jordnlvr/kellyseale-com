@@ -12,6 +12,8 @@ import { CONTENT_RULES, MEDIA_ALLOWLIST, MEDIA_CAPS, resolveAsset, resolveApprov
 import { buildReceipt, verifyReceipt } from './lib/prepublish-receipt.mjs';
 import { concordAdoption, concordFigure, countFigure, figureProblems } from './lib/metric.mjs';
 import { validatePortfolioManifest } from './lib/portfolio-manifest.mjs';
+import { deriveClaims, fillClaims } from './lib/claims.mjs';
+import { projectHeroCopy } from './lib/site-copy.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -853,6 +855,109 @@ test('swapping employerProduct.video.poster to another console-*.jpg fails the e
   assert.match(run.stderr, /unsafe asset path \(not on the explicit allowlist\)/);
   assert.match(run.stderr, /stopped before writing anything/);
   assert.ok(run.untouched, 'dist/ was touched');
+});
+
+// ---------- claims gate (scripts/lib/claims.mjs) and strict hero-copy projection (scripts/lib/site-copy.mjs) ----------
+const srcJson = (rel) => JSON.parse(readFileSync(path.join(REPO, 'src', ...rel.split('/')), 'utf8'));
+const claimSources = () => ({ crossProviderReview: srcJson('notes/cross-provider-review.json'), crewRunLength: srcJson('notes/crew-run-length.json'), buildTrace: srcJson('lab/build-trace.json'),
+  lathe: srcJson('work/lathe.json'), lintel: srcJson('work/lintel.json'), leaguemanage: srcJson('work/leaguemanage.json'), sinceYear: 1994, toYear: 2026 });
+
+test('claims are derived from the specs with units and denominators, and cross-checked against themselves', () => {
+  const c = deriveClaims(claimSources());
+  assert.equal(c['cpr.pct'], '48.7%');
+  assert.equal(c['cpr.ratio'], '485 of 996');
+  assert.equal(c['cpr.runs'], '922 runs');
+  assert.equal(c['cpr.commit'], '64084a3');
+  assert.equal(c['crl.total'], '17,921');
+  assert.equal(c['crl.slowPct'], '24.0%');
+  assert.equal(c['crl.over'], '60 minutes');
+  assert.equal(c['crl.overShort'], '60m');
+  assert.equal(c['crl.slowRatio'], '6 of 25');
+  assert.equal(c['crl.budget'], '25-minute');
+  assert.equal(c['trace.spans'], '62-span');
+  assert.equal(c['lathe.pairs'], '2,024 contrast pairs');
+  assert.equal(c['lathe.worlds'], '8 worlds');
+  assert.equal(c['lintel.padding'], '8 bytes');
+  assert.equal(c['lintel.dotnet'], '.NET 10');
+  assert.equal(c['lm.gate'], '0.85 confidence');
+  assert.equal(c['lm.mcp'], '24-tool MCP server');
+  // A source that disagrees with itself fails: a bar whose printed percentage does not match its own counts, a swapped ratio,
+  // a run-length total the lead never states, and a Lathe pair count stated two different ways.
+  const tamper = (key, fn) => { const s = claimSources(); fn(s[key]); return () => deriveClaims(s); };
+  const doneRow = (spec) => spec.sections.flatMap((x) => x.blocks).filter((b) => b.type === 'bars').flatMap((b) => b.rows).find((r) => r.label === 'Builder recorded done');
+  assert.throws(tamper('crossProviderReview', (s) => { doneRow(s).value = 47.1; }), /prints 47\.1% but 485 of 996 is 48\.7%/);
+  assert.throws(tamper('crossProviderReview', (s) => { doneRow(s).detail = '996 of 485 reviews'; }), /cross-provider-review/);
+  assert.throws(tamper('crewRunLength', (s) => { s.sections.flatMap((x) => x.blocks).find((b) => b.type === 'bars').rows[0].detail = '8,654 of 9,950 runs'; }), /crew-run-length/);
+  assert.throws(tamper('lathe', (s) => { s.description = s.description.replace('2,024 contrast pairs', '2,025 contrast pairs'); }), /lathe expected exactly one value/);
+  assert.throws(tamper('buildTrace', (s) => { s.spans = []; }), /no spans/);
+});
+
+test('claim copy cannot type, swap or re-unit a figure: only {ns.key} placeholders derived from the source pass', () => {
+  const c = deriveClaims(claimSources());
+  assert.equal(fillClaims('{cpr.ratio} reviews on done runs.', c, 't'), '485 of 996 reviews on done runs.');
+  assert.equal(fillClaims('{cpr.pct} fail', c, 't'), '48.7% fail');
+  assert.equal(fillClaims('{figure}+ downloads, {monthYear}', c, 't'), '{figure}+ downloads, {monthYear}', 'build-time metric placeholders pass through');
+  for (const [bad, re] of [['996 of 485 reviews', /types the figure "996"/], ['48.7 reviews', /types the figure "48\.7"/], ['48.7% fail', /types the figure "48\.7%?"/],
+    ['{cpr.pct} of 996', /types the figure "996"/], ['under 5m', /types the figure "5"/], ['Open the 62-span build trace', /types the figure "62"/],
+    ['{cpr.nope} fail', /unknown claim \{cpr\.nope\}/]]) assert.throws(() => fillClaims(bad, c, 'site.stats[0].note'), re, bad);
+  assert.equal(fillClaims('Concord2 Terminal on WebView2', c, 't'), 'Concord2 Terminal on WebView2', 'digits inside product names are not figures');
+});
+
+test('build.mjs stops before dist/ when claim copy types a figure or a claim source is tampered', () => {
+  const profile = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8'));
+  const swapped = siteCopy('claims-swapped');
+  const p1 = structuredClone(profile);
+  p1.site.stats[0].note = '996 of 485 reviews on done runs.';
+  reissue(swapped, p1);
+  let run = runBuild(swapped);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /site\.stats\[0\]\.note types the figure "996"/);
+  assert.ok(run.untouched, 'dist/ was touched');
+  const unit = siteCopy('claims-unit');
+  const p2 = structuredClone(profile);
+  p2.site.notes.cards[0].figureNote = '48.7 reviews';
+  reissue(unit, p2);
+  run = runBuild(unit);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /site\.notes\.cards\[0\]\.figureNote types the figure "48\.7"/);
+  assert.ok(run.untouched, 'dist/ was touched');
+  const spec = siteCopy('claims-spec');
+  const lm = path.join(spec, 'src', 'work', 'leaguemanage.json');
+  writeFileSync(lm, readFileSync(lm, 'utf8').replace('24 MCP tools', '25 MCP tools').replace(/confidence is at least 0\.85/, 'confidence is at least 0.85 or 0.9 confidence is at least 0.9'));
+  run = runBuild(spec);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /claims: leaguemanage expected exactly one value/);
+  assert.ok(run.untouched, 'dist/ was touched');
+});
+
+test('hero copy projection keeps only approved keys at every nesting level and rejects any unknown key', () => {
+  const site = JSON.parse(readFileSync(path.join(REPO, 'data', 'site-copy.json'), 'utf8')).site;
+  const clean = projectHeroCopy(site);
+  // The committed public snapshot carries exactly the projection: nothing extra at any level.
+  const pub = JSON.parse(readFileSync(path.join(REPO, 'data', 'profile.public.json'), 'utf8')).site;
+  assert.deepEqual({ stats: pub.stats, bio: pub.bio, heroProofLink: pub.heroProofLink, notes: pub.notes, spinouts: pub.spinouts }, clean);
+  assert.deepEqual(projectHeroCopy(pub), clean, 'the public snapshot re-projects to itself');
+  const inject = [
+    ['heroProofLink', (s) => { s.heroProofLink.secret = 'x'; }],
+    ['notes', (s) => { s.notes.secret = 'x'; }],
+    ['notes.trace', (s) => { s.notes.trace.secret = 'x'; }],
+    ['notes.cards[1]', (s) => { s.notes.cards[1].secret = 'x'; }],
+    ['notes.tools[0]', (s) => { s.notes.tools[0].secret = 'x'; }],
+    ['spinouts', (s) => { s.spinouts.secret = 'x'; }],
+    ['spinouts.items[0]', (s) => { s.spinouts.items[0].secret = 'x'; }],
+    ['spinouts.items[1].links[0]', (s) => { s.spinouts.items[1].links[0].secret = 'x'; }],
+    ['stats[2]', (s) => { s.stats[2].secret = 'x'; }],
+    ['bio', (s) => { s.bio.secret = 'x'; }],
+  ];
+  for (const [where, fn] of inject) {
+    const s = structuredClone(site); fn(s);
+    assert.throws(() => projectHeroCopy(s), new RegExp(`site\\.${where.replace(/[.[\]]/g, (m) => "\\" + m)} has unapproved key "secret"`), where);
+  }
+  // A nested object where a string belongs is not a way around the allowlist either.
+  const nested = structuredClone(site); nested.notes.cards[0].summary = { text: 'x', secret: 'y' };
+  assert.throws(() => projectHeroCopy(nested), /site\.notes\.cards\[0\]\.summary must be a string/);
+  const tagObj = structuredClone(site); tagObj.spinouts.items[0].tags = [{ secret: 'x' }];
+  assert.throws(() => projectHeroCopy(tagObj), /tags\[0\] must be a string/);
 });
 
 test.after(() => rmSync(root, { recursive: true, force: true }));
