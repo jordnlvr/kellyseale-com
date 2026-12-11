@@ -19,3 +19,6 @@ desktop.ini
 *.bak*
 .env
 .env.*
+
+# Hosted kit showcases ship their own built dist/ (src/kits/<name>/dist/ is source for this site).
+!src/kits/*/dist/
