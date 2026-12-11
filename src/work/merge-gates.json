@@ -1,0 +1,164 @@
+{
+  "slug": "merge-gates",
+  "anchor": "work",
+  "eyebrow": "Case study · Open source",
+  "title": "Merge gates for pull requests written by AI",
+  "description": "Two small MIT tools that keep an AI-assisted pull request from merging on stale green checks or on a page that only looks right in one mode: ui-gate audits the rendered page in Chromium, and pr-proof-gate checks that every test and review receipt names the exact commit being merged.",
+  "datePublished": "2026-12-10",
+  "lead": [
+    ["A coding agent can write a pull request, run the tests, and report it done. Two of my open-source tools take the merge decision away from that report. ", { "strong": "ui-gate" }, " audits the rendered page in headless Chromium. ", { "strong": "pr-proof-gate" }, " checks that every test and review receipt names the exact commit being merged."],
+    ["Both run with npx, need no account, and exit 0, 1 or 2 so CI can act on the result. Below: the design, two captured runs with screenshots, and commands you can paste."]
+  ],
+  "badges": ["ui-gate v0.2.1", "pr-proof-gate v0.1.1", "MIT", "Node 22+", "No account or hosted service"],
+  "links": [
+    { "label": "ui-gate on GitHub", "href": "https://github.com/jordnlvr/ui-gate" },
+    { "label": "pr-proof-gate on GitHub", "href": "https://github.com/jordnlvr/pr-proof-gate" }
+  ],
+  "sections": [
+    {
+      "id": "why-merge-gates",
+      "title": "Why models should not grade their own PRs",
+      "blocks": [
+        { "type": "p", "runs": ["Agents write working code quickly, and they also say when their own work is finished. Two failure modes kept slipping past that statement in AI-assisted pull requests."] },
+        { "type": "list", "ordered": false, "items": [
+          [{ "strong": "Stale green checks." }, " Tests pass on one commit. Then a ", { "code": "git commit --amend" }, " or a last-second edit moves HEAD, nothing reruns, and the PR merges on checks that ran against code that no longer exists."],
+          [{ "strong": "Rendering regressions." }, " An input glows white in dark mode, secondary text drops below contrast, or a wide table pushes a phone screen sideways. Unit tests and static linters still pass, because none of them look at painted pixels."]
+        ] },
+        { "type": "p", "runs": ["So the merge decision should rest on evidence the builder cannot grade for itself. I set these constraints before writing either tool:"] },
+        { "type": "list", "ordered": false, "items": [
+          ["No accounts, tokens or hosted service. Everything runs on your machine or in your own CI."],
+          ["Node 22 or later, run straight from npx."],
+          ["Deterministic exit codes: ", { "code": "0" }, " pass, ", { "code": "1" }, " the gate failed, ", { "code": "2" }, " the tool could not run with the given command, config or inputs."],
+          ["A compact Markdown verdict an agent can read in one turn."],
+          ["A self-contained HTML report that works offline, with zero CDN calls."]
+        ] }
+      ]
+    },
+    {
+      "id": "architecture",
+      "title": "Two independent gates at merge time",
+      "blocks": [
+        { "type": "p", "runs": ["Each gate answers one question. ui-gate asks whether the built page renders correctly. pr-proof-gate asks whether the evidence on the PR belongs to the commit that would merge."] },
+        {
+          "type": "architecture",
+          "caption": "The two gates share no state. Either one can fail the merge on its own, and each writes its own report.",
+          "columns": [
+            { "title": "Inputs at PR head", "items": [
+              { "name": "Built app", "detail": "A static dist/ folder or a running URL" },
+              { "name": "PR commit HEAD", "detail": "The exact SHA the merge would land" },
+              { "name": "Receipts", "detail": "Check and review JSON written by trusted steps" }
+            ] },
+            { "title": "Merge gates", "items": [
+              { "name": "1. ui-gate v0.2.1", "detail": "Headless Chromium, desktop and mobile x light and dark: composited contrast, dark-mode leaks, overflow, tap targets, route steps" },
+              { "name": "2. pr-proof-gate v0.1.1", "detail": "Exact HEAD SHA match, producer allowlist, receipt freshness, review from a different model provider" }
+            ] },
+            { "title": "Outputs", "items": [
+              { "name": "Merge decision", "detail": "An exit code from a local CLI run or a GitHub Actions step" },
+              { "name": "Offline artifacts", "detail": "report.html, report.md and report.json from ui-gate; HTML, Markdown or JSON from pr-proof-gate on request" }
+            ] }
+          ],
+          "connectors": ["PR head", "verdict"]
+        },
+        { "type": "p", "runs": ["I kept them as two small tools on purpose. Visual QA needs a browser and a built page. Commit-bound evidence needs Git and a few JSON files. One combined tool would be harder to adopt for either job alone, and a bug in one half would block the other. As two single-purpose CLIs they compose in CI as two steps, and either one runs on a laptop before a push."] }
+      ]
+    },
+    {
+      "id": "stale-receipt-catch",
+      "title": "Real catch: a stale receipt, then the exact-commit fix",
+      "blocks": [
+        { "type": "p", "runs": ["The screenshot below is a real pr-proof-gate v0.1.1 run on a scratch repository. It reproduces the failure the tool exists for: green tests attached to a commit that is no longer HEAD."] },
+        {
+          "type": "evidence",
+          "caption": "A real pr-proof-gate v0.1.1 run on a scratch repository: the same HEAD before and after the tests rerun.",
+          "cards": [
+            {
+              "title": "pr-proof-gate on an amended commit",
+              "badge": "Real run · v0.1.1 · scratch repo",
+              "status": "compare",
+              "imgSrc": "/assets/proof-pr-gate.jpg",
+              "imgW": 720,
+              "imgH": 450,
+              "imgAlt": "Two pr-proof-gate reports for the same HEAD 96a524a. Left: after git commit --amend the test receipt still points at 81aa54a, so the gate fails with stale-sha and exit 1. Right: after the tests rerun on 96a524a, the new receipt matches HEAD and the gate passes with exit 0.",
+              "summary": "Three steps, one rule: a receipt counts only for the commit it names.",
+              "facts": [
+                { "k": "First commit 81aa54a", "v": "Tests pass and write a check receipt with headSha 81aa54a. pr-proof-gate verify exits 0 (PASS)." },
+                { "k": "Amended commit 96a524a", "v": "git commit --amend changes HEAD without rerunning tests. pr-proof-gate verify --head HEAD rejects the merge with stale-sha and exits 1 (FAIL), printing both SHAs." },
+                { "k": "Exact-commit fix", "v": "Rerunning the tests on 96a524a writes a fresh receipt for 96a524a, and pr-proof-gate verify exits 0 (PASS)." }
+              ]
+            }
+          ]
+        },
+        { "type": "p", "runs": ["The check is stricter than a string compare. From ", { "code": "src/verify.ts" }, ":"] },
+        { "type": "list", "ordered": false, "items": [
+          [{ "code": "shaMatcher" }, " accepts a short SHA only as an unambiguous prefix. A mismatch, or a prefix that could match more than one receipt, fails as ", { "code": "stale-sha" }, "."],
+          [{ "code": "duplicate-check" }, " fails when two receipts for the same check on HEAD disagree, so a passing receipt cannot hide a failing one."],
+          [{ "code": "untrusted-producer" }, " fails a receipt whose producer is not on the policy allowlist, and ", { "code": "expired-receipt" }, " fails one older than ", { "code": "maxAgeMinutes" }, "."],
+          [{ "code": "same-provider-review" }, " fails a blocking review from the builder's own model provider, or one that names no provider, when ", { "code": "requireDistinctProviderFrom" }, " in the policy or ", { "code": "--builder-provider" }, " on the command line is set. The model that wrote the code cannot approve it."]
+        ] },
+        { "type": "callout", "title": "Trust boundary", "runs": ["Receipts are plain unsigned JSON, not cryptographic signatures. The gate proves a receipt names the right commit, not who wrote it, so the workflow supplies the trust: protect ", { "code": "proof-policy.json" }, " with branch protection or CODEOWNERS, write receipts only from trusted CI steps (or a separate ", { "code": "workflow_run" }, " job for untrusted fork PRs), and never accept receipt files committed inside the PR."] }
+      ]
+    },
+    {
+      "id": "visual-gate-catch",
+      "title": "Real catch: dark-mode leaks, contrast and a 320px layout",
+      "blocks": [
+        { "type": "p", "runs": ["Static accessibility linters catch a missing alt attribute. They do not see an unstyled input glowing ", { "code": "#ffffff" }, " on a ", { "code": "#101820" }, " dark page, or an ", { "code": "oklch()" }, " color fading into a translucent card. ui-gate checks what Chromium actually painted. From ", { "code": "src/audit.ts" }, ":"] },
+        { "type": "list", "ordered": false, "items": [
+          ["Colors written as ", { "code": "oklch()" }, ", ", { "code": "lab()" }, " or ", { "code": "color-mix()" }, " are resolved to sRGB by drawing them in an offscreen 2D context in the page."],
+          ["Each text element's background is composited from its ancestors, including their ", { "code": "opacity" }, ", down to the painted page before the WCAG 2.1 contrast check: 4.5:1 for body text, 3.0:1 for large text."],
+          ["On a dark page (luminance under 0.22), a visible control, popover or dialog surface with luminance over 0.72 is a dark-mode leak."],
+          ["It also flags horizontal overflow, broken images, touch targets under 24px (error) or under 40px (warning) while skipping inline prose links, and console errors, page errors and 4xx or 5xx responses."]
+        ] },
+        {
+          "type": "evidence",
+          "caption": "A defect fixture with planted bugs, not a production site. The HTML report runs offline with its own light and dark toggle.",
+          "cards": [
+            {
+              "title": "ui-gate on a defect fixture",
+              "badge": "Planted bugs · v0.2.1",
+              "status": "fail",
+              "imgSrc": "/assets/proof-ui-gate.jpg",
+              "imgW": 720,
+              "imgH": 450,
+              "imgAlt": "ui-gate audit report in dark mode for a defect fixture: FAIL, 0 of 4 views passed, 36 errors, 0 warnings, 8 rules triggered, with findings listed beside the desktop dark screenshot.",
+              "summary": "The screenshot shows the HTML report: 0 of 4 views passed, 36 errors, 0 warnings. The Markdown verdict from the same fixture in the ui-gate README (0/4 views passed · 36 errors · 0 warnings · 3.8s) lists these findings among the 36:",
+              "facts": [
+                { "k": "[dark-mode-leak] desktop-dark", "v": "input#filter: a light surface on a dark page, #ffffff on #101820." },
+                { "k": "[contrast-wcag] desktop-dark", "v": "p.muted: contrast 1.94:1 against a 4.5:1 minimum." },
+                { "k": "[horizontal-overflow] mobile-dark", "v": "div.wide-table: extends 210px beyond the viewport." },
+                { "k": "[tap-target-size] mobile-dark", "v": "button.close-x: 18x18, under the 24px minimum." }
+              ]
+            }
+          ]
+        },
+        { "type": "p", "runs": ["This site runs the gate on itself. Every push to main and every pull request on kellyseale.com runs", { "code": "ui-gate@0.2.1 --serve dist --config ui-gate.json --fail-on-warn" }, " across the five palettes (champagne, ember, safety, lime and mint) on the home page and on this case study: 10 routes x 4 views, 40 views, and any warning fails the deploy."] },
+        { "type": "p", "runs": ["The browser checks here catch real layout bugs, not only planted ones. One fix, commit ", { "code": "118dd6c" }, ", tightened the mobile play pill's padding and gap so it sits inside a 320px poster frame with zero overhang."] },
+        { "type": "p", "runs": ["v0.2.0 added route steps (", { "code": "click" }, ", ", { "code": "focus" }, ", ", { "code": "waitFor" }, "), so the gate can audit a menu after it opens, and ", { "code": "policy.ignore" }, " waivers that each need a written reason and stay visible in the report. ui-gate's own offline ", { "code": "report.html" }, " passes ", { "code": "ui-gate --fail-on-warn" }, " with 0 errors and 0 warnings."] }
+      ]
+    },
+    {
+      "id": "run-both",
+      "title": "Run both in 60 seconds",
+      "blocks": [
+        { "type": "p", "runs": ["You need Node 22 or later. There is no install step and no account. Exit codes match in both tools: 0 pass, 1 gate failed, 2 could not run."] },
+        { "type": "code", "label": "ui-gate: one page, then a static build with named routes", "lang": "sh", "copyable": true, "code": "npx ui-gate http://localhost:3000\nnpx ui-gate --serve ./dist --config ui-gate.json --fail-on-warn" },
+        { "type": "code", "label": "pr-proof-gate: verify the PR head against your policy", "lang": "sh", "copyable": true, "code": "npx --yes @jordnlvr/pr-proof-gate@0.1.1 verify --head HEAD --policy ./proof-policy.json --receipts ./receipts" },
+        { "type": "code", "label": "Reproduce the stale-SHA catch in a scratch repo (POSIX shell, needs Git)", "lang": "sh", "copyable": true, "code": "mkdir proof-demo && cd proof-demo && git init -q\ng() { git -c user.name=demo -c user.email=demo@example.com \"$@\"; }\ng commit -q --allow-empty -m \"add feature\"\necho '{\"schemaVersion\":1,\"requiredChecks\":[{\"name\":\"test\"}]}' > proof-policy.json\nmkdir receipts && printf '{\"schemaVersion\":1,\"kind\":\"check\",\"id\":\"test-1\",\"name\":\"test\",\"headSha\":\"%s\",\"producer\":\"local\",\"status\":\"pass\",\"observedAt\":\"%s\"}\\n' \\\n  \"$(git rev-parse HEAD)\" \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\" > receipts/test.json\nnpx --yes @jordnlvr/pr-proof-gate@0.1.1 verify --head HEAD --policy proof-policy.json --receipts receipts   # PASS, exit 0\ng commit -q --amend --allow-empty -m \"add feature (amended)\"\nnpx --yes @jordnlvr/pr-proof-gate@0.1.1 verify --head HEAD --policy proof-policy.json --receipts receipts   # FAIL, exit 1: stale-sha" },
+        { "type": "code", "label": "GitHub Actions: pin both gates after your build and receipt steps", "lang": "yaml", "copyable": true, "code": "- uses: jordnlvr/ui-gate@v0.2.1\n  with:\n    serve-dir: ./dist\n    config: ui-gate.json\n    fail-on-warn: \"true\"\n\n- uses: jordnlvr/pr-proof-gate@v0.1.1\n  if: ${{ !cancelled() }}\n  with:\n    policy: ./proof-policy.json\n    receipts: ./receipts" },
+        { "type": "p", "runs": ["Check out the PR head (", { "code": "github.event.pull_request.head.sha" }, ") so the receipt producers test the same commit the gate verifies."] }
+      ]
+    },
+    {
+      "id": "releases",
+      "title": "Releases and source",
+      "blocks": [
+        { "type": "list", "ordered": false, "items": [
+          [{ "strong": "ui-gate v0.2.1" }, ", MIT, npm package ", { "code": "ui-gate" }, ": ", { "link": { "label": "GitHub", "href": "https://github.com/jordnlvr/ui-gate" } }, " · ", { "link": { "label": "npm", "href": "https://www.npmjs.com/package/ui-gate" } }],
+          [{ "strong": "pr-proof-gate v0.1.1" }, ", MIT, npm package ", { "code": "@jordnlvr/pr-proof-gate" }, ": ", { "link": { "label": "GitHub", "href": "https://github.com/jordnlvr/pr-proof-gate" } }, " · ", { "link": { "label": "npm", "href": "https://www.npmjs.com/package/@jordnlvr/pr-proof-gate" } }],
+          ["Both need Node 22 or later and ship a GitHub Action pinned to the release tag."]
+        ] },
+        { "type": "p", "runs": ["This page as plain Markdown: ", { "link": { "label": "/work/merge-gates.md", "href": "/work/merge-gates.md" } }, "."] }
+      ]
+    }
+  ]
+}

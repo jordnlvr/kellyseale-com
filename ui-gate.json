@@ -4,6 +4,11 @@
     { "name": "ember", "path": "/?palette=ember" },
     { "name": "safety", "path": "/?palette=safety" },
     { "name": "lime", "path": "/?palette=lime" },
-    { "name": "mint", "path": "/?palette=mint" }
+    { "name": "mint", "path": "/?palette=mint" },
+    { "name": "work-merge-gates-champagne", "path": "/work/merge-gates/?palette=champagne" },
+    { "name": "work-merge-gates-ember", "path": "/work/merge-gates/?palette=ember" },
+    { "name": "work-merge-gates-safety", "path": "/work/merge-gates/?palette=safety" },
+    { "name": "work-merge-gates-lime", "path": "/work/merge-gates/?palette=lime" },
+    { "name": "work-merge-gates-mint", "path": "/work/merge-gates/?palette=mint" }
   ]
 }

@@ -14,6 +14,7 @@ import { readFileSync, existsSync, mkdirSync, writeFileSync, statSync } from 'no
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from './lib/playwright.mjs';
+import { renderMarkdown, validateSpec } from './lib/case-study.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -22,7 +23,7 @@ mkdirSync(OUT, { recursive: true });
 if (!existsSync(path.join(DIST, 'index.html'))) { console.error('verify-prod: dist/ is missing. Run node scripts/build.mjs first.'); process.exit(1); }
 
 // ---------- loopback static server ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.pdf': 'application/pdf', '.woff2': 'font/woff2', '.json': 'application/json', '.xml': 'application/xml', '.txt': 'text/plain', '.mp4': 'video/mp4', '.vtt': 'text/vtt; charset=utf-8' };
+const MIME = { '.md': 'text/markdown; charset=utf-8', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.pdf': 'application/pdf', '.woff2': 'font/woff2', '.json': 'application/json', '.xml': 'application/xml', '.txt': 'text/plain', '.mp4': 'video/mp4', '.vtt': 'text/vtt; charset=utf-8' };
 const served = []; // [path, status] for the on-click media checks
 const server = createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -607,6 +608,114 @@ let lastDeckIndex;
   await ctx.close();
 }
 
+// ---------- 4b. case study /work/merge-gates/ (and its Markdown view) ----------
+// 7 widths x 2 modes x 5 palettes (70 views): 200, requested palette and theme applied, zero console/page errors,
+// zero horizontal overflow, text contrast on the composited background, no clipped text, tap targets (44px at
+// <= 768px, 24px above; inline prose links excepted), self-hosted fonts loaded, 6 sections + 6 contents links,
+// both evidence screenshots decoded (naturalWidth > 0), 4 Copy buttons, zero layout shift after load.
+// Then at 1440 dark and 390 light: the theme toggle persists ks-theme across a reload, and Copy (mouse and keyboard)
+// puts the exact command on the clipboard and announces it in #cs-status.
+{
+  const CS = out.caseStudy = { views: 0, maxOverflow: 0, minContrast: 99, maxCls: 0, interactions: {} };
+  const csSpec = validateSpec(JSON.parse(readFileSync(path.join(ROOT, 'src', 'work', 'merge-gates.json'), 'utf8')), { validAssets: new Set(['/assets/proof-pr-gate.jpg', '/assets/proof-ui-gate.jpg']) });
+  const wantFaces = ['Newsreader 600 normal', 'Public Sans 400 normal', 'Public Sans 600 normal', 'JetBrains Mono 400 normal'];
+  for (const [w, h] of WIDTHS) for (const theme of ['dark', 'light']) for (const pal of PALS) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w <= 430, hasTouch: w <= 430, reducedMotion: 'reduce' });
+    const page = await ctx.newPage(); const errs = []; const minTap = w <= 768 ? 44 : 24;
+    page.on('console', (m) => m.type() === 'error' && errs.push(m.text())); page.on('pageerror', (e) => errs.push(e.message));
+    page.on('request', (r) => { const u = r.url(); if (!u.startsWith(BASE) && !u.startsWith('data:')) thirdParty.add(u); });
+    await page.addInitScript(() => { window.__cls = 0; window.__clsSrc = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) { window.__cls += e.value; window.__clsSrc.push(...e.sources.map((x) => `${x.node ? (x.node.className || x.node.nodeName) : '?'} y${Math.round(x.previousRect.y)}->${Math.round(x.currentRect.y)} h${Math.round(x.previousRect.height)}->${Math.round(x.currentRect.height)} @${Math.round(e.startTime)}ms`)); } }).observe({ type: 'layout-shift', buffered: true }); });
+    const r = await page.goto(BASE + `work/merge-gates/?palette=${pal}&theme=${theme}`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => document.fonts.ready);
+    const a = await page.evaluate(AUDIT, minTap);
+    const k = await page.evaluate(async (minTap) => {
+      const imgs = [...document.querySelectorAll('.cs-evidence img')];
+      await Promise.all(imgs.map((i) => i.decode().catch(() => {})));
+      const vis = (el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+      const ctrls = [...document.querySelectorAll('a[href], button, pre[tabindex]')].filter((el) => vis(el) && !el.matches('pre') && !el.closest('.skip, .cs-text p, .cs-text li, .cs-foot p, figcaption'));
+      const small = ctrls.filter((el) => { const b = el.getBoundingClientRect(); return b.height < minTap - 0.5 || b.width < minTap - 0.5; }).map((el) => el.textContent.trim().slice(0, 30));
+      const over = [...document.querySelectorAll('body *')].filter((el) => { const b = el.getBoundingClientRect(); return b.width && (b.right > innerWidth + 0.5 || b.left < -0.5) && !el.closest('pre, .sr-only, .skip'); }).map((el) => el.className || el.tagName).slice(0, 4);
+      return { over: document.documentElement.scrollWidth - innerWidth, outside: over, sections: document.querySelectorAll('.cs-text section').length, toc: document.querySelectorAll('.cs-toc a').length,
+        tocMin: Math.min(...[...document.querySelectorAll('.cs-toc a')].map((e) => e.getBoundingClientRect().height)), small,
+        imgs: imgs.map((i) => ({ src: i.getAttribute('src'), w: i.naturalWidth })), copies: document.querySelectorAll('[data-cs-copy]').length,
+        copyMin: Math.min(...[...document.querySelectorAll('.cs-copy')].map((e) => e.getBoundingClientRect().height)),
+        preScroll: [...document.querySelectorAll('.cs-code pre')].map((p) => getComputedStyle(p).overflowX),
+        md: document.querySelector('link[rel=alternate][type="text/markdown"]')?.getAttribute('href'), home: document.querySelector('.cs-home')?.getAttribute('href'),
+        status: document.querySelector('#cs-status[role="status"]') ? 'ok' : 'missing', cls: +window.__cls.toFixed(4), clsSrc: window.__clsSrc.slice(0, 4),
+        faces: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family.replace(/"/g, '')} ${f.weight} ${f.style}`),
+        palette: document.documentElement.dataset.palette, theme: document.documentElement.dataset.theme };
+    }, minTap);
+    const bad = [];
+    if (r.status() !== 200 || errs.length) bad.push(`status ${r.status()} errors ${JSON.stringify(errs)}`);
+    if (k.over > 0 || a.overflow > 0 || k.outside.length) bad.push(`overflow ${Math.max(k.over, a.overflow)}px ${JSON.stringify(k.outside)}`);
+    if (a.fails.length) bad.push(`contrast ${JSON.stringify(a.fails.slice(0, 4))}`);
+    if (a.tiny.length) bad.push(`tiny or thin text ${JSON.stringify(a.tiny.slice(0, 4))}`);
+    if (a.clipped.length) bad.push(`clipped text ${JSON.stringify(a.clipped.slice(0, 4))}`);
+    if (k.small.length || k.tocMin < minTap - 0.5 || k.copyMin < minTap - 0.5) bad.push(`tap targets under ${minTap}px ${JSON.stringify({ small: k.small, tocMin: k.tocMin, copyMin: k.copyMin })}`);
+    if (!wantFaces.every((f) => k.faces.includes(f))) bad.push(`self-hosted fonts not loaded: ${JSON.stringify(k.faces)}`);
+    if (k.palette !== pal || k.theme !== theme) bad.push(`palette/theme not applied: wanted ${pal}/${theme}, got ${k.palette}/${k.theme}`);
+    if (k.cls > 0) bad.push(`layout shift ${k.cls} ${JSON.stringify(k.clsSrc)}`);
+    if (k.sections !== 6 || k.toc !== 6 || k.copies !== 4 || k.imgs.length !== 2 || !k.imgs.every((i) => i.w > 0) || !k.preScroll.every((o) => o === 'auto') || k.md !== '/work/merge-gates.md' || k.home !== '/#work' || k.status !== 'ok') bad.push(JSON.stringify({ ...k, faces: undefined }));
+    if (bad.length) issues.push(`case study /work/merge-gates/ at ${w}x${h} ${theme} ${pal}: ${bad.join('; ')}`);
+    CS.views++; CS.maxOverflow = Math.max(CS.maxOverflow, k.over); CS.minContrast = Math.min(CS.minContrast, a.min); CS.maxCls = Math.max(CS.maxCls, k.cls);
+    await ctx.close();
+  }
+  for (const [w, h, theme] of [[1440, 900, 'dark'], [390, 844, 'light']]) {
+    const where = `case study interactions ${w}x${h} ${theme}`;
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w <= 430, hasTouch: w <= 430 });
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE.replace(/\/$/, '') });
+    const page = await ctx.newPage(); const errs = [];
+    page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+    await page.goto(BASE + `work/merge-gates/?palette=champagne&theme=${theme}`, { waitUntil: 'networkidle' });
+    // Theme: the toggle flips data-theme, saves ks-theme, and the saved choice wins on a plain reload (no query).
+    const other = theme === 'dark' ? 'light' : 'dark';
+    await page.click('[data-mode]');
+    const t1 = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme, saved: localStorage.getItem('ks-theme'), label: document.querySelector('[data-mode]').textContent }));
+    await page.goto(BASE + 'work/merge-gates/', { waitUntil: 'networkidle' });
+    const t2 = await page.evaluate(() => document.documentElement.dataset.theme);
+    if (t1.theme !== other || t1.saved !== other || t2 !== other || t1.label !== `Switch to ${theme}`) issues.push(`${where}: theme toggle did not persist ${JSON.stringify({ t1, t2 })}`);
+    // Copy: mouse on the first block, keyboard (focus + Enter) on the last; clipboard must equal the code text exactly.
+    const copies = [];
+    for (const [i, how] of [[0, 'click'], [3, 'keyboard']]) {
+      const btn = page.locator('[data-cs-copy]').nth(i);
+      await btn.scrollIntoViewIfNeeded();
+      if (how === 'click') await btn.click(); else { await btn.focus(); await page.keyboard.press('Enter'); }
+      await page.waitForFunction((n) => document.querySelectorAll('[data-cs-copy]')[n].textContent !== 'Copy', i, { timeout: 3000 }).catch(() => {});
+      const c = await page.evaluate(async (n) => {
+        const b = document.querySelectorAll('[data-cs-copy]')[n], code = document.getElementById(b.getAttribute('data-cs-copy')).textContent;
+        let clip = null; try { clip = (await navigator.clipboard.readText()).replace(/\r\n/g, '\n'); } catch (e) { clip = 'unreadable: ' + e.message; }
+        return { button: b.textContent, status: document.getElementById('cs-status').textContent, same: clip === code, label: document.getElementById(b.getAttribute('aria-describedby')).textContent };
+      }, i);
+      copies.push({ how, ...c });
+      if (c.button !== 'Copied' || !c.same || c.status !== `Copied: ${c.label}`) issues.push(`${where}: Copy (${how}) failed ${JSON.stringify(c)}`);
+    }
+    const expected = csSpec.sections.find((s) => s.id === 'run-both').blocks.filter((b) => b.type === 'code').map((b) => b.code);
+    const shown = await page.$$eval('.cs-code code', (els) => els.map((e) => e.textContent));
+    if (JSON.stringify(shown) !== JSON.stringify(expected)) issues.push(`${where}: code blocks differ from the spec`);
+    if (errs.length) issues.push(`${where}: errors ${JSON.stringify(errs)}`);
+    CS.interactions[`${w}-${theme}`] = { theme: `${theme} -> ${t1.theme}, saved ${t1.saved}, after reload ${t2}`, copies: copies.map((c) => `${c.how}:${c.button}:${c.same ? 'exact' : 'MISMATCH'}`) };
+    await ctx.close();
+  }
+  {
+    // Markdown view: 200, text/markdown UTF-8, zero HTML tags, byte-identical to dist/ and to a fresh render of the spec.
+    const ctx = await browser.newContext(); const page = await ctx.newPage();
+    const res = await page.request.get(BASE + 'work/merge-gates.md');
+    const body = await res.text(), type = res.headers()['content-type'];
+    const built = readFileSync(path.join(DIST, 'work', 'merge-gates.md'), 'utf8');
+    const site = JSON.parse(readFileSync(path.join(ROOT, 'data', 'profile.public.json'), 'utf8')).site;
+    const fresh = renderMarkdown(csSpec, { siteUrl: site.url });
+    const tags = (body.match(/(?<!\\)<\/?[a-z][^>]*>/gi) || []).length;
+    if (res.status() !== 200 || type !== 'text/markdown; charset=utf-8' || tags || body !== built || body !== fresh || /\r|\u2014/.test(body)) issues.push(`work/merge-gates.md wrong: ${JSON.stringify({ status: res.status(), type, tags, matchesBuilt: body === built, matchesSpec: body === fresh })}`);
+    CS.md = { status: res.status(), type, tags, matchesBuilt: body === built, matchesSpec: body === fresh, bytes: Buffer.byteLength(body) };
+    // Home page: the ui-gate and pr-proof-gate cards link to the case study and keep their proof link on the repo.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    CS.homeLinks = await page.evaluate(() => [...document.querySelectorAll('.tool')].map((c) => ({ name: c.querySelector('h3 > span').textContent, link: c.querySelector('.tool-links a[href="/work/merge-gates/"]')?.textContent.trim() || null })).filter((c) => c.link));
+    if (CS.homeLinks.map((c) => c.name).sort().join() !== 'pr-proof-gate,ui-gate' || !CS.homeLinks.every((c) => c.link === 'Case study')) issues.push(`home ui-gate/pr-proof-gate cards should link to /work/merge-gates/: ${JSON.stringify(CS.homeLinks)}`);
+    await ctx.close();
+  }
+}
+
 // ---------- 5. screenshots for review ----------
 // A full-page capture never scrolls, so Chromium can rasterize far-below images before their async decode finishes
 // (black boxes in the shot, never on screen). Scroll through once and decode every image before any capture.
@@ -627,7 +736,7 @@ async function shot(name, w, h, q, opts = {}) {
     await page.click(`.snav button[data-sys="${i}"]`);
     await page.waitForFunction(() => [...document.querySelectorAll('#panel img')].every((im) => im.complete && im.naturalWidth > 0), null, { timeout: 8000 }).catch(() => {});
   }
-  await page.evaluate(() => window.ksRunAudit());
+  await page.evaluate(() => window.ksRunAudit && window.ksRunAudit());
   await page.waitForTimeout(200);
   if (opts.el) { const el = await page.$(opts.el); await el.scrollIntoViewIfNeeded(); await page.waitForTimeout(150); await el.screenshot({ path: path.join(OUT, name) }); }
   else await page.screenshot({ path: path.join(OUT, name), fullPage: !!opts.full });
@@ -639,6 +748,11 @@ await shot('prod-safety-dark-1440.png', 1440, 900, '?palette=safety&theme=dark')
 await shot('prod-mobile-390.png', 390, 844, '?palette=champagne&theme=dark', { dsf: 2 });
 await shot('prod-dark-full.png', 1440, 900, '?palette=champagne&theme=dark', { full: true });
 await shot('extra-light-full.png', 1440, 900, '?palette=ember&theme=light', { full: true });
+await shot('work-merge-gates-dark-1440.png', 1440, 900, 'work/merge-gates/?palette=champagne&theme=dark');
+await shot('work-merge-gates-dark-1440-full.png', 1440, 900, 'work/merge-gates/?palette=champagne&theme=dark', { full: true });
+await shot('work-merge-gates-light-1440-full.png', 1440, 900, 'work/merge-gates/?palette=champagne&theme=light', { full: true });
+await shot('work-merge-gates-mobile-dark-390-full.png', 390, 844, 'work/merge-gates/?palette=champagne&theme=dark', { full: true, dsf: 2 });
+await shot('work-merge-gates-mobile-light-390.png', 390, 844, 'work/merge-gates/?palette=champagne&theme=light', { dsf: 2 });
 await shot('extra-1280.png', 1280, 800, '?palette=lime&theme=dark');
 await shot('extra-1024.png', 1024, 768, '?palette=champagne&theme=dark', { full: true });
 await shot('extra-768.png', 768, 1024, '?palette=mint&theme=light', { full: true });
@@ -683,6 +797,7 @@ console.log(`  content ${JSON.stringify(out.content)}`);
 console.log(`  tour ${JSON.stringify(out.tour)}`);
 console.log(`  concord demo ${JSON.stringify(out.concordDemo)}`);
 console.log(`  takeaways ${JSON.stringify(out.captions)}`);
+console.log(`  case study ${JSON.stringify(out.caseStudy)}`);
 if (issues.length || out.thirdPartyRequests.length) {
   console.error(`verify-prod: FAIL (${issues.length} issues, ${out.thirdPartyRequests.length} third-party)\n- ${[...issues, ...out.thirdPartyRequests].join('\n- ')}`);
   process.exit(1);
