@@ -334,9 +334,9 @@ export function textsOf(spec) {
  *  rescanned). An unknown or unused placeholder throws, so a fact cannot silently drop off the page. */
 export function parseSpec(raw, vars = {}) {
   for (const k of Object.keys(vars)) if (!/^\w+$/.test(k)) throw new SpecError(`spec placeholder name ${JSON.stringify(k)} must be a word`);
-  // A placeholder-shaped token that is not exactly {{word}} ({{concord-metric}}, {{ m }}, {{m}) fails closed instead of
+  // A placeholder-shaped token that is not exactly {{word}} ({{concord-metric}}, {{ m }}, {{m}, {{ m }) fails closed instead of
   // shipping literally. Other brace text, such as a GitHub Actions ${{ !cancelled() }} expression in a code block, is content.
-  const bad = /\{\{\s*[\w.-]+\s*\}\}|\{\{[\w.-]+\}(?!\})/g;
+  const bad = /\{\{\s*[\w.-]+\s*\}\}?/g;
   for (const m of String(raw).matchAll(bad)) if (!/^\{\{\w+\}\}$/.test(m[0])) throw new SpecError(`spec has a malformed placeholder ${JSON.stringify(m[0])}`);
   const escaped = Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, JSON.stringify(String(v)).slice(1, -1)]));
   return JSON.parse(fillTemplate(raw, escaped));

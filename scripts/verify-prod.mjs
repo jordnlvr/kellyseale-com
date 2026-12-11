@@ -790,9 +790,13 @@ let lastDeckIndex;
     page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
     page.on('request', (r) => { if (/\.(mp4|vtt)(\?|$)/.test(r.url())) media.push(new URL(r.url()).pathname); });
     await page.goto(BASE + `work/concord2/?palette=champagne&theme=${theme}`, { waitUntil: 'networkidle' });
-    const before = media.length;
+    // Scroll the whole page (top to bottom and back) and then to the button, and count media requests only after all of
+    // that, immediately before Play, so lazy or scroll-triggered fetches cannot hide in the pre-Play window.
+    await page.evaluate(async () => { for (let y = 0; y <= document.documentElement.scrollHeight; y += innerHeight / 2) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 30)); } scrollTo(0, 0); });
     const btn = page.locator('[data-cs-play]');
     await btn.scrollIntoViewIfNeeded();
+    await page.waitForLoadState('networkidle');
+    const before = media.length;
     if (w <= 430) await btn.tap(); else await btn.click();
     await page.waitForSelector('.cs-demo-frame video', { timeout: 3000 }).catch(() => {});
     // Real playback, not just markup: media time must advance past 0.25s and the captions track must load its cues.

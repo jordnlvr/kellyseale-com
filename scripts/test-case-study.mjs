@@ -392,7 +392,7 @@ test('build writes /work/concord2/ and .md from the spec, both case studies in t
 });
 
 test('parseSpec rejects malformed placeholders instead of shipping them literally', () => {
-  for (const raw of ['{"a":"{{concord-metric}}"}', '{"a":"{{ m }}"}', '{"a":"{{m}"}', '{"a":"{{m}} and {{bad-name}}"}'])
+  for (const raw of ['{"a":"{{concord-metric}}"}', '{"a":"{{ m }}"}', '{"a":"{{m}"}', '{"a":"{{ m }"}', '{"a":"{{m }"}', '{"a":"{{ concordMetric }"}', '{"a":"{{m}} and {{bad-name}}"}'])
     assert.throws(() => parseSpec(raw, { m: 'v' }), /malformed placeholder/, raw);
   assert.throws(() => parseSpec('{"a":"x"}', { 'bad-name': 'v' }), /must be a word/);
   assert.equal(parseSpec('{"a":"if: ${{ !cancelled() }} {{m}}"}', { m: 'v' }).a, 'if: ${{ !cancelled() }} v', 'non-placeholder brace text is content');
