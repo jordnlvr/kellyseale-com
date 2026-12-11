@@ -51,6 +51,14 @@ export function assertSafeUrl(href, where = 'url') {
   return href;
 }
 
+/** Root-relative /assets/<file>.mp4 or .vtt only, and the file must be in the validated set of media the build writes to dist/. */
+export function assertSafeMedia(src, validMedia, ext, where = 'media') {
+  assertSafeUrl(src, where);
+  if (!new RegExp(`^/assets/[a-z0-9][a-z0-9._-]*\\.${ext}$`).test(src)) fail(where, `media ${JSON.stringify(src)} must be a /assets/<file>.${ext} path`);
+  if (!validMedia || !validMedia.has(src)) fail(where, `media ${JSON.stringify(src)} is not a validated dist/ asset`);
+  return src;
+}
+
 /** Root-relative /assets/... only, and the file must be in the validated set of assets the build writes to dist/. */
 export function assertSafeImage(src, validAssets, where = 'image') {
   assertSafeUrl(src, where);
@@ -116,13 +124,22 @@ function block(b, where, ctx) {
       });
       break;
     case 'callout': keys(b, where, ['type', 'title', 'runs']); text(b.title, `${where}.title`); runs(b.runs, `${where}.runs`); break;
+    case 'video':
+      // Click-to-play: only the poster loads with the page; the MP4 and captions are fetched on Play.
+      keys(b, where, ['type', 'label', 'caption', 'poster', 'posterW', 'posterH', 'posterAlt', 'src', 'captions', 'seconds']);
+      for (const k of ['label', 'caption', 'posterAlt']) text(b[k], `${where}.${k}`);
+      assertSafeImage(b.poster, ctx.validAssets, `${where}.poster`);
+      int(b.posterW, `${where}.posterW`); int(b.posterH, `${where}.posterH`); int(b.seconds, `${where}.seconds`);
+      assertSafeMedia(b.src, ctx.validMedia, 'mp4', `${where}.src`);
+      assertSafeMedia(b.captions, ctx.validMedia, 'vtt', `${where}.captions`);
+      break;
     default: fail(where, `unknown block type ${JSON.stringify(b.type)}`);
   }
 }
 
 const TOP = ['slug', 'anchor', 'eyebrow', 'title', 'description', 'datePublished', 'lead', 'badges', 'links', 'sections'];
 /** Throws on the first problem; returns the spec unchanged when it is valid. */
-export function validateSpec(spec, { validAssets } = {}) {
+export function validateSpec(spec, { validAssets, validMedia } = {}) {
   keys(spec, 'spec', TOP);
   if (typeof spec.slug !== 'string' || !SLUG.test(spec.slug)) fail('slug', 'must match /^[a-z0-9]+(?:-[a-z0-9]+)*$/');
   if (typeof spec.anchor !== 'string' || !SLUG.test(spec.anchor)) fail('anchor', 'must be a home-page section id slug');
@@ -142,7 +159,7 @@ export function validateSpec(spec, { validAssets } = {}) {
     if (ids.has(s.id)) fail(`${w}.id`, `duplicate section id "${s.id}"`);
     ids.add(s.id);
     text(s.title, `${w}.title`);
-    arr(s.blocks, `${w}.blocks`).forEach((b, j) => block(b, `${w}.blocks[${j}]`, { validAssets }));
+    arr(s.blocks, `${w}.blocks`).forEach((b, j) => block(b, `${w}.blocks[${j}]`, { validAssets, validMedia }));
   });
   return spec;
 }
@@ -161,6 +178,9 @@ export function runHtml(r) {
 }
 const runsHtml = (rs) => rs.map(runHtml).join('');
 const STATUS_LABEL = { fail: 'Fail', pass: 'Pass', compare: 'Fail, then pass' };
+const PLAY = '<svg class="cs-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+export const fmtDur = (n) => [Math.floor(n / 60) && plural(Math.floor(n / 60), 'minute'), n % 60 && plural(n % 60, 'second')].filter(Boolean).join(' ');
 const ARROW = '<svg class="cs-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 function blockHtml(b, sid, n) {
@@ -185,6 +205,11 @@ function blockHtml(b, sid, n) {
         `<div class="cs-ev-card"><div class="cs-ev-h"><p class="cs-ev-t">${esc(c.title)}</p><span class="cs-status is-${c.status}">${STATUS_LABEL[c.status]}</span><span class="cs-badge">${esc(c.badge)}</span></div>` +
         `<div class="cs-ev-frame"><img src="${esc(c.imgSrc)}" width="${c.imgW}" height="${c.imgH}" alt="${esc(c.imgAlt)}" loading="eager" decoding="async"></div>` +
         `<p class="cs-ev-sum">${esc(c.summary)}</p><dl class="cs-facts">${c.facts.map((f) => `<div><dt>${esc(f.k)}</dt><dd>${esc(f.v)}</dd></div>`).join('')}</dl></div>`).join('')}` +
+        `<figcaption id="${id}-cap">${esc(b.caption)}</figcaption></figure>`;
+    case 'video':
+      return `<figure class="cs-demo" data-cs-demo aria-labelledby="${id}-cap"><div class="cs-demo-stage"><div class="cs-demo-frame">` +
+        `<img src="${esc(b.poster)}" width="${b.posterW}" height="${b.posterH}" alt="${esc(b.posterAlt)}" loading="eager" decoding="async"></div>` +
+        `<button type="button" class="cs-demo-play" data-cs-play data-src="${esc(b.src)}" data-captions="${esc(b.captions)}" data-label="${esc(b.label)}">${PLAY}<span>Play the ${esc(b.label)}</span><span class="sr-only">, ${fmtDur(b.seconds)}, with audio and English captions</span></button></div>` +
         `<figcaption id="${id}-cap">${esc(b.caption)}</figcaption></figure>`;
     case 'callout': return `<div class="cs-callout" role="note" aria-labelledby="${id}-t"><p class="cs-callout-t" id="${id}-t">${esc(b.title)}</p><p>${runsHtml(b.runs)}</p></div>`;
     default: throw new SpecError(`unknown block type ${b.type}`);
@@ -263,6 +288,8 @@ function blockMd(b) {
     case 'evidence':
       return b.cards.map((c) => `![${mdText(c.imgAlt)}](${mdHref(c.imgSrc)})\n\n**${mdText(c.title)}** (${mdText(c.badge)}, ${STATUS_MD[c.status]})\n\n${mdLineStart(mdText(c.summary))}\n\n` +
         c.facts.map((f) => `- **${mdText(f.k)}**: ${mdText(f.v)}`).join('\n')).join('\n\n') + `\n\n*${mdText(b.caption)}*`;
+    case 'video':
+      return `![${mdText(b.posterAlt)}](${mdHref(b.poster)})\n\n[${mdText(`Watch the ${b.label} (${fmtDur(b.seconds)}, MP4)`)}](${mdHref(b.src)}) · [English captions (WebVTT)](${mdHref(b.captions)})\n\n*${mdText(b.caption)}*`;
     case 'callout': return `> **${mdText(b.title)}**\n>\n> ${b.runs.map(runMd).join('')}`;
     default: throw new SpecError(`unknown block type ${b.type}`);
   }
@@ -297,14 +324,27 @@ export function textsOf(spec) {
       else if (b.type === 'architecture') { outArr.push(b.caption, ...b.connectors); for (const c of b.columns) { outArr.push(c.title); for (const it of c.items) outArr.push(it.name, it.detail); } }
       else if (b.type === 'evidence') { outArr.push(b.caption); for (const c of b.cards) { outArr.push(c.title, c.badge, c.summary, c.imgAlt); for (const f of c.facts) outArr.push(f.k, f.v); } }
       else if (b.type === 'callout') { outArr.push(b.title); runsT(b.runs); }
+      else if (b.type === 'video') outArr.push(b.label, b.caption, b.posterAlt);
     }
   }
   return outArr;
 }
 
+/** Parses a spec file after filling {{name}} placeholders with build-time facts (JSON-escaped, one pass, never
+ *  rescanned). An unknown or unused placeholder throws, so a fact cannot silently drop off the page. */
+export function parseSpec(raw, vars = {}) {
+  for (const k of Object.keys(vars)) if (!/^\w+$/.test(k)) throw new SpecError(`spec placeholder name ${JSON.stringify(k)} must be a word`);
+  // A placeholder-shaped token that is not exactly {{word}} ({{concord-metric}}, {{ m }}, {{m}, {{ m }) fails closed instead of
+  // shipping literally. Other brace text, such as a GitHub Actions ${{ !cancelled() }} expression in a code block, is content.
+  const bad = /\{\{\s*[\w.-]+\s*\}\}?/g;
+  for (const m of String(raw).matchAll(bad)) if (!/^\{\{\w+\}\}$/.test(m[0])) throw new SpecError(`spec has a malformed placeholder ${JSON.stringify(m[0])}`);
+  const escaped = Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, JSON.stringify(String(v)).slice(1, -1)]));
+  return JSON.parse(fillTemplate(raw, escaped));
+}
+
 /** Validate, then render both outputs from the same object. */
-export function renderCaseStudy(spec, { template, siteUrl, author, validAssets }) {
-  validateSpec(spec, { validAssets });
+export function renderCaseStudy(spec, { template, siteUrl, author, validAssets, validMedia }) {
+  validateSpec(spec, { validAssets, validMedia });
   const html = renderHtml(spec, { template, siteUrl, author });
   const md = renderMarkdown(spec, { siteUrl });
   const words = textsOf(spec).join(' ').split(/\s+/).filter(Boolean).length;

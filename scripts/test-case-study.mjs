@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  assertSafeImage, assertSafeUrl, esc, mdCode, renderCaseStudy, renderHtml, renderMarkdown, textsOf, validateSpec,
+  assertSafeImage, assertSafeUrl, esc, mdCode, parseSpec, renderCaseStudy, renderHtml, renderMarkdown, textsOf, validateSpec,
 } from './lib/case-study.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -320,4 +320,94 @@ test('the Policy & Confidentiality Gate scans the shipped .md too', () => {
   const r = build(dir);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /policy hits in work\/merge-gates\.md/);
+});
+
+// ---------- Concord2 case study: click-to-play video block + build-time metric placeholder ----------
+const C2_PATH = path.join(REPO, 'src', 'work', 'concord2.json');
+const C2_METRIC = 'Mendix reported more than 6,500 Marketplace downloads as of December 2026.';
+const C2_ASSETS = new Set([...ASSETS, '/assets/console-concord2-poster.jpg']);
+const C2_MEDIA = new Set(['/assets/concord2-tour.mp4', '/assets/concord2-tour.vtt']);
+const c2 = () => parseSpec(readFileSync(C2_PATH, 'utf8'), { concordMetric: C2_METRIC });
+const VIDEO = { type: 'video', label: '2-minute walkthrough', caption: 'Cap', poster: '/assets/console-concord2-poster.jpg', posterW: 960, posterH: 540, posterAlt: 'Poster alt text', src: '/assets/concord2-tour.mp4', captions: '/assets/concord2-tour.vtt', seconds: 131 };
+
+test('the shipped concord2 spec validates, covers problem to result in order, and fills the metric from the build fact', () => {
+  const s = validateSpec(c2(), { validAssets: C2_ASSETS, validMedia: C2_MEDIA });
+  assert.equal(s.slug, 'concord2');
+  assert.equal(s.anchor, 'concord2');
+  assert.deepEqual(s.sections.map((x) => x.id), ['problem', 'constraints-and-role', 'architecture', 'before-after', 'safety', 'failure-modes', 'result']);
+  const types = s.sections.flatMap((x) => x.blocks.map((b) => b.type));
+  for (const t of ['p', 'list', 'architecture', 'video', 'callout']) assert.ok(types.includes(t), `spec uses block type ${t}`);
+  const all = textsOf(s).join('\n');
+  assert.equal((all.match(/6,500/g) || []).length, 2, 'the metric sentence appears in the lead and the result only');
+  assert.match(all, /Ricardo Perdigao/);
+  assert.doesNotMatch(readFileSync(C2_PATH, 'utf8'), /6,500/, 'the figure is never typed into the spec');
+});
+
+test('parseSpec fills placeholders JSON-escaped, and an unknown or unused placeholder fails closed', () => {
+  assert.equal(parseSpec('{"a":"x {{m}} y"}', { m: 'say "hi" \\ ok' }).a, 'x say "hi" \\ ok y');
+  assert.throws(() => parseSpec('{"a":"{{nope}}"}', {}), /placeholder \{\{nope\}\} has no value/);
+  assert.throws(() => parseSpec('{"a":"x"}', { m: 'unused' }), /never uses m/);
+  assert.throws(() => parseSpec(readFileSync(C2_PATH, 'utf8'), {}), /concordMetric/);
+});
+
+test('video block fails closed: unknown keys, unsafe or unlisted poster, media outside the validated set, wrong extension, bad duration', () => {
+  const v = (over) => validateSpec(withBlock({ ...VIDEO, ...over }), { validAssets: C2_ASSETS, validMedia: C2_MEDIA });
+  assert.doesNotThrow(() => v({}));
+  assert.throws(() => v({ autoplay: true }), /unknown key "autoplay"/);
+  assert.throws(() => v({ poster: '/assets/proof-missing.jpg' }), /not a validated dist\/ asset/);
+  assert.throws(() => v({ src: '/assets/other.mp4' }), /media "\/assets\/other\.mp4" is not a validated dist\/ asset/);
+  assert.throws(() => v({ src: 'https://cdn.example.com/x.mp4' }), /must be a \/assets\/<file>\.mp4 path/);
+  assert.throws(() => v({ src: '/assets/concord2-tour.vtt' }), /must be a \/assets\/<file>\.mp4 path/);
+  assert.throws(() => v({ captions: '/assets/concord2-tour.mp4' }), /must be a \/assets\/<file>\.vtt path/);
+  assert.throws(() => v({ seconds: 0 }), /seconds: must be a positive integer/);
+  assert.throws(() => v({ label: '' }), /label: must be a non-empty string/);
+  assert.throws(() => validateSpec(withBlock(VIDEO), { validAssets: C2_ASSETS }), /not a validated dist\/ asset/, 'no media set means no video');
+});
+
+test('video renders click-to-play: eager poster, MP4/VTT only as button data, Markdown gets poster + links, zero raw HTML', () => {
+  const s = withBlock(VIDEO);
+  const html = renderHtml(validateSpec(s, { validAssets: C2_ASSETS, validMedia: C2_MEDIA }), OPTS);
+  assert.match(html, /<figure class="cs-demo" data-cs-demo aria-labelledby="one-1-cap"><div class="cs-demo-stage"><div class="cs-demo-frame"><img src="\/assets\/console-concord2-poster\.jpg" width="960" height="540" alt="Poster alt text" loading="eager" decoding="async"><\/div><button type="button" class="cs-demo-play" data-cs-play data-src="\/assets\/concord2-tour\.mp4" data-captions="\/assets\/concord2-tour\.vtt" data-label="2-minute walkthrough">/);
+  assert.match(html, /<span class="sr-only">, 2 minutes 11 seconds, with audio and English captions<\/span>/);
+  const body = html.replace(/<script>[\s\S]*?<\/script>/g, '');
+  assert.doesNotMatch(body, /<(video|source|track|audio)\b/i, 'no media element before the click');
+  assert.doesNotMatch(body, /\s(src|href|poster)="[^"]*\.(mp4|vtt)"/i, 'nothing fetchable points at the video before the click');
+  const md = renderMarkdown(s, { siteUrl: 'https://kellyseale.com/' });
+  assert.match(md, /!\[Poster alt text\]\(\/assets\/console-concord2-poster\.jpg\)\n\n\[Watch the 2-minute walkthrough \(2 minutes 11 seconds, MP4\)\]\(\/assets\/concord2-tour\.mp4\) · \[English captions \(WebVTT\)\]\(\/assets\/concord2-tour\.vtt\)\n\n\*Cap\*/);
+  assert.doesNotMatch(md, HTML_TAG);
+});
+
+test('build writes /work/concord2/ and .md from the spec, both case studies in the sitemap, and the home Concord2 card links to it', () => {
+  const dir = siteCopy('c2');
+  const r = build(dir);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const dist = (...p) => readFileSync(path.join(dir, 'dist', ...p), 'utf8');
+  const profile = JSON.parse(readFileSync(path.join(dir, 'data', 'profile.public.json'), 'utf8'));
+  const expected = renderCaseStudy(parseSpec(readFileSync(C2_PATH, 'utf8'), { concordMetric: profile.employerProduct.metric }), { ...OPTS, validAssets: C2_ASSETS, validMedia: C2_MEDIA, siteUrl: profile.site.url, author: profile.person.name });
+  assert.equal(dist('work', 'concord2', 'index.html'), expected.html);
+  assert.equal(dist('work', 'concord2.md'), expected.md);
+  for (const slug of ['merge-gates', 'concord2']) assert.match(dist('sitemap.xml'), new RegExp(`<url><loc>${profile.site.url.replace(/\./g, '\\.')}work/${slug}/</loc></url>`));
+  assert.equal((dist('index.html').match(/<a class="btn-line" href="\/work\/concord2\/">Case study<\/a>/g) || []).length, 1);
+  assert.match(r.stdout, /case study PASS · \/work\/concord2\//);
+});
+
+test('parseSpec rejects malformed placeholders instead of shipping them literally', () => {
+  for (const raw of ['{"a":"{{concord-metric}}"}', '{"a":"{{ m }}"}', '{"a":"{{m}"}', '{"a":"{{ m }"}', '{"a":"{{m }"}', '{"a":"{{ concordMetric }"}', '{"a":"{{m}} and {{bad-name}}"}'])
+    assert.throws(() => parseSpec(raw, { m: 'v' }), /malformed placeholder/, raw);
+  assert.throws(() => parseSpec('{"a":"x"}', { 'bad-name': 'v' }), /must be a word/);
+  assert.equal(parseSpec('{"a":"if: ${{ !cancelled() }} {{m}}"}', { m: 'v' }).a, 'if: ${{ !cancelled() }} v', 'non-placeholder brace text is content');
+});
+
+test('build stops before touching dist/ when the Concord2 case study would exceed its figure cap', () => {
+  const dir = siteCopy('c2-cap');
+  const p = path.join(dir, 'src', 'work', 'concord2.json');
+  const s = JSON.parse(readFileSync(p, 'utf8'));
+  s.sections.find((x) => x.id === 'result').blocks.push({ type: 'p', runs: ['Again: {{concordMetric}}'] });
+  writeFileSync(p, JSON.stringify(s, null, 2));
+  plantDist(dir);
+  const r = build(dir);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /appears 3 times in work\/concord2\/index\.html; allowed 1 to 2/);
+  assert.match(r.stderr, /stopped before writing anything/);
+  assert.ok(distKept(dir), 'the previous dist/ must survive an over-cap case study');
 });

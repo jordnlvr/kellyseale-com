@@ -9,6 +9,11 @@
     { "name": "work-merge-gates-ember", "path": "/work/merge-gates/?palette=ember" },
     { "name": "work-merge-gates-safety", "path": "/work/merge-gates/?palette=safety" },
     { "name": "work-merge-gates-lime", "path": "/work/merge-gates/?palette=lime" },
-    { "name": "work-merge-gates-mint", "path": "/work/merge-gates/?palette=mint" }
+    { "name": "work-merge-gates-mint", "path": "/work/merge-gates/?palette=mint" },
+    { "name": "work-concord2-champagne", "path": "/work/concord2/?palette=champagne" },
+    { "name": "work-concord2-ember", "path": "/work/concord2/?palette=ember" },
+    { "name": "work-concord2-safety", "path": "/work/concord2/?palette=safety" },
+    { "name": "work-concord2-lime", "path": "/work/concord2/?palette=lime" },
+    { "name": "work-concord2-mint", "path": "/work/concord2/?palette=mint" }
   ]
 }
