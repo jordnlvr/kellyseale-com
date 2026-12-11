@@ -1,0 +1,138 @@
+{
+  "slug": "concord2",
+  "anchor": "concord2",
+  "eyebrow": "Case study · Mendix (Siemens) · Co-built with Ricardo Perdigao",
+  "title": "Concord2 Terminal: live AI coding agents inside Mendix Studio Pro",
+  "description": "Concord2 Terminal puts a real terminal inside Mendix Studio Pro, so the AI coding agent a builder already trusts can work on the live Mendix project through Studio Pro instead of in a separate chat tab. Co-built with Ricardo Perdigao and published on the Mendix Marketplace.",
+  "datePublished": "2026-12-10",
+  "lead": [
+    ["Concord2 Terminal puts a real terminal inside Mendix Studio Pro, so the AI coding agent a builder already trusts can work directly on the live Mendix project instead of in a separate chat tab. I co-built it with Ricardo Perdigao in the AIDA CoE team at Mendix (Siemens), and it ships as a public extension on the Mendix Marketplace (component 201111)."],
+    ["{{concordMetric}} Below: the problem it solves, how it is built, the safety boundaries, and a voiced walkthrough."]
+  ],
+  "badges": ["Mendix Marketplace · component 201111", "Concord v8.1", "6 CLI engines + 4 desktop apps", "29 Mendix skills", "Employer work · Mendix (Siemens)"],
+  "links": [
+    { "label": "Concord2 on the Mendix Marketplace", "href": "https://marketplace.mendix.com/link/component/201111" }
+  ],
+  "sections": [
+    {
+      "id": "problem",
+      "title": "The problem",
+      "blocks": [
+        { "type": "p", "runs": ["AI coding agents are strong at reading and writing code, but a Mendix app is not a folder of text files. It is a model that lives inside Studio Pro: domain model, pages, logic and security, all edited through the IDE. An agent in a separate chat tab cannot see that model, so the builder becomes the go-between, describing the app in one window and pasting answers back into another."] },
+        { "type": "p", "runs": ["That gap showed up in the same places again and again:"] },
+        { "type": "list", "ordered": false, "items": [
+          ["The agent was blind to the live project, so its advice was generic rather than about the app on screen."],
+          ["Every change crossed a copy-paste boundary, which is slow and easy to get wrong."],
+          ["First results looked like rough prototypes rather than something a business user could try."],
+          ["A feature that needed Marketplace modules meant working out the dependency chain and installing it by hand, one module at a time."],
+          ["When Studio Pro reloaded, the session with the agent was gone."]
+        ] }
+      ]
+    },
+    {
+      "id": "constraints-and-role",
+      "title": "Constraints and co-building role",
+      "blocks": [
+        { "type": "p", "runs": [{ "strong": "Studio Pro had to stay the source of truth." }, " An agent that edits model files behind the IDE's back can leave a project the IDE no longer trusts, so every change had to go through Studio Pro itself."] },
+        { "type": "p", "runs": [{ "strong": "No lock-in to one vendor." }, " Builders choose their own assistants: six CLI engines run in the command deck inside Studio Pro, and four supported desktop apps (Claude Desktop, Codex Desktop, Cortex Desktop and Antigravity Desktop) work on the same open project from outside it."] },
+        { "type": "p", "runs": [{ "strong": "The builder stays in charge." }, " Changes appear in Studio Pro in real time and are reviewed there before anything is committed."] },
+        { "type": "callout", "title": "My role", "runs": ["Concord2 is Mendix employer work that I co-built with Ricardo Perdigao in the AIDA CoE team. My part, alongside Ricardo, covered co-architecting and building the bridge from the terminal to Studio Pro, the optional Studio Pro MCP integration, the craft behind the built-in Mendix skills, the best-practice quality loop, and the reliability work that keeps a session steady while a builder works."] }
+      ]
+    },
+    {
+      "id": "architecture",
+      "title": "Architecture",
+      "blocks": [
+        { "type": "p", "runs": ["Concord2 sits between the builder's assistant and Studio Pro, and changes land in the live project through Studio Pro actions. Studio Pro 11.10 and later also ship a built-in Model Context Protocol (MCP) server that builders can enable alongside Concord2. It is optional, not the only path."] },
+        {
+          "type": "architecture",
+          "caption": "Concord2 supplies the terminal, the Mendix skills and the quality loop, and Studio Pro owns the model. Changes land through Studio Pro actions and, when enabled, the optional built-in MCP server, never by editing model files.",
+          "columns": [
+            { "title": "AI coding agents", "items": [
+              { "name": "Inside Studio Pro", "detail": "Six CLI engines in the embedded command deck, including Antigravity, Claude Code, Codex and GitHub Copilot CLI" },
+              { "name": "Outside Studio Pro", "detail": "Four supported desktop apps (Claude Desktop, Codex Desktop, Cortex Desktop and Antigravity Desktop) on the same open project" }
+            ] },
+            { "title": "Concord2 Terminal", "items": [
+              { "name": "Embedded terminal", "detail": "Real terminal and six-engine command deck inside Studio Pro" },
+              { "name": "29 Mendix skills", "detail": "Proven recipes behind each request" },
+              { "name": "Ordered module setup", "detail": "Guides the assistant to install and configure Marketplace dependencies in order and clear common setup blockers" },
+              { "name": "Best-practice scorer", "detail": "Six areas: score, fix the chosen findings, re-score" },
+              { "name": "Session tracker", "detail": "Follows the open app and resumes after a reload" }
+            ] },
+            { "title": "Live Mendix Studio Pro", "items": [
+              { "name": "Studio Pro actions", "detail": "Native IDE actions and live project context" },
+              { "name": "Optional built-in MCP server", "detail": "Available in Studio Pro 11.10 and later when enabled alongside Concord2" },
+              { "name": "Open Mendix model", "detail": "Domain models, pages, logic and security, reviewed in Studio Pro before commit" }
+            ] }
+          ],
+          "connectors": ["Terminal + desktop", "Studio Pro + optional MCP"]
+        },
+        { "type": "p", "runs": ["Keeping those three roles separate means swapping assistants does not change how Studio Pro validates or stores the app."] }
+      ]
+    },
+    {
+      "id": "before-after",
+      "title": "Before and after workflow",
+      "blocks": [
+        { "type": "p", "runs": [{ "strong": "Before," }, " a builder described the app to a chat assistant, copied generated output back by hand, rebuilt pages to match, installed Marketplace modules one at a time, and started over whenever Studio Pro reloaded."] },
+        { "type": "p", "runs": [{ "strong": "After," }, " the builder opens the command deck inside Studio Pro, picks an assistant, and makes one plain request, such as a purchase approval. The assistant works on the open project through Studio Pro and returns a complete feature: data model, pages, logic and security, shaped the way an experienced Mendix developer builds it. The voiced walkthrough below shows that flow end to end."] },
+        {
+          "type": "video",
+          "label": "2-minute walkthrough",
+          "caption": "The voiced Concord2 Terminal walkthrough, 2 minutes 11 seconds, with English captions. The video loads only when you press play.",
+          "poster": "/assets/console-concord2-poster.jpg",
+          "posterW": 960,
+          "posterH": 540,
+          "posterAlt": "Walkthrough title frame: One request, a whole feature, listing data model, pages, logic and security beside the assistant's progress in the Studio Pro terminal",
+          "src": "/assets/concord2-tour.mp4",
+          "captions": "/assets/concord2-tour.vtt",
+          "seconds": 131
+        },
+        { "type": "p", "runs": ["The walkthrough covers:"] },
+        { "type": "list", "ordered": false, "items": [
+          ["One request becoming a full feature, styled with the Executive Quick Start look in light and dark mode."],
+          ["A generated domain model that arrives organized, with notes on every entity and attribute."],
+          ["Marketplace modules for generative AI installed in dependency order, from encryption up to the AI connector."]
+        ] }
+      ]
+    },
+    {
+      "id": "safety",
+      "title": "Safety and reliability boundaries",
+      "blocks": [
+        { "type": "list", "ordered": false, "items": [
+          [{ "strong": "Studio Pro stays the source of truth." }, " Changes land inside the live Studio Pro project through Studio Pro actions and, when enabled, Studio Pro's optional built-in MCP server. Concord2 never bypasses the IDE to rewrite model files."],
+          [{ "strong": "The builder chooses the fixes." }, " Concord2 scores the builder's own work across six areas of best practice, the assistant fixes only the findings the builder selects, and the app is re-scored without leaving Studio Pro."],
+          [{ "strong": "Review before commit." }, " Every change stays visible in Studio Pro for real-time human review, and the developer checks it there before committing to version control."]
+        ] },
+        { "type": "callout", "title": "Reach is not verification", "runs": ["Wiring an agent into a live IDE removes the copy-paste boundary, not the need to check the work. Scoring and re-scoring inside Studio Pro before an app goes anywhere is what closes that loop."] }
+      ]
+    },
+    {
+      "id": "failure-modes",
+      "title": "Hard failure modes solved in v8.1",
+      "blocks": [
+        { "type": "p", "runs": [{ "strong": "Generic code habits breaking Mendix models and Marketplace chains." }, " A general-purpose coding agent does not naturally follow Mendix conventions or multi-module dependency chains, such as encryption needing to be in place before an AI connector. Left alone, it leaves undocumented entities and setup blockers behind. The Concord v8.1 skills and assistant workflow shown in the walkthrough answer this with four pieces that work together:"] },
+        { "type": "list", "ordered": true, "items": [
+          [{ "strong": "29 built-in Mendix skills:" }, " proven recipes behind each request, so results follow Mendix practice."],
+          [{ "strong": "Ordered module setup:" }, " the skills guide the assistant to work out the full Marketplace module set, install and configure it in dependency order, and clear common setup blockers."],
+          [{ "strong": "Documented domain models:" }, " notes on every entity and attribute the assistant builds."],
+          [{ "strong": "The six-area loop:" }, " score, fix and re-score, run inside Studio Pro."]
+        ] },
+        { "type": "p", "runs": [{ "strong": "Lost context across Studio Pro reloads and app switches." }, " IDE reloads routinely cut external agent sessions. Concord2 follows whichever app is open and picks the conversation back up when Studio Pro reloads, so a builder does not have to explain the work twice."] }
+      ]
+    },
+    {
+      "id": "result",
+      "title": "Result",
+      "blocks": [
+        { "type": "p", "runs": ["Concord2 Terminal is a public Mendix Marketplace extension. {{concordMetric}} The v8.0 command deck and the v8.1 skills, Executive Quick Start look, best-practice loop, ordered module setup and reload continuity are shown in the voiced Concord v8.0 and v8.1 walkthrough above."] },
+        { "type": "list", "ordered": false, "items": [
+          [{ "link": { "label": "Concord2 Terminal on the Mendix Marketplace (component 201111)", "href": "https://marketplace.mendix.com/link/component/201111" } }],
+          ["This page as plain Markdown: ", { "link": { "label": "/work/concord2.md", "href": "/work/concord2.md" } }, "."]
+        ] },
+        { "type": "p", "runs": [{ "em": "Provenance: Concord2 is Mendix (Siemens) employer work, co-built with Ricardo Perdigao in the AIDA CoE team. It is separate from my personal open-source tools, which live in their own public repositories." }] }
+      ]
+    }
+  ]
+}

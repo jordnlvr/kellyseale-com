@@ -14,7 +14,7 @@ import { readFileSync, existsSync, mkdirSync, writeFileSync, statSync } from 'no
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from './lib/playwright.mjs';
-import { renderMarkdown, validateSpec } from './lib/case-study.mjs';
+import { parseSpec, renderMarkdown, validateSpec } from './lib/case-study.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -729,6 +729,103 @@ let lastDeckIndex;
   }
 }
 
+// ---------- 4c. case study /work/concord2/ (click-to-play walkthrough, build-time metric) ----------
+// Same 70-view sweep as 4b (status, palette/theme, errors, overflow, contrast, clipped text, tap targets, fonts, CLS),
+// plus: 7 sections + 7 contents links, the poster decoded, zero MP4/VTT requests before Play, the metric sentence from
+// profile.public.json in the lead and the result. Then Play swaps in a <video> with the MP4 source and an English
+// captions track, removes the button, and focuses the video. The .md is byte-identical to dist/ and to a fresh render,
+// and the home Concord2 card links to the case study.
+{
+  const C2 = out.concord2 = { views: 0, maxOverflow: 0, minContrast: 99, maxCls: 0, interactions: {} };
+  const ep = JSON.parse(readFileSync(path.join(ROOT, 'data', 'profile.public.json'), 'utf8')).employerProduct;
+  const c2Spec = validateSpec(parseSpec(readFileSync(path.join(ROOT, 'src', 'work', 'concord2.json'), 'utf8'), { concordMetric: ep.metric }),
+    { validAssets: new Set(['/assets/console-concord2-poster.jpg']), validMedia: new Set(['/assets/concord2-tour.mp4', '/assets/concord2-tour.vtt']) });
+  const wantFaces = ['Newsreader 600 normal', 'Public Sans 400 normal', 'Public Sans 600 normal'];
+  for (const [w, h] of WIDTHS) for (const theme of ['dark', 'light']) for (const pal of PALS) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w <= 430, hasTouch: w <= 430, reducedMotion: 'reduce' });
+    const page = await ctx.newPage(); const errs = []; const media = []; const minTap = w <= 768 ? 44 : 24;
+    page.on('console', (m) => m.type() === 'error' && errs.push(m.text())); page.on('pageerror', (e) => errs.push(e.message));
+    page.on('request', (r) => { const u = r.url(); if (/\.(mp4|vtt)(\?|$)/.test(u)) media.push(u); if (!u.startsWith(BASE) && !u.startsWith('data:')) thirdParty.add(u); });
+    await page.addInitScript(() => { window.__cls = 0; window.__clsSrc = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) { window.__cls += e.value; window.__clsSrc.push(...e.sources.map((x) => `${x.node ? (x.node.className || x.node.nodeName) : '?'} y${Math.round(x.previousRect.y)}->${Math.round(x.currentRect.y)} @${Math.round(e.startTime)}ms`)); } }).observe({ type: 'layout-shift', buffered: true }); });
+    const r = await page.goto(BASE + `work/concord2/?palette=${pal}&theme=${theme}`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => document.fonts.ready);
+    const a = await page.evaluate(AUDIT, minTap);
+    const k = await page.evaluate(async (minTap) => {
+      const imgs = [...document.querySelectorAll('.cs-demo img')];
+      await Promise.all(imgs.map((i) => i.decode().catch(() => {})));
+      const vis = (el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+      const ctrls = [...document.querySelectorAll('a[href], button')].filter((el) => vis(el) && !el.closest('.skip, .cs-text p, .cs-text li, .cs-foot p, figcaption'));
+      const small = ctrls.filter((el) => { const b = el.getBoundingClientRect(); return b.height < minTap - 0.5 || b.width < minTap - 0.5; }).map((el) => el.textContent.trim().slice(0, 30));
+      const over = [...document.querySelectorAll('body *')].filter((el) => { const b = el.getBoundingClientRect(); return b.width && (b.right > innerWidth + 0.5 || b.left < -0.5) && !el.closest('.sr-only, .skip'); }).map((el) => el.className || el.tagName).slice(0, 4);
+      const play = document.querySelector('[data-cs-play]');
+      return { over: document.documentElement.scrollWidth - innerWidth, outside: over, sections: document.querySelectorAll('.cs-text section').length, toc: document.querySelectorAll('.cs-toc a').length,
+        tocMin: Math.min(...[...document.querySelectorAll('.cs-toc a')].map((e) => e.getBoundingClientRect().height)), small,
+        imgs: imgs.map((i) => ({ src: i.getAttribute('src'), w: i.naturalWidth })), play: play ? Math.round(play.getBoundingClientRect().height) : 0, videos: document.querySelectorAll('video').length,
+        metric: (document.body.innerText.match(/more than [\d,]+ Marketplace downloads as of [A-Z][a-z]+ \d{4}/g) || []).length,
+        md: document.querySelector('link[rel=alternate][type="text/markdown"]')?.getAttribute('href'), home: document.querySelector('.cs-home')?.getAttribute('href'),
+        cls: +window.__cls.toFixed(4), clsSrc: window.__clsSrc.slice(0, 4),
+        faces: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family.replace(/"/g, '')} ${f.weight} ${f.style}`),
+        palette: document.documentElement.dataset.palette, theme: document.documentElement.dataset.theme };
+    }, minTap);
+    const bad = [];
+    if (r.status() !== 200 || errs.length) bad.push(`status ${r.status()} errors ${JSON.stringify(errs)}`);
+    if (k.over > 0 || a.overflow > 0 || k.outside.length) bad.push(`overflow ${Math.max(k.over, a.overflow)}px ${JSON.stringify(k.outside)}`);
+    if (a.fails.length) bad.push(`contrast ${JSON.stringify(a.fails.slice(0, 4))}`);
+    if (a.tiny.length) bad.push(`tiny or thin text ${JSON.stringify(a.tiny.slice(0, 4))}`);
+    if (a.clipped.length) bad.push(`clipped text ${JSON.stringify(a.clipped.slice(0, 4))}`);
+    if (k.small.length || k.tocMin < minTap - 0.5 || k.play < minTap - 0.5) bad.push(`tap targets under ${minTap}px ${JSON.stringify({ small: k.small, tocMin: k.tocMin, play: k.play })}`);
+    if (!wantFaces.every((f) => k.faces.includes(f))) bad.push(`self-hosted fonts not loaded: ${JSON.stringify(k.faces)}`);
+    if (k.palette !== pal || k.theme !== theme) bad.push(`palette/theme not applied: wanted ${pal}/${theme}, got ${k.palette}/${k.theme}`);
+    if (k.cls > 0) bad.push(`layout shift ${k.cls} ${JSON.stringify(k.clsSrc)}`);
+    if (media.length || k.videos) bad.push(`video or captions loaded before Play: ${JSON.stringify(media)}`);
+    if (k.sections !== 7 || k.toc !== 7 || k.imgs.length !== 1 || !k.imgs.every((i) => i.w > 0) || k.metric !== 2 || k.md !== '/work/concord2.md' || k.home !== '/#concord2') bad.push(JSON.stringify({ ...k, faces: undefined }));
+    if (bad.length) issues.push(`case study /work/concord2/ at ${w}x${h} ${theme} ${pal}: ${bad.join('; ')}`);
+    C2.views++; C2.maxOverflow = Math.max(C2.maxOverflow, k.over); C2.minContrast = Math.min(C2.minContrast, a.min); C2.maxCls = Math.max(C2.maxCls, k.cls);
+    await ctx.close();
+  }
+  for (const [w, h, theme] of [[1440, 900, 'dark'], [390, 844, 'light']]) {
+    const where = `concord2 interactions ${w}x${h} ${theme}`;
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w <= 430, hasTouch: w <= 430 });
+    const page = await ctx.newPage(); const errs = []; const media = [];
+    page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+    page.on('request', (r) => { if (/\.(mp4|vtt)(\?|$)/.test(r.url())) media.push(new URL(r.url()).pathname); });
+    await page.goto(BASE + `work/concord2/?palette=champagne&theme=${theme}`, { waitUntil: 'networkidle' });
+    const before = media.length;
+    const btn = page.locator('[data-cs-play]');
+    await btn.scrollIntoViewIfNeeded();
+    if (w <= 430) await btn.tap(); else await btn.click();
+    await page.waitForSelector('.cs-demo-frame video', { timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    const v = await page.evaluate(() => {
+      const vid = document.querySelector('.cs-demo-frame video');
+      return vid ? { source: vid.querySelector('source')?.getAttribute('src'), track: vid.querySelector('track')?.getAttribute('src'), kind: vid.querySelector('track')?.kind, srclang: vid.querySelector('track')?.srclang,
+        controls: vid.controls, focused: document.activeElement === vid, label: vid.getAttribute('aria-label'), button: !!document.querySelector('[data-cs-play]') } : null;
+    });
+    await page.evaluate(() => document.querySelector('.cs-demo-frame video')?.pause());
+    if (before || !v || v.source !== '/assets/concord2-tour.mp4' || v.track !== '/assets/concord2-tour.vtt' || v.kind !== 'captions' || v.srclang !== 'en' || !v.controls || !v.focused || v.button || !/walkthrough, with audio and English captions$/.test(v.label || '') || !media.includes('/assets/concord2-tour.mp4'))
+      issues.push(`${where}: click-to-play failed ${JSON.stringify({ before, v, media })}`);
+    if (errs.filter((e) => !/play\(\)|NotAllowedError|AbortError/.test(e)).length) issues.push(`${where}: errors ${JSON.stringify(errs)}`);
+    C2.interactions[`${w}-${theme}`] = { requestsBeforePlay: before, afterPlay: [...new Set(media)], video: v };
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext(); const page = await ctx.newPage();
+    const res = await page.request.get(BASE + 'work/concord2.md');
+    const body = await res.text(), type = res.headers()['content-type'];
+    const built = readFileSync(path.join(DIST, 'work', 'concord2.md'), 'utf8');
+    const site = JSON.parse(readFileSync(path.join(ROOT, 'data', 'profile.public.json'), 'utf8')).site;
+    const fresh = renderMarkdown(c2Spec, { siteUrl: site.url });
+    const tags = (body.match(/(?<!\\)<\/?[a-z][^>]*>/gi) || []).length;
+    if (res.status() !== 200 || type !== 'text/markdown; charset=utf-8' || tags || body !== built || body !== fresh || /\r|\u2014/.test(body)) issues.push(`work/concord2.md wrong: ${JSON.stringify({ status: res.status(), type, tags, matchesBuilt: body === built, matchesSpec: body === fresh })}`);
+    C2.md = { status: res.status(), type, tags, matchesBuilt: body === built, matchesSpec: body === fresh, bytes: Buffer.byteLength(body) };
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    C2.homeLink = await page.evaluate(() => document.querySelector('#concord2 .concord-acts a[href="/work/concord2/"]')?.textContent.trim() || null);
+    if (C2.homeLink !== 'Case study') issues.push(`home Concord2 card should link to /work/concord2/: ${JSON.stringify(C2.homeLink)}`);
+    await ctx.close();
+  }
+}
+
 // ---------- 5. screenshots for review ----------
 // A full-page capture never scrolls, so Chromium can rasterize far-below images before their async decode finishes
 // (black boxes in the shot, never on screen). Scroll through once and decode every image before any capture.
@@ -798,6 +895,12 @@ await shot('work-merge-gates-dark-1440-full.png', 1440, 900, 'work/merge-gates/?
 await shot('work-merge-gates-light-1440-full.png', 1440, 900, 'work/merge-gates/?palette=champagne&theme=light', { full: true });
 await stitchedShot('work-merge-gates-mobile-dark-390-full.png', 390, 844, 'work/merge-gates/?palette=champagne&theme=dark', 2);
 await stitchedShot('work-merge-gates-mobile-light-390-full.png', 390, 844, 'work/merge-gates/?palette=champagne&theme=light', 2);
+await shot('work-concord2-dark-1440.png', 1440, 900, 'work/concord2/?palette=champagne&theme=dark');
+await shot('work-concord2-dark-1440-full.png', 1440, 900, 'work/concord2/?palette=champagne&theme=dark', { full: true });
+await shot('work-concord2-light-1440-full.png', 1440, 900, 'work/concord2/?palette=champagne&theme=light', { full: true });
+await stitchedShot('work-concord2-mobile-dark-390-full.png', 390, 844, 'work/concord2/?palette=champagne&theme=dark', 2);
+await stitchedShot('work-concord2-mobile-light-390-full.png', 390, 844, 'work/concord2/?palette=champagne&theme=light', 2);
+await shot('work-concord2-mobile-light-390.png', 390, 844, 'work/concord2/?palette=champagne&theme=light', { dsf: 2 });
 await shot('work-merge-gates-mobile-light-390.png', 390, 844, 'work/merge-gates/?palette=champagne&theme=light', { dsf: 2 });
 await shot('extra-1280.png', 1280, 800, '?palette=lime&theme=dark');
 await shot('extra-1024.png', 1024, 768, '?palette=champagne&theme=dark', { full: true });
@@ -844,6 +947,7 @@ console.log(`  tour ${JSON.stringify(out.tour)}`);
 console.log(`  concord demo ${JSON.stringify(out.concordDemo)}`);
 console.log(`  takeaways ${JSON.stringify(out.captions)}`);
 console.log(`  case study ${JSON.stringify(out.caseStudy)}`);
+console.log(`  concord2 ${JSON.stringify(out.concord2)}`);
 console.log(`  stitched full captures ${JSON.stringify(out.fullCaptures)}`);
 if (issues.length || out.thirdPartyRequests.length) {
   console.error(`verify-prod: FAIL (${issues.length} issues, ${out.thirdPartyRequests.length} third-party)\n- ${[...issues, ...out.thirdPartyRequests].join('\n- ')}`);

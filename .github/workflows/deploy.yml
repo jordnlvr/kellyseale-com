@@ -59,7 +59,7 @@ jobs:
           npm install --no-save --no-package-lock ui-gate@0.2.1
           npx playwright install --with-deps chromium
 
-      - name: ui-gate (home + /work/merge-gates/ x 5 palettes x 4 views, fail on warn)
+      - name: ui-gate (home + /work/merge-gates/ + /work/concord2/ x 5 palettes x 4 views, fail on warn)
         run: npx ui-gate --serve dist --config ui-gate.json --fail-on-warn --wait-ms 600 --out ui-gate-out
 
       - name: Keep the ui-gate report

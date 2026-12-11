@@ -24,8 +24,14 @@ export function countFigure(text, figure) {
 }
 
 // Controlled placements across dist/. index.html: the hero download meter, the hero console Concord2 screen and the Concord2 work card.
-// proof.json: the claims ledger. Every other text file: none. A third HTML mention is spam and fails the build.
-export const FIGURE_LIMITS = { 'index.html': { min: 1, max: 3 }, 'proof.json': { min: 1, max: 1 } };
+// proof.json: the claims ledger. work/concord2/index.html and work/concord2.md: the case-study lead and result (filled from
+// {{concordMetric}} at build time, never typed). Every other text file: none. A fourth home-page mention is spam and fails the build.
+export const FIGURE_LIMITS = {
+  'index.html': { min: 1, max: 3 },
+  'proof.json': { min: 1, max: 1 },
+  'work/concord2/index.html': { min: 1, max: 2 },
+  'work/concord2.md': { min: 1, max: 2 },
+};
 
 /** counts: { "index.html": 2, "proof.json": 1, "app.js": 0, ... } -> problem strings (empty when within limits). */
 export function figureProblems(figure, counts) {

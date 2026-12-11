@@ -307,9 +307,13 @@ test('the Concord2 figure is read from the metric sentence, never hardcoded', ()
   assert.throws(() => concordAdoption('Mendix reported more than 6,500 Marketplace downloads.'), /as of Month YYYY/);
 });
 
-test('the Concord2 figure is capped per file: at most three times in HTML, once in proof.json, nowhere else', () => {
-  assert.deepEqual(figureProblems('6,500', { 'index.html': 3, 'proof.json': 1, 'app.js': 0 }), []);
-  assert.deepEqual(figureProblems('6,500', { 'index.html': 1, 'proof.json': 1 }), []);
+test('the Concord2 figure is capped per file: at most three times in home HTML, once in proof.json, twice per Concord2 case-study file, nowhere else', () => {
+  const cs = { 'work/concord2/index.html': 2, 'work/concord2.md': 2 };
+  assert.deepEqual(figureProblems('6,500', { 'index.html': 3, 'proof.json': 1, 'app.js': 0, ...cs }), []);
+  assert.deepEqual(figureProblems('6,500', { 'index.html': 1, 'proof.json': 1, 'work/concord2/index.html': 1, 'work/concord2.md': 1 }), []);
+  assert.match(figureProblems('6,500', { 'index.html': 1, 'proof.json': 1, ...cs, 'work/concord2.md': 3 }).join('\n'), /appears 3 times in work\/concord2\.md; allowed at most 2/);
+  assert.match(figureProblems('6,500', { 'index.html': 1, 'proof.json': 1, 'work/concord2.md': 1 }).join('\n'), /appears 0 times in work\/concord2\/index\.html; needs at least 1/);
+  assert.match(figureProblems('6,500', { 'index.html': 1, 'proof.json': 1, ...cs, 'work/merge-gates.md': 1 }).join('\n'), /appears 1 times in work\/merge-gates\.md; allowed at most 0/);
   assert.match(figureProblems('6,500', { 'index.html': 4, 'proof.json': 1 }).join('\n'), /appears 4 times in index\.html; allowed at most 3/);
   assert.match(figureProblems('6,500', { 'index.html': 2, 'proof.json': 1, 'app.js': 1 }).join('\n'), /appears 1 times in app\.js; allowed at most 0/);
   assert.match(figureProblems('6,500', { 'index.html': 0, 'proof.json': 1 }).join('\n'), /appears 0 times in index\.html; needs at least 1/);
@@ -677,7 +681,7 @@ test('the built page ships the tours and non-default console screenshots as on-c
   assert.equal((markup.match(/concord2-tour\.mp4/g) || []).length, 1, 'the MP4 path is only the console play button data');
   assert.doesNotMatch(markup, /data-demo="console"|data-demo-back|class="p-cards"|Back to summary/);
   assert.doesNotMatch(markup, /<img[^>]+console-concord2-poster\.jpg[^>]+loading="lazy"/, 'the default poster is never lazy');
-  assert.match(markup, /<button type="button" class="btn-line is-tour" data-demo="card" aria-expanded="false" aria-controls="concord-demo">[\s\S]*?Watch 2m demo[\s\S]*?<\/button><a class="btn-line" href="https:\/\/marketplace\.mendix\.com\//);
+  assert.match(markup, /<button type="button" class="btn-line is-tour" data-demo="card" aria-expanded="false" aria-controls="concord-demo">[\s\S]*?Watch 2m demo[\s\S]*?<\/button><a class="btn-line" href="\/work\/concord2\/">Case study<\/a><a class="btn-line" href="https:\/\/marketplace\.mendix\.com\//);
   assert.match(markup, /<div class="concord-demo tour-host" id="concord-demo" hidden><\/div>/);
   const ksData = JSON.parse(/<script type="application\/json" id="ks-data">([\s\S]*?)<\/script>/.exec(html)[1]);
   assert.deepEqual(ksData.systems[0].video, { src: 'assets/concord2-tour.mp4', vtt: 'assets/concord2-tour.vtt', poster: 'assets/console-concord2-poster.jpg', w: 960, h: 540,
